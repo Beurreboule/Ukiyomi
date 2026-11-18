@@ -1,0 +1,11 @@
+.venv/
+.cache/
+__pycache__/
+*.pyc
+samples/
+bench/out/
+setup/diagnostic.txt
+*.egg-info/
+build/
+backups/
+dist/

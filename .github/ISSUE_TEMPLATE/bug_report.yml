@@ -1,0 +1,36 @@
+name: Bug report
+description: Something does not work as expected.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the game / book in windowed mode
+        2. Press Alt+S
+        3. Hover a word with Shift held
+    validations:
+      required: false
+  - type: textarea
+    id: diagnostic
+    attributes:
+      label: Diagnostic
+      description: >
+        Right-click Ukiyomi's tray icon › Copy the diagnostic, then paste it here.
+        It contains no text you read and no user name.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot (optional)
+      description: Please do not post screenshots of copyrighted pages longer than needed to show the problem.

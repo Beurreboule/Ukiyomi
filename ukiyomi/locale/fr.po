@@ -1,0 +1,652 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr\n"
+
+#: anki.py:51
+msgid "Anki does not answer in time: a window open in Anki may be blocking it."
+msgstr "Anki ne répond pas à temps : une fenêtre ouverte dans Anki le bloque peut-être."
+
+#: anki.py:52
+msgid "Anki is closed: open Anki (with the AnkiConnect add-on) to add cards."
+msgstr "Anki est fermé : ouvrez Anki (avec le module AnkiConnect) pour ajouter des cartes."
+
+#: anki.py:76
+msgid "Anki deck not found: {deck} — choose the deck in Settings (lantern icon)."
+msgstr "Paquet Anki introuvable : {deck} — choisissez le paquet dans Réglages (icône lanterne)."
+
+#: anki.py:78 anki.py:56 anki.py:58 anki.py:54
+msgid "Anki: {error}"
+msgstr "Anki : {error}"
+
+#: anki.py:550
+msgid "No Anki card model is set up in Yomitan."
+msgstr "Aucun modèle de carte Anki n'est configuré dans Yomitan."
+
+#: anki.py:660
+msgid "Yomitan does not find this word."
+msgstr "Yomitan ne trouve pas ce mot."
+
+#: app.py:47
+msgid "✓ Yomitan (browser)"
+msgstr "✓ Yomitan (navigateur)"
+
+#: app.py:47
+msgid "✗ Yomitan does not answer: browser closed?"
+msgstr "✗ Yomitan ne répond pas : navigateur fermé ?"
+
+#: app.py:48
+msgid "✗ Anki closed: no ＋ or ✓"
+msgstr "✗ Anki fermé : pas de ＋ ni de ✓"
+
+#: app.py:55 config.py:57 config.py:58 settings_ui.py:264
+msgid "Shift"
+msgstr "Maj"
+
+#: app.py:55 app.py:56
+msgid "Esc"
+msgstr "Échap"
+
+#: app.py:305
+msgid "Shortcut(s) already taken by another program: {keys}. Change them in Settings (lantern icon)."
+msgstr "Raccourci(s) déjà pris par un autre programme : {keys}. Changez-les dans Réglages (icône lanterne)."
+
+#: app.py:308 app.py:833 setup_check.py:104
+msgid "{key} + hover"
+msgstr "{key} + survol"
+
+#: app.py:309 setup_check.py:105
+msgid "hover"
+msgstr "survol"
+
+#: app.py:310
+msgid "Ready. {read}: read ({mode}). {how}: look up. {close}: close."
+msgstr "Prêt. {read} : lire ({mode}). {how} : chercher. {close} : fermer."
+
+#: app.py:373 app.py:440
+msgid "Captured area"
+msgstr "Zone lue"
+
+#: app.py:379
+msgid "Setup check…"
+msgstr "Vérifier l'installation…"
+
+#: app.py:380
+msgid "Copy the diagnostic (for a bug report)"
+msgstr "Copier le diagnostic (pour signaler un problème)"
+
+#: app.py:381
+msgid "Settings…"
+msgstr "Réglages…"
+
+#: app.py:382 config.py:54
+msgid "Close the overlay"
+msgstr "Fermer le calque"
+
+#: app.py:384
+msgid "Quit"
+msgstr "Quitter"
+
+#: app.py:404
+msgid "Mouse on the overlay"
+msgstr "Souris sur le calque"
+
+#: app.py:406
+msgid "While reading, the game or program underneath no longer sees the mouse"
+msgstr "Pendant la lecture, le jeu ou le logiciel dessous ne voit plus la souris"
+
+#: app.py:414
+msgid "Connections"
+msgstr "Connexions"
+
+#: app.py:420
+msgid "Lookup key"
+msgstr "Touche pour chercher"
+
+#: app.py:431
+msgid "Mouse return"
+msgstr "Retour de la souris"
+
+#: app.py:490
+msgid "Read the screen ({key})"
+msgstr "Lire l'écran ({key})"
+
+#: app.py:491
+msgid "Choose the fixed area… ({key})"
+msgstr "Choisir la zone fixe… ({key})"
+
+#: app.py:500
+msgid "  (used to copy)"
+msgstr "  (sert à copier)"
+
+#: app.py:507
+msgid "Ukiyomi — {key}: read ({mode})"
+msgstr "Ukiyomi — {key} : lire ({mode})"
+
+#: app.py:570
+msgid "Fixed area saved ({w} × {h}). {key} will now read this area; change the mode from the icon (Captured area)."
+msgstr "Zone fixe enregistrée ({w} × {h}). {key} lira désormais cette zone ; changez de mode depuis l'icône (Zone lue)."
+
+#: app.py:595
+msgid "Diagnostic copied: paste it into your bug report (it contains no text you read)."
+msgstr "Diagnostic copié : collez-le dans votre signalement (il ne contient aucun texte lu)."
+
+#: app.py:695
+msgid "Start with Windows not changed: {error}"
+msgstr "Démarrage automatique non modifié : {error}"
+
+#: app.py:700
+msgid "Shortcut(s) already taken: {keys}. Previous shortcuts restored."
+msgstr "Raccourci(s) déjà pris : {keys}. Anciens raccourcis rétablis."
+
+#: app.py:717
+msgid "Text recognition is not available: {error}"
+msgstr "La reconnaissance de texte n'est pas disponible : {error}"
+
+#: app.py:725
+msgid "Using Windows' text recognition, which is less accurate. For better results, install Snipping Tool from the Microsoft Store, then restart Ukiyomi."
+msgstr "Ukiyomi utilise la reconnaissance de texte de Windows, moins précise. Pour de meilleurs résultats, installez l'Outil Capture depuis le Microsoft Store, puis relancez Ukiyomi."
+
+#: app.py:781
+msgid "Reading the screen…"
+msgstr "Lecture de l'écran…"
+
+#: app.py:812
+msgid "Could not read the screen: {error}"
+msgstr "Échec de la lecture de l'écran : {error}"
+
+#: app.py:834
+msgid "Hover"
+msgstr "Survol"
+
+#: app.py:835
+msgid "{key} + drag: copy · "
+msgstr "{key} + glisser : copier · "
+
+#: app.py:836
+msgid "{n} characters read · {how} to look up · {copy}{anki}: Anki · {close} to close"
+msgstr "{n} caractères lus · {how} pour chercher · {copy}{anki} : Anki · {close} pour fermer"
+
+#: app.py:841
+msgid "No text found"
+msgstr "Aucun texte trouvé"
+
+#: app.py:1091 app.py:986
+msgid "Copied: {text}"
+msgstr "Copié : {text}"
+
+#: app.py:1180
+msgid "No shorter word"
+msgstr "Pas de mot plus court"
+
+#: app.py:1180
+msgid "No longer word"
+msgstr "Pas de mot plus long"
+
+#: app.py:1306
+msgid "This note is no longer in Anki."
+msgstr "Cette note n'est plus dans Anki."
+
+#: app.py:1606
+msgid "Ukiyomi is already running: its icon (a lantern) is next to the clock."
+msgstr "Ukiyomi est déjà lancé : son icône (une lanterne) est près de l'horloge."
+
+#: config.py:44
+msgid "Window under the mouse"
+msgstr "Fenêtre sous la souris"
+
+#: config.py:45
+msgid "Around the mouse"
+msgstr "Autour de la souris"
+
+#: config.py:46
+msgid "Whole screen"
+msgstr "Écran entier"
+
+#: config.py:47
+msgid "Fixed area"
+msgstr "Zone fixe"
+
+#: config.py:50
+msgid "Small (a third of the screen)"
+msgstr "Petite (un tiers de l'écran)"
+
+#: config.py:51
+msgid "Medium (half of the screen)"
+msgstr "Moyenne (la moitié de l'écran)"
+
+#: config.py:52
+msgid "Large (two thirds of the screen)"
+msgstr "Grande (deux tiers de l'écran)"
+
+#: config.py:54
+msgid "Read the text again automatically"
+msgstr "Relire le texte automatiquement"
+
+#: config.py:55
+msgid "Do nothing"
+msgstr "Ne rien faire"
+
+#: config.py:57
+msgid "None (simple hover)"
+msgstr "Aucune (simple survol)"
+
+#: config.py:58
+msgid "None (no selection)"
+msgstr "Aucune (pas de sélection)"
+
+#: config.py:60
+msgid "Where it was before reading"
+msgstr "À sa place d'avant la lecture"
+
+#: config.py:60
+msgid "Where Ukiyomi's pointer is"
+msgstr "Là où est le pointeur d'Ukiyomi"
+
+#: config.py:63
+msgid "Dark"
+msgstr "Sombre"
+
+#: config.py:63
+msgid "Light"
+msgstr "Clair"
+
+#: engines.py:61
+msgid "Snipping Tool not found ({error})"
+msgstr "Outil Capture introuvable ({error})"
+
+#: engines.py:64
+msgid "Ukiyomi reads the screen with the text recognition of Windows' Snipping Tool, which is not installed: install “Snipping Tool” from the Microsoft Store, then restart Ukiyomi."
+msgstr "Ukiyomi lit l'écran avec la reconnaissance de texte de l'Outil Capture de Windows, qui n'est pas installé : installez « Outil Capture » depuis le Microsoft Store, puis relancez Ukiyomi."
+
+#: engines.py:85
+msgid "OneOCR could not start: {error}"
+msgstr "OneOCR n'a pas pu démarrer : {error}"
+
+#: engines.py:123
+msgid "Windows text recognition is not available ({error})."
+msgstr "La reconnaissance de texte de Windows n'est pas disponible ({error})."
+
+#: engines.py:125
+msgid "Windows' Japanese text recognition is not installed: in Windows settings, add the Japanese language with its “Optical character recognition” feature."
+msgstr "La reconnaissance de texte japonais de Windows n'est pas installée : dans les paramètres de Windows, ajoutez la langue japonaise avec sa fonctionnalité « Reconnaissance optique de caractères »."
+
+#: engines.py:189
+msgid "The {engine} engine is not available (see the messages above)."
+msgstr "Le moteur {engine} n'est pas disponible (voir les messages ci-dessus)."
+
+#: picker.py:106
+msgid "Draw the area to read (for example the dialogue box) · Esc or right-click to cancel"
+msgstr "Tracez la zone à lire (par exemple la boîte de dialogue) · Échap ou clic droit pour annuler"
+
+#: settings_ui.py:29
+msgid "none (choose it with the shortcut or from the icon)"
+msgstr "aucune (choisissez-la avec le raccourci ou depuis l'icône)"
+
+#: settings_ui.py:31
+msgid "{w} × {h} pixels, corner at ({l}, {t})"
+msgstr "{w} × {h} pixels, coin en ({l}, {t})"
+
+#: settings_ui.py:111
+msgid "Ukiyomi — Settings"
+msgstr "Ukiyomi — Réglages"
+
+#: settings_ui.py:115
+msgid "Reading"
+msgstr "Lecture"
+
+#: settings_ui.py:116
+msgid "Card"
+msgstr "Fiche"
+
+#: settings_ui.py:117
+msgid "Shortcuts"
+msgstr "Raccourcis"
+
+#: settings_ui.py:119
+msgid "Start Ukiyomi when signing in to Windows"
+msgstr "Lancer Ukiyomi à l'ouverture de session Windows"
+
+#: settings_ui.py:121
+msgid "Show the “Ready” notification at startup (errors are always shown)"
+msgstr "Afficher la notification « Prêt » au démarrage (les erreurs sont toujours signalées)"
+
+#: settings_ui.py:124
+msgid "Automatic (Windows language)"
+msgstr "Automatique (langue de Windows)"
+
+#: settings_ui.py:129
+msgid "Language (at next start):"
+msgstr "Langue (au prochain lancement) :"
+
+#: settings_ui.py:156
+msgid "The smaller the area, the faster the reading; text cut at the edge of the area is not read."
+msgstr "Plus la zone est petite, plus la lecture est rapide ; le texte coupé au bord de la zone n'est pas lu."
+
+#: settings_ui.py:166
+msgid "Hold the key at the start of the text, move the mouse to the end (without clicking), release: the text is copied."
+msgstr "Maintenir la touche sur le début du texte, glisser la souris jusqu'à la fin (sans cliquer), relâcher : le texte est copié."
+
+#: settings_ui.py:170
+msgid "None"
+msgstr "Aucun"
+
+#: settings_ui.py:172
+msgid "The card only appears once the mouse stops on the word: it no longer flickers when the mouse crosses the text."
+msgstr "La fiche n'apparaît qu'une fois la souris arrêtée sur le mot : elle ne clignote plus quand la souris traverse le texte."
+
+#: settings_ui.py:174
+msgid ""
+"Mouse on the overlay: the game or program underneath no longer sees the mouse\n"
+"(no hover, no click, no wheel)"
+msgstr ""
+"Souris sur le calque : le jeu ou le logiciel dessous ne voit plus la souris\n"
+"(ni survol, ni clic, ni molette)"
+
+#: settings_ui.py:181
+msgid "A click outside the card closes the overlay"
+msgstr "Un clic hors de la fiche ferme le calque"
+
+#: settings_ui.py:187
+msgid "“Read again”: at each new line of dialogue (once the text is still), the same area is read again, without Alt+S."
+msgstr "« Relire » : à chaque nouvelle réplique (une fois le texte immobile), la même zone est relue, sans Alt+S."
+
+#: settings_ui.py:191
+msgid "Default captured area:"
+msgstr "Zone lue par défaut :"
+
+#: settings_ui.py:192
+msgid "Current fixed area:"
+msgstr "Zone fixe actuelle :"
+
+#: settings_ui.py:193
+msgid "Size around the mouse:"
+msgstr "Taille autour de la souris :"
+
+#: settings_ui.py:194
+msgid "Key to hold to look up:"
+msgstr "Touche à maintenir pour chercher :"
+
+#: settings_ui.py:195
+msgid "Delay before the card (simple hover):"
+msgstr "Délai avant la fiche (simple survol) :"
+
+#: settings_ui.py:196
+msgid "Key to hold to copy:"
+msgstr "Touche à maintenir pour copier :"
+
+#: settings_ui.py:198
+msgid "After reading, the mouse goes back:"
+msgstr "Après la lecture, la souris revient :"
+
+#: settings_ui.py:200
+msgid "When the text changes on screen:"
+msgstr "Quand le texte change à l'écran :"
+
+#: settings_ui.py:205
+msgid "Automatic (the first in Yomitan's order)"
+msgstr "Automatique (le premier dans l'ordre de Yomitan)"
+
+#: settings_ui.py:207
+msgid "Automatic (a dictionary in the interface language)"
+msgstr "Automatique (un dictionnaire dans la langue de l'interface)"
+
+#: settings_ui.py:208
+msgid "No second language line"
+msgstr "Aucune"
+
+#: settings_ui.py:218
+msgid ""
+"Always show the readings of the word's kanji\n"
+"(otherwise: click a kanji on the card)"
+msgstr ""
+"Toujours afficher les lectures des kanji du mot\n"
+"(sinon : cliquer sur un kanji de la fiche)"
+
+#: settings_ui.py:231
+msgid "Text size:"
+msgstr "Taille du texte :"
+
+#: settings_ui.py:232
+msgid "Theme:"
+msgstr "Thème :"
+
+#: settings_ui.py:233
+msgid "Dictionary for the meanings:"
+msgstr "Dictionnaire des sens :"
+
+#: settings_ui.py:234
+msgid "Second language line:"
+msgstr "Ligne en seconde langue :"
+
+#: settings_ui.py:235
+msgid "The card and the Anki cards created by Ukiyomi use these dictionaries; if the chosen dictionary does not know the word, the automatic choice takes over."
+msgstr "La fiche et les cartes Anki créées par Ukiyomi utilisent ces dictionnaires ; si le dictionnaire choisi ne connaît pas le mot, le choix automatique prend le relais."
+
+#: settings_ui.py:237
+msgid "Incomplete list: the browser (Yomitan API) is closed."
+msgstr "Liste incomplète : le navigateur (API Yomitan) est fermé."
+
+#: settings_ui.py:249
+msgid "Read the screen:"
+msgstr "Lire l'écran :"
+
+#: settings_ui.py:250
+msgid "Choose the fixed area:"
+msgstr "Choisir la zone fixe :"
+
+#: settings_ui.py:251
+msgid "Add the word to Anki:"
+msgstr "Ajouter le mot à Anki :"
+
+#: settings_ui.py:252
+msgid "Card: shorten the word:"
+msgstr "Fiche : raccourcir le mot :"
+
+#: settings_ui.py:253
+msgid "Card: lengthen the word:"
+msgstr "Fiche : rallonger le mot :"
+
+#: settings_ui.py:254
+msgid "Wheel on the word: up lengthens it, down shortens it"
+msgstr "Molette sur le mot : vers le haut le rallonge, vers le bas le raccourcit"
+
+#: settings_ui.py:255
+msgid "Without the mouse on the overlay, the wheel is only taken while a card is shown; the rest of the time, it scrolls the page as usual."
+msgstr "Sans la souris sur le calque, la molette n'est prise que pendant qu'une fiche est affichée ; le reste du temps, elle fait défiler la page normalement."
+
+#: settings_ui.py:259
+msgid "To change a shortcut: click in the field, then press the key combination you want. Shorten / lengthen follow the lookup key (Reading tab): {shift}+{k} becomes Ctrl+{k} if you look up with Ctrl, and {k} alone with simple hover; they are only taken while a card is shown, like the wheel. Emptied field (cross): no shortcut, for example if these keys are already used in a game (the wheel stays)."
+msgstr "Pour changer un raccourci : cliquez dans le champ puis appuyez sur la combinaison voulue. Raccourcir / rallonger suivent la touche de recherche (onglet Lecture) : {shift}+{k} devient Ctrl+{k} si vous cherchez avec Ctrl, et {k} tout seul en simple survol ; ils ne sont pris que pendant qu'une fiche est affichée, comme la molette. Champ vidé (croix) : pas de raccourci, par exemple si ces touches servent déjà dans un jeu (la molette reste)."
+
+#: settings_ui.py:270
+msgid "Ukiyomi — minimal card with kanji (recommended)"
+msgstr "Ukiyomi — carte minimaliste avec kanji (recommandé)"
+
+#: settings_ui.py:275
+msgid "Yomitan card model “{name}”"
+msgstr "Modèle Yomitan « {name} »"
+
+#: settings_ui.py:279
+msgid "(deck of the Yomitan card model)"
+msgstr "(paquet du modèle Yomitan)"
+
+#: settings_ui.py:293
+msgid "Show on the card whether the word is already in Anki (all note types)"
+msgstr "Indiquer sur la fiche si le mot est déjà dans Anki (tous types de note)"
+
+#: settings_ui.py:296
+msgid "Card model:"
+msgstr "Modèle de carte :"
+
+#: settings_ui.py:297
+msgid "Deck to add to:"
+msgstr "Paquet où ajouter :"
+
+#: settings_ui.py:299
+msgid "Words already known: search these decks (subdecks included)"
+msgstr "Mots déjà connus : chercher dans ces paquets (sous-paquets compris)"
+
+#: settings_ui.py:312
+msgid "No deck checked: the whole collection."
+msgstr "Aucun paquet coché : toute la collection."
+
+#: settings_ui.py:313
+msgid "Anki search: {query}"
+msgstr "Recherche Anki : {query}"
+
+#: settings_ui.py:315
+msgid "Anki is closed: open it to see all your decks."
+msgstr "Anki est fermé : ouvrez-le pour voir tous vos paquets."
+
+#: settings_ui.py:362
+msgid "Invalid shortcut"
+msgstr "Raccourci invalide"
+
+#: settings_ui.py:363
+msgid "Choose a simple combination, for example Alt+S or Ctrl+Alt+F1."
+msgstr "Choisissez une combinaison simple, par exemple Alt+S ou Ctrl+Alt+F1."
+
+#: settings_ui.py:367
+msgid "Identical shortcuts"
+msgstr "Raccourcis identiques"
+
+#: settings_ui.py:367
+msgid "Each shortcut must be different."
+msgstr "Chaque raccourci doit être différent."
+
+#: settings_ui.py:371
+msgid "Identical keys"
+msgstr "Touches identiques"
+
+#: settings_ui.py:372
+msgid "The key to copy must be different from the key to look up."
+msgstr "La touche pour copier doit être différente de celle pour chercher."
+
+#: setup_check.py:37
+msgid "Ready (files of Windows' Snipping Tool)."
+msgstr "Prête (fichiers de l'Outil Capture de Windows)."
+
+#: setup_check.py:46
+msgid "Ukiyomi uses the text recognition of Windows' Snipping Tool; its files are not copied yet."
+msgstr "Ukiyomi utilise la reconnaissance de texte de l'Outil Capture de Windows ; ses fichiers ne sont pas encore copiés."
+
+#: setup_check.py:49
+msgid "Meanwhile, Windows' own text recognition is used: it works, but makes more mistakes."
+msgstr "En attendant, la reconnaissance de texte de Windows prend le relais : elle fonctionne, mais fait plus d'erreurs."
+
+#: setup_check.py:50 setup_check.py:37
+msgid "Text recognition"
+msgstr "Reconnaissance de texte"
+
+#: setup_check.py:51
+msgid "Copy the files"
+msgstr "Copier les fichiers"
+
+#: setup_check.py:52
+msgid "Get Snipping Tool"
+msgstr "Obtenir l'Outil Capture"
+
+#: setup_check.py:58
+msgid "The browser is open and Yomitan's API answers."
+msgstr "Le navigateur est ouvert et l'API Yomitan répond."
+
+#: setup_check.py:64
+msgid "The bridge could not be installed: {error}"
+msgstr "Le pont n'a pas pu être installé : {error}"
+
+#: setup_check.py:65
+msgid "Bridge installed. Restart your browser, then check “Enable Yomitan API” in Yomitan's settings."
+msgstr "Pont installé. Relancez le navigateur, puis cochez « Enable Yomitan API » dans les paramètres de Yomitan."
+
+#: setup_check.py:67
+msgid "Get Yomitan"
+msgstr "Obtenir Yomitan"
+
+#: setup_check.py:70
+msgid "The bridge is installed, but Yomitan's API does not answer: open your browser, and in Yomitan's settings check “Enable Yomitan API”."
+msgstr "Le pont est installé, mais l'API Yomitan ne répond pas : ouvrez le navigateur et, dans les paramètres de Yomitan, cochez « Enable Yomitan API »."
+
+#: setup_check.py:72
+msgid "Reinstall the bridge"
+msgstr "Réinstaller le pont"
+
+#: setup_check.py:74
+msgid "Ukiyomi looks words up with the Yomitan extension of your browser, through a small bridge that is not installed yet (Firefox, Zen, Chrome, Edge, Brave)."
+msgstr "Ukiyomi cherche les mots avec l'extension Yomitan du navigateur, par un petit pont qui n'est pas encore installé (Firefox, Zen, Chrome, Edge, Brave)."
+
+#: setup_check.py:76
+msgid "Install the bridge"
+msgstr "Installer le pont"
+
+#: setup_check.py:82
+msgid "Anki is closed, or the AnkiConnect add-on is missing. Only needed to add cards."
+msgstr "Anki est fermé, ou le module AnkiConnect manque. Seulement utile pour ajouter des cartes."
+
+#: setup_check.py:83
+msgid "Get AnkiConnect"
+msgstr "Obtenir AnkiConnect"
+
+#: setup_check.py:88
+msgid "Anki and AnkiConnect answer; the “{model}” note type is ready."
+msgstr "Anki et AnkiConnect répondent ; le type de note « {model} » est prêt."
+
+#: setup_check.py:97 setup_check.py:81 setup_check.py:87
+msgid "Anki (optional)"
+msgstr "Anki (facultatif)"
+
+#: setup_check.py:98
+msgid "Anki answers; the “Ukiyomi” note type will be created at the first card, or now."
+msgstr "Anki répond ; le type de note « Ukiyomi » sera créé à la première carte, ou dès maintenant."
+
+#: setup_check.py:99
+msgid "Create the note type"
+msgstr "Créer le type de note"
+
+#: setup_check.py:106
+msgid "Read the screen: {read} · Look up: {look} · Add to Anki: {anki} · Close: {close}"
+msgstr "Lire l'écran : {read} · Chercher : {look} · Ajouter à Anki : {anki} · Fermer : {close}"
+
+#: setup_check.py:114
+msgid "Keys"
+msgstr "Touches"
+
+#: setup_check.py:114
+msgid "Change…"
+msgstr "Modifier…"
+
+#: setup_check.py:149
+msgid "Ukiyomi — Setup check"
+msgstr "Ukiyomi — Vérification de l'installation"
+
+#: setup_check.py:155
+msgid "Ukiyomi needs these pieces. Each one can be repaired from here."
+msgstr "Ukiyomi a besoin de ces éléments. Chacun peut être réparé d'ici."
+
+#: setup_check.py:158
+msgid "Check again"
+msgstr "Vérifier à nouveau"
+
+#: toast.py:112
+msgid "Ukiyomi: read Japanese on the screen (Alt+S)"
+msgstr "Ukiyomi : lire le japonais à l'écran (Alt+S)"
+
+#: toast.py:120
+msgid "Warning"
+msgstr "Attention"
+
+#: yomitan.py:43
+msgid "Yomitan does not answer in time: the browser may be busy. Try again."
+msgstr "Yomitan ne répond pas à temps : le navigateur est peut-être occupé. Réessayez."
+
+#: yomitan.py:44
+msgid "The browser is closed, or Yomitan's API is off: open the browser (in Yomitan's settings, “Enable Yomitan API” must be checked)."
+msgstr "Le navigateur est fermé, ou l'API Yomitan est désactivée : ouvrez le navigateur (dans les paramètres de Yomitan, « Enable Yomitan API » doit être coché)."
+
+#: yomitan.py:60
+msgid "Yomitan's API answered with an error ({error})."
+msgstr "L'API Yomitan a répondu par une erreur ({error})."
+
+#: yomitan.py:64
+msgid "Yomitan's API sent an unreadable answer: {error}"
+msgstr "L'API Yomitan a envoyé une réponse illisible : {error}"

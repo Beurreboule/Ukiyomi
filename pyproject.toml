@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ukiyomi"
+version = "0.1.0"
+description = "OCR de l'écran à la demande, survol du texte japonais et recherche via Yomitan"
+requires-python = ">=3.11"
+license = {text = "GPL-3.0-or-later"}   # texte complet : LICENSE ; composants tiers : THIRD_PARTY.md
+dependencies = [
+    "pillow>=10",
+    "numpy",
+    "mss>=10",
+    "PySide6-Essentials>=6.8",
+    "oneocr>=1.0.12",
+    # notifications Windows au nom d'Ukiyomi (sinon : bulles de l'icône, au nom de « Python »)
+    "winrt-Windows.UI.Notifications>=3; sys_platform == 'win32'",
+    "winrt-Windows.Data.Xml.Dom>=3; sys_platform == 'win32'",
+    # OCR intégré à Windows : secours quand l'Outil Capture (OneOCR) manque
+    "winrt-Windows.Media.Ocr>=3; sys_platform == 'win32'",
+    "winrt-Windows.Graphics.Imaging>=3; sys_platform == 'win32'",
+    "winrt-Windows.Globalization>=3; sys_platform == 'win32'",
+    "winrt-Windows.Storage.Streams>=3; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+# Construction de Ukiyomi.exe (packaging/build.ps1)
+build = ["pyinstaller>=6"]
+# Autres moteurs OCR, pour le banc d'essai (bench/run_bench.py) : plusieurs Go (PyTorch…).
+# pip install -e ".[bench]"
+bench = ["owocr[screenai,ndlocrlite,meikiocr]>=1.26"]
+
+[tool.setuptools]
+packages = ["ukiyomi"]
+
+[tool.setuptools.package-data]
+ukiyomi = ["locale/*.po"]   # traductions de l'interface
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

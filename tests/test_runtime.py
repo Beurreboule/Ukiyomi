@@ -1,0 +1,66 @@
+"""Ukiyomi depuis ses sources ou en application installée (Ukiyomi.exe) : fichiers et commandes de lancement."""
+import json
+import sys
+from pathlib import Path
+
+from ukiyomi import runtime
+
+
+def test_from_sources_python_of_the_project_is_used():
+    target, args = runtime.app_command("run")
+    assert target.name == "pythonw.exe" and args == "-m ukiyomi run"
+    target, args = runtime.bridge_command()
+    assert target.name == "python.exe" and args == "-u -m ukiyomi bridge"
+    assert (runtime.resources() / "assets" / "ukiyomi.ico").exists()
+    assert (runtime.resources() / "data" / "jlpt" / "n5.csv").exists()
+
+
+def test_installed_app_runs_its_own_executables(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime, "FROZEN", True)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "Ukiyomi.exe"))
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "_internal"), raising=False)
+    assert runtime.app_command("run") == (tmp_path / "Ukiyomi.exe", "")
+    assert runtime.command_line(*runtime.app_command("run")) == f'"{tmp_path / "Ukiyomi.exe"}"'
+    assert runtime.bridge_command() == (tmp_path / "ukiyomi-bridge.exe", "")
+    assert runtime.resources() == tmp_path / "_internal" and runtime.app_dir() == tmp_path
+    from ukiyomi.config import autostart_command
+    assert autostart_command() == f'"{tmp_path / "Ukiyomi.exe"}"'
+
+
+def test_installed_bridge_manifest_points_to_the_bridge_executable(tmp_path, monkeypatch):
+    import winreg  # noqa: F401  (Windows uniquement)
+    from ukiyomi import bridge
+    monkeypatch.setattr(runtime, "FROZEN", True)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "Ukiyomi.exe"))
+    prefix = "Software\\ukiyomi_tests_runtime\\"
+    try:
+        bridge.install(("firefox",), folder=tmp_path / "host", key_prefix=prefix)
+        manifest = json.loads((tmp_path / "host" / "yomitan_api_firefox.json").read_text(encoding="utf-8"))
+        assert manifest["path"] == str(tmp_path / "ukiyomi-bridge.exe")
+        assert not (tmp_path / "host" / "yomitan_bridge.bat").exists()        # pas de .bat ni de Python
+    finally:
+        import winreg as w
+        for key in (prefix + bridge.BROWSERS["firefox"][0] + "\\" + bridge.HOST_NAME,):
+            parts = key.split("\\")
+            for i in range(len(parts), 1, -1):
+                try:
+                    w.DeleteKey(w.HKEY_CURRENT_USER, "\\".join(parts[:i]))
+                except OSError:
+                    pass
+
+
+def test_packaging_recipe_lists_the_files_the_app_reads():
+    spec = (Path(__file__).resolve().parent.parent / "packaging" / "ukiyomi.spec").read_text(encoding="utf-8")
+    for needed in ('"assets" / "ukiyomi.ico"', '"data" / "jlpt"', '"ukiyomi" / "locale"', '"LICENSE"',
+                   'name="Ukiyomi"', 'name="ukiyomi-bridge"', "console=True", "console=False"):
+        assert needed in spec
+
+
+def test_installer_recipe_keeps_the_app_identity_and_removes_only_its_bridge():
+    iss = (Path(__file__).resolve().parent.parent / "packaging" / "ukiyomi.iss").read_text(encoding="utf-8-sig")
+    assert 'AppUserModelID: "Ukiyomi"' in iss and "{userprograms}\\Ukiyomi" in iss    # notifications à son nom
+    assert "PrivilegesRequired=lowest" in iss                                        # sans droits d'administrateur
+    assert 'Parameters: "--uninstall"' in iss and "ukiyomi-bridge.exe" in iss
+    assert 'ValueName: "Ukiyomi"' in iss                                              # même clé que les réglages
+    bridge_main = (Path(__file__).resolve().parent.parent / "packaging" / "bridge_main.py").read_text(encoding="utf-8")
+    assert '"--uninstall"' in bridge_main and "uninstall()" in bridge_main

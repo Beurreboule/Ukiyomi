@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Logo Ukiyomi (浮き読み) : une lanterne de papier allumée, posée sur l'eau, la nuit.
+       Kanji : police Kaisei Decol (Google Fonts, licence SIL OFL).
+       Images de l'icône (assets/ukiyomi.ico, assets/ukiyomi_512.png) : python bench/render_icon.py -->
+  <style>@import url('https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700');</style>
+  <defs>
+    <clipPath id="la"><rect x="4" y="4" width="92" height="92" rx="20"/></clipPath>
+    <radialGradient id="ga" cx="50" cy="46" r="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F7C65A" stop-opacity="0.5"/><stop offset="1" stop-color="#F7C65A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pa" cx="50" cy="45" r="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFE6A3"/><stop offset="1" stop-color="#F2B544"/>
+    </radialGradient>
+  </defs>
+  <rect x="4" y="4" width="92" height="92" rx="20" fill="#1B2340"/>
+  <g clip-path="url(#la)">
+    <circle cx="50" cy="46" r="46" fill="url(#ga)"/>
+    <path d="M0 81 Q10 77 20 81 T40 81 T60 81 T80 81 T100 81" fill="none" stroke="#5B7BB4" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M0 91 Q10 87 20 91 T40 91 T60 91 T80 91 T100 91" fill="none" stroke="#5B7BB4" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>
+    <rect x="34" y="78" width="32" height="3" rx="1.5" fill="#F7C65A" opacity="0.75"/>
+    <rect x="40" y="86" width="20" height="2.5" rx="1.25" fill="#F7C65A" opacity="0.45"/>
+    <g transform="translate(50 45) scale(0.95) translate(-50 -45)">
+      <rect x="25" y="24" width="50" height="43" fill="url(#pa)"/>
+      <rect x="25" y="24" width="4" height="43" fill="#7A4A2E"/>
+      <rect x="71" y="24" width="4" height="43" fill="#7A4A2E"/>
+      <rect x="20" y="16" width="60" height="9" rx="3" fill="#7A4A2E"/>
+      <rect x="21" y="66" width="58" height="8" rx="2.5" fill="#7A4A2E"/>
+      <text x="50" y="43.5" text-anchor="middle" dominant-baseline="central" font-family="'Kaisei Decol', serif" font-weight="700" font-size="30" fill="#B5452A">読</text>
+    </g>
+  </g>
+</svg>

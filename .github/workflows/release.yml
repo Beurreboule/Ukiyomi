@@ -1,0 +1,26 @@
+# On a version tag (v0.1.0…): build Ukiyomi.exe, the portable zip and the installer, and attach them to a
+# draft GitHub release, to check and publish by hand.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m venv .venv
+      - run: .venv\Scripts\python -m pip install -e ".[dev,build]"
+      - run: choco install innosetup -y --no-progress
+      - run: powershell -ExecutionPolicy Bypass -File packaging\build.ps1
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: |
+            dist/*-setup.exe
+            dist/*-portable.zip
