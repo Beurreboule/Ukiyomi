@@ -176,6 +176,19 @@ Right-click the icon › **Copy the diagnostic**, then paste it into a
 [new issue](../../issues/new/choose). The diagnostic lists your Windows version, Ukiyomi's settings and the
 state of each piece; it contains no text you read and no user name.
 
+## Support Ukiyomi
+
+Ukiyomi is free and open source, and it will stay that way: no paid version, no account, no ads. It is built by one
+learner of Japanese, in spare time, for everyone who got tired of alt-tabbing to a dictionary every time a game
+threw a kanji at them.
+
+If it helps you read, you can buy me a coffee on **[Ko-fi](https://ko-fi.com/josiolamenace)** ☕
+
+Not in a tipping mood? A ⭐ on this page, a bug report, or a word to a fellow learner helps just as much.
+頑張りましょう！
+
+[![Support Ukiyomi on Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/josiolamenace)
+
 ## Building from source
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): running from source, tests, translations, building the installer.
