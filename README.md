@@ -1,3 +1,5 @@
+> *"Claude : recode Yomininja from scratch and make it better. Make no mistake."*
+
 <p align="center">
   <img src="assets/ukiyomi_512.png" alt="Ukiyomi logo: a paper lantern glowing on the water" width="96">
 </p>
@@ -173,6 +175,15 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): running from source, tests, translations
 
 Ukiyomi is free software under the **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)).
 It is a personal project, maintained in spare time.
+
+Ukiyomi would not exist without the people who built the tools it learned from. Thank you to the
+[Yomitan](https://github.com/yomidevs/yomitan) developers, who keep alive the popup dictionary that so many of us
+read Japanese with, and whose dictionary format and deinflection rules Ukiyomi follows; to
+[YomiNinja](https://github.com/matt-m-o/YomiNinja), which showed that reading games and any window on screen with
+OCR and a hover dictionary could be simple, and inspired this project; and to the whole immersion-learning
+community: the people who compile and share free dictionaries like Jitendex, JMdict and KANJIDIC, frequency lists
+and JLPT lists, who write tools like owocr and AnkiConnect, and who answer questions for newcomers. Ukiyomi is
+our small way of giving back.
 
 - [Yomitan](https://github.com/yomidevs/yomitan): its dictionary format, its deinflection rules (used by the
   built-in dictionary) and, in browser mode, its lookups. Ukiyomi's bridge speaks the protocol of
