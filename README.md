@@ -13,6 +13,9 @@ back, forget the sentence…
 **With Ukiyomi:** press **Alt+S**, rest your mouse on the word, and its meaning appears right next to it. One more
 key sends it to **Anki**, with the sentence you found it in.
 
+Think of it as **Yomitan, but everywhere**: no longer stuck in a browser tab, waiting for text a computer can
+select. If you can see it on your screen, you can look it up.
+
 - 🏮 **Works anywhere**: games, visual novels, manga, scanned PDFs, any window, even text in images.
 - 🔒 **100% local**: the screen is read on your PC and words are looked up in dictionaries stored on your PC. No
   account, no cloud, no internet needed, nothing leaves your computer.
