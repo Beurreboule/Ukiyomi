@@ -3,14 +3,17 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 from ukiyomi import runtime
 
 
 def test_from_sources_python_of_the_project_is_used():
+    windowed, console = ("pythonw.exe", "python.exe") if sys.platform == "win32" else ("python", "python")
     target, args = runtime.app_command("run")
-    assert target.name == "pythonw.exe" and args == "-m ukiyomi run"
+    assert target.name == windowed and args == "-m ukiyomi run"
     target, args = runtime.bridge_command()
-    assert target.name == "python.exe" and args == "-u -m ukiyomi bridge"
+    assert target.name == console and args == "-u -m ukiyomi bridge"
     assert (runtime.resources() / "assets" / "ukiyomi.ico").exists()
     assert (runtime.resources() / "data" / "jlpt" / "n5.csv").exists()
 
@@ -23,24 +26,26 @@ def test_installed_app_runs_its_own_executables(tmp_path, monkeypatch):
     assert runtime.command_line(*runtime.app_command("run")) == f'"{tmp_path / "Ukiyomi.exe"}"'
     assert runtime.bridge_command() == (tmp_path / "ukiyomi-bridge.exe", "")
     assert runtime.resources() == tmp_path / "_internal" and runtime.app_dir() == tmp_path
-    from ukiyomi.config import autostart_command
+    pytest.importorskip("winreg")
+    from ukiyomi.native.windows.system import autostart_command
     assert autostart_command() == f'"{tmp_path / "Ukiyomi.exe"}"'
 
 
 def test_installed_bridge_manifest_points_to_the_bridge_executable(tmp_path, monkeypatch):
-    import winreg  # noqa: F401  (Windows uniquement)
+    pytest.importorskip("winreg")  # Windows uniquement
     from ukiyomi import bridge
+    from ukiyomi.native.windows import browsers
     monkeypatch.setattr(runtime, "FROZEN", True)
     monkeypatch.setattr(sys, "executable", str(tmp_path / "Ukiyomi.exe"))
     prefix = "Software\\ukiyomi_tests_runtime\\"
     try:
-        bridge.install(("firefox",), folder=tmp_path / "host", key_prefix=prefix)
+        browsers.install_bridge(("firefox",), folder=tmp_path / "host", key_prefix=prefix)
         manifest = json.loads((tmp_path / "host" / "yomitan_api_firefox.json").read_text(encoding="utf-8"))
         assert manifest["path"] == str(tmp_path / "ukiyomi-bridge.exe")
         assert not (tmp_path / "host" / "yomitan_bridge.bat").exists()        # pas de .bat ni de Python
     finally:
         import winreg as w
-        for key in (prefix + bridge.BROWSERS["firefox"][0] + "\\" + bridge.HOST_NAME,):
+        for key in (prefix + browsers.BROWSERS["firefox"][0] + "\\" + bridge.HOST_NAME,):
             parts = key.split("\\")
             for i in range(len(parts), 1, -1):
                 try:
@@ -63,4 +68,8 @@ def test_installer_recipe_keeps_the_app_identity_and_removes_only_its_bridge():
     assert 'Parameters: "--uninstall"' in iss and "ukiyomi-bridge.exe" in iss
     assert 'ValueName: "Ukiyomi"' in iss                                              # même clé que les réglages
     bridge_main = (Path(__file__).resolve().parent.parent / "packaging" / "bridge_main.py").read_text(encoding="utf-8")
-    assert '"--uninstall"' in bridge_main and "uninstall()" in bridge_main
+    assert '"--uninstall"' in bridge_main and "uninstall_bridge()" in bridge_main
+    spec = (Path(__file__).resolve().parent.parent / "packaging" / "ukiyomi.spec").read_text(encoding="utf-8")
+    # native/ est chargé à la demande : PyInstaller ne le voit pas tout seul, dans aucun des deux programmes
+    assert 'collect_submodules("ukiyomi.native.windows")' in spec and '"ukiyomi.native.windows.browsers"' in spec
+    assert '"ukiyomi.native.windows.system"' in spec                                 # le pont lit config.LOG_DIR

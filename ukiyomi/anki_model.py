@@ -1,7 +1,7 @@
 """Type de note Anki « Ukiyomi » : carte minimaliste (mot, sens, phrase rencontrée, kanji).
 
 Recto : le mot en grand et la phrase où il a été rencontré (mot en gras).
-Verso : le mot avec furigana, niveau JLPT / fréquence, sens anglais, seconde langue discrète, la phrase
+Verso : le mot avec furigana, sa prononciation (champ Audio, facultatif), niveau JLPT / fréquence, sens anglais, seconde langue discrète, la phrase
 (ou un exemple du dictionnaire à défaut), puis une tuile par kanji avec son sens et ses lectures.
 Le premier champ (Word) sert au contrôle des doublons d'Anki.
 """
@@ -9,11 +9,14 @@ from __future__ import annotations
 
 MODEL_NAME = "Ukiyomi"
 LEGACY_MODEL_NAMES = ("OCR_jpn",)  # nom d'avant Ukiyomi : encore utilisé tant qu'il n'est pas renommé dans Anki
-VERSION_MARK = "/* Ukiyomi note type v1 */"  # à incrémenter à chaque changement de FRONT, BACK ou CSS
+VERSION_MARK = "/* Ukiyomi note type v2 */"  # à incrémenter à chaque changement de FRONT, BACK ou CSS
 SECOND_FIELD = "Meaning2"           # sens dans une seconde langue (facultatif : dictionnaire choisi dans les réglages)
 LEGACY_SECOND_FIELDS = ("MeaningFR",)  # ancien nom : gardé tel quel dans les collections qui l'ont déjà
 FIELDS = ["Word", "Reading", "Furigana", "Meaning", SECOND_FIELD, "Sentence", "Example",
           "Kanji", "JLPT", "Frequency", "Info"]
+# prononciation (« [sound:…] ») : champ ajouté seulement quand l'audio est activé, car ajouter un champ à un type de
+# note existant oblige Anki à une synchronisation complète (il le fait confirmer)
+AUDIO_FIELD = "Audio"
 CARD_NAME = "Recognition"
 
 FRONT = """<div class="ukiyomi">
@@ -23,6 +26,7 @@ FRONT = """<div class="ukiyomi">
 
 BACK = """<div class="ukiyomi">
   <div class="word">{{#Furigana}}{{Furigana}}{{/Furigana}}{{^Furigana}}{{Word}}{{/Furigana}}</div>
+  {{#Audio}}<div class="audio">{{Audio}}</div>{{/Audio}}
   <div class="meta">{{#JLPT}}<span class="pill jlpt">{{JLPT}}</span>{{/JLPT}}{{#Frequency}}<span class="pill">{{Frequency}}</span>{{/Frequency}}{{#Info}}<span class="pill info">{{Info}}</span>{{/Info}}</div>
   <div class="meaning">{{Meaning}}</div>
   {{#Meaning2}}<div class="fr">{{Meaning2}}</div>{{/Meaning2}}
@@ -44,6 +48,7 @@ CSS = VERSION_MARK + """
 .word { font-size: 3em; font-weight: 500; letter-spacing: .04em; line-height: 1.6; }
 .word rt { font-size: .36em; font-weight: 400; letter-spacing: 0; color: #8b9099; }
 
+.audio { margin: -.2em 0 .1em; }
 .meta { margin: .1em 0 1.3em; min-height: .5em; }
 .pill { display: inline-block; margin: 0 .2em; padding: .12em .7em; border-radius: 999px;
         font-size: .68em; letter-spacing: .02em; color: #5c6270; background: #eceef1; }
@@ -95,33 +100,54 @@ def second_field(have) -> str:
     return next((f for f in LEGACY_SECOND_FIELDS if f in have), SECOND_FIELD)
 
 
-def back_template(second: str = SECOND_FIELD) -> str:
-    return BACK.replace(SECOND_FIELD, second)
+def back_template(second: str = SECOND_FIELD, audio: bool = True) -> str:
+    """Verso du type de note : avec le nom de son champ de seconde langue, et sans la ligne de l'audio si le type de
+    note n'a pas (encore) de champ Audio (Anki refuse un modèle qui nomme un champ absent)."""
+    back = BACK.replace(SECOND_FIELD, second)
+    if not audio:
+        back = "\n".join(line for line in back.splitlines() if "{{Audio}}" not in line)
+    return back
 
 
-def create_params(name: str = MODEL_NAME) -> dict:
-    return {"modelName": name, "inOrderFields": FIELDS, "css": CSS, "isCloze": False,
-            "cardTemplates": [{"Name": CARD_NAME, "Front": FRONT, "Back": BACK}]}
+def create_params(name: str = MODEL_NAME, audio: bool = False) -> dict:
+    return {"modelName": name, "inOrderFields": FIELDS + ([AUDIO_FIELD] if audio else []), "css": CSS,
+            "isCloze": False, "cardTemplates": [{"Name": CARD_NAME, "Front": FRONT, "Back": back_template(audio=audio)}]}
 
 
-def ensure_model(anki, name: str = "") -> str:
+def ensure_model(anki, name: str = "", audio: bool = False, before_audio_field=None) -> str:
     """Crée le type de note s'il manque ; le met à jour si sa version a changé (sans toucher aux notes).
-    `name` : nom déjà trouvé avec model_name() (sinon cherché ici). Renvoie « created », « updated » ou « ok »."""
+    `name` : nom déjà trouvé avec model_name() (sinon cherché ici). Renvoie « created », « updated » ou « ok ».
+    `audio` : le type de note doit avoir le champ Audio. L'ajouter à un type de note existant est un changement de
+    structure : Anki peut demander de le confirmer (synchronisation complète ensuite). `before_audio_field()` est
+    appelé juste avant, pour le dire à l'utilisateur ; Anki a alors deux minutes pour répondre. Un refus laisse le
+    type de note tel quel (AnkiError) : les cartes s'ajoutent sans audio."""
     names = anki.invoke("modelNames") or []
     name = name or model_name(names)
     if name not in names:
-        anki.invoke("createModel", **create_params(name))
+        anki.invoke("createModel", **create_params(name, audio))
         return "created"
     have = anki.invoke("modelFieldNames", modelName=name) or []
     second = second_field(have)
     for i, f in enumerate(FIELDS):
         if f not in have and not (f == SECOND_FIELD and second != SECOND_FIELD):
             anki.invoke("modelFieldAdd", modelName=name, fieldName=f, index=i)
+    added_audio = False
+    if audio and AUDIO_FIELD not in have:
+        if before_audio_field is not None:
+            before_audio_field()
+        slow = getattr(anki, "invoke_slow", None)
+        params = dict(modelName=name, fieldName=AUDIO_FIELD, index=len(have))
+        slow("modelFieldAdd", AUDIO_FIELD_WAIT_S, **params) if slow else anki.invoke("modelFieldAdd", **params)
+        added_audio = True
     css = (anki.invoke("modelStyling", modelName=name) or {}).get("css", "")
-    if css.splitlines()[:1] != [VERSION_MARK]:
+    if css.splitlines()[:1] != [VERSION_MARK] or added_audio:
+        has_audio = added_audio or AUDIO_FIELD in have
         anki.invoke("updateModelStyling", model={"name": name, "css": CSS})
         anki.invoke("updateModelTemplates", model={"name": name,
                                                    "templates": {CARD_NAME: {"Front": FRONT,
-                                                                             "Back": back_template(second)}}})
+                                                                             "Back": back_template(second, has_audio)}}})
         return "updated"
     return "ok"
+
+
+AUDIO_FIELD_WAIT_S = 120.0   # le temps de répondre à la question d'Anki (synchronisation complète)

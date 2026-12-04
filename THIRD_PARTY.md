@@ -12,10 +12,25 @@ not part of Ukiyomi.
 | [Yomitan](https://github.com/yomidevs/yomitan) | Dictionary lookups, in the browser | GPL-3.0 |
 | [Anki](https://apps.ankiweb.net/) and [AnkiConnect](https://ankiweb.net/shared/info/2055492159) | Flashcards | AGPL-3.0 / GPL-3.0 |
 | OneOCR, the text recognition of Windows' Snipping Tool | Reading the screen | Microsoft; copied from the user's own Snipping Tool, never distributed with Ukiyomi |
+| Live Text and Vision, the text recognition of macOS | Reading the screen on a Mac | Apple; part of macOS, called through the system's frameworks |
 
 Ukiyomi's Yomitan API bridge (`ukiyomi/bridge.py`) speaks the same protocol as
 [yomitan-api](https://github.com/yomidevs/yomitan-api) (GPL-3.0). It is a separate implementation written for
 Ukiyomi.
+
+## Online service
+
+| Service | Role |
+|---|---|
+| [JapanesePod101](https://www.japanesepod101.com/) | Recordings of words (the ▶ button and, if turned on, the Audio field of Anki cards), the same source Yomitan uses by default. Fetched only when asked; the recordings are not distributed with Ukiyomi. |
+
+## Code adapted from other projects
+
+- **Japanese deinflection** of the built-in dictionary (offline mode, `ukiyomi/dictionary/`): the rules in
+  `ukiyomi/dictionary/ja_transforms.json` are converted by `tools/yomitan_transforms.py` from
+  `ext/js/language/ja/japanese-transforms.js` of [Yomitan](https://github.com/yomidevs/yomitan), and
+  `deinflect.py` follows Yomitan's `language-transformer.js`; the lookup order follows Yomitan's `translator.js`.
+  Copyright © Yomitan Authors, GPL-3.0-or-later (same license as Ukiyomi).
 
 ## Python libraries
 
@@ -27,6 +42,7 @@ Ukiyomi.
 | [Pillow](https://pypi.org/project/pillow/) | MIT-CMU |
 | [NumPy](https://pypi.org/project/numpy/) | BSD-3-Clause |
 | [winrt](https://pypi.org/project/winrt-runtime/) (Windows notifications) | MIT |
+| [PyObjC](https://pypi.org/project/pyobjc/) (macOS frameworks: Vision, Quartz, Cocoa) | MIT |
 
 ## Data
 
@@ -35,7 +51,8 @@ Ukiyomi.
   [yomitan-jlpt-vocab](https://github.com/stephenmk/yomitan-jlpt-vocab) by stephenmk (CC BY-SA 4.0).
   These files keep their own license. There is no official JLPT list: the level shown is an estimate.
 - **Dictionaries** (JMdict, Jitendex, KANJIDIC, frequency lists…) are not included: they come from the user's
-  own Yomitan installation, under their own licenses.
+  own Yomitan installation, or from the .zip files the user imports into the built-in dictionary, under their
+  own licenses.
 
 ## Icon
 

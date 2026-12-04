@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 from ukiyomi.card import card_html, short_dict
 from ukiyomi.change import ChangeDetector
-from ukiyomi.winapi import IS_WINDOWS, MOD_ALT, MOD_CONTROL, parse_hotkey
+from ukiyomi.native.windows.input import IS_WINDOWS, MOD_ALT, MOD_CONTROL, parse_hotkey
 from ukiyomi.yomitan import extract_senses
 
 
@@ -22,7 +22,7 @@ def test_parse_hotkey():
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement")
 def test_hotkey_thread_roundtrip():
-    from ukiyomi.winapi import HotkeyThread
+    from ukiyomi.native.windows.input import HotkeyThread
     got, ev = [], threading.Event()
     hk = HotkeyThread(lambda i: (got.append(i), ev.set()))
     hk.start()
@@ -202,3 +202,35 @@ def test_card_popup_is_selectable_and_plus_link_emits():
         app.clipboard().setText(saved)
     popup.set_card(None)
     assert popup.html is None and not popup.isVisible()
+
+
+def test_popup_goes_above_when_unfolded_kanji_would_not_fit_below():
+    """Fiche qui tient sous le mot, mais plus une fois les kanji dépliés : placée d'emblée au-dessus, pour
+    qu'un clic sur un kanji ne la fasse pas sauter sur le mot (la souris le quitterait, la fiche se fermerait)."""
+    from PySide6.QtCore import QRectF, QSizeF
+
+    from ukiyomi.overlay import place_popup
+    area, word = QRectF(0, 0, 1000, 800), QRectF(100, 500, 60, 30)
+    assert place_popup(word, QSizeF(300, 200), area, vertical=False).y() == 538            # tient : dessous
+    above = place_popup(word, QSizeF(300, 200), area, vertical=False, room=300)            # 538 + 300 > 800
+    assert above.y() == 500 - 8 - 200
+    grown = place_popup(word, QSizeF(300, 300), area, vertical=False, room=300)            # dépliée : vers le haut
+    assert grown.y() + 300 == above.y() + 200
+
+
+def test_card_popup_measures_unfolded_card():
+    from PySide6.QtWidgets import QApplication
+
+    from ukiyomi.app import KANJI_PLACEHOLDER
+    from ukiyomi.card import card_html
+    from ukiyomi.overlay import CardPopup
+    QApplication.instance() or QApplication([])
+    popup = CardPopup(exclude_capture=False)
+    entry = {"headwords": [{"term": "食事", "reading": "しょくじ"}],
+             "definitions": [{"dictionary": "Jitendex.org", "entries": ["meal"]}]}
+    folded = card_html([entry], kanji_links=True)
+    unfolded = card_html([entry], kanji_links=True, kanji={c: KANJI_PLACEHOLDER for c in "食事"})
+    popup.set_card(folded, unfolded=unfolded)
+    assert popup.room > popup.height() + 30          # deux lignes de kanji en plus
+    popup.set_card(folded)
+    assert popup.room == 0

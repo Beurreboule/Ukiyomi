@@ -43,6 +43,37 @@ def read_ico(data: bytes) -> dict[int, bytes]:
     return out
 
 
+def menu_bar_icon():
+    """Mac: the lantern as a silhouette with 読 cut out, for the menu bar. Marked as a mask ("template image"),
+    so that macOS draws it in the menu bar's colour (black, or white in dark mode), like the system's icons."""
+    from PySide6.QtCore import QRectF, Qt
+    from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
+    icon = QIcon()
+    for scale in (1, 2, 3):
+        pix = QPixmap(22 * scale, 22 * scale)
+        pix.setDevicePixelRatio(scale)
+        pix.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pix)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("black"))
+        p.drawRoundedRect(QRectF(2.5, 1.5, 17, 3.2), 1.4, 1.4)        # top of the lantern
+        p.drawRoundedRect(QRectF(2.5, 17.3, 17, 3.2), 1.4, 1.4)       # bottom
+        p.drawRect(QRectF(3.8, 4.2, 14.4, 13.6))                       # paper
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
+        font = QFont("Hiragino Sans")
+        font.setPixelSize(12)
+        font.setWeight(QFont.Weight.Bold)
+        p.setFont(font)
+        p.setPen(QColor("black"))
+        p.drawText(QRectF(3.8, 4.2, 14.4, 13.6), Qt.AlignmentFlag.AlignCenter, "読")
+        p.end()
+        icon.addPixmap(pix)
+    icon.setIsMask(True)
+    return icon
+
+
 def app_icon():
     """Icône de la zone de notification et des fenêtres (vide si assets/ukiyomi.ico manque)."""
     from PySide6.QtGui import QIcon, QPixmap

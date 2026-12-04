@@ -27,6 +27,7 @@ class RegionPicker(QWidget):
                          | Qt.WindowType.Tool)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac : visible même inactif
         self.setCursor(Qt.CursorShape.CrossCursor)
         self.setGeometry(geometry)
         self._dpr, self._origin = dpr or 1.0, phys_origin
@@ -46,6 +47,8 @@ class RegionPicker(QWidget):
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
+        from .native import bring_to_front
+        bring_to_front()   # Échap et clic droit pour annuler : la zone à dessiner prend le clavier
         self.activateWindow()
         self.raise_()
         self.setFocus()

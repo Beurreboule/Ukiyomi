@@ -86,7 +86,7 @@ class Overlay:
     def __init__(self):
         self.card = None
 
-    def set_hover(self, hover, span, card, vertical):
+    def set_hover(self, hover, span, card, vertical, unfolded=None):
         self.card = card
 
 

@@ -12,7 +12,7 @@ NOTES = [  # échantillon calqué sur la collection réelle (types de note, noms
         "english": {"value": "thank you", "order": 3}, "kanji_meaning": {"value": "Now - Year", "order": 4}}},
     {"modelName": "Genki Decks", "fields": {
         "japanese_kana": {"value": "ことし", "order": 0}, "kanjis": {"value": "今年", "order": 1}}},
-    {"modelName": "Yomitan_Basique (carte inversée optionnelle)", "fields": {
+    {"modelName": "Basic (optional reversed card)", "fields": {
         "Front": {"value": "ボロボロ", "order": 0},
         "Back": {"value": "<div class='yomitan-glossary'>worn out; でも</div>", "order": 1},
         "Sentence": {"value": "でも汚れてる", "order": 3}, "Reading": {"value": "ぼろぼろ", "order": 5},
@@ -21,7 +21,7 @@ NOTES = [  # échantillon calqué sur la collection réelle (types de note, noms
     {"modelName": "Japanese Superdeck RTKanji", "fields": {"Kanji": {"value": "夏", "order": 0}}},
     {"modelName": "Basic (and reversed card)+", "fields": {
         "Front": {"value": "｛そんな / こんな / あんな｝N", "order": 0}, "Back": {"value": "that kind of", "order": 1}}},
-    {"modelName": "ionl dictionnaire judo", "fields": {
+    {"modelName": "Lexique personnel", "fields": {
         "Japonais": {"value": "背負い投げ", "order": 0}, "Français": {"value": "projection", "order": 1}}},
     {"modelName": "Ukiyomi", "fields": {
         "Word": {"value": "夏", "order": 0}, "Furigana": {"value": "<ruby>夏<rt>なつ</rt></ruby>", "order": 2},
@@ -71,9 +71,9 @@ def test_index_finds_words_from_any_note_type_without_false_positives():
     k.refresh()
     assert k.find("厳しい") == "Japanese sentences+"
     assert k.find("今年", "ことし") == "Genki Decks"
-    assert k.find("ボロボロ") == "Yomitan_Basique (carte inversée optionnelle)"
+    assert k.find("ボロボロ") == "Basic (optional reversed card)"
     assert k.find("こんな") == "Basic (and reversed card)+"
-    assert k.find("背負い投げ") == "ionl dictionnaire judo"
+    assert k.find("背負い投げ") == "Lexique personnel"
     assert k.find("夏") == "Ukiyomi"                                       # pas via la carte de kanji RTK
     assert k.find("ありがとう", "ありがとう", usually_kana=True) == "Genki Decks"
     assert k.find("でも") is None                                          # présent seulement dans des phrases / définitions

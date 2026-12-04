@@ -7,8 +7,9 @@ pour qu'Ukiyomi puisse l'installer lui-même, sans Python ni script à part.
 
     python -m ukiyomi bridge                  (lancé par le navigateur, jamais à la main)
 
-install() l'enregistre auprès des navigateurs : un fichier de description par famille (Firefox et ses
-dérivés comme Zen ; Chrome, Edge, Brave, Chromium) et une clé de registre par navigateur.
+L'enregistrement auprès des navigateurs dépend du système : native/<système>/browsers.py (Windows : un fichier
+de description par famille, Firefox et ses dérivés comme Zen ; Chrome, Edge, Brave, Chromium, et une clé de
+registre par navigateur). Ici : le pont lui-même et le contenu commun du fichier de description (manifest).
 """
 from __future__ import annotations
 
@@ -31,17 +32,13 @@ ADDR, PORT = "127.0.0.1", 19633
 PROTOCOL_VERSION = 1               # réponse à « serverVersion » (comme yomitan-api)
 FIREFOX_IDS = ["{6b733b82-9261-47ee-a595-2dda294a4d08}"]                    # Yomitan sur addons.mozilla.org
 CHROME_ORIGINS = ["chrome-extension://likgccmbimhjbgkjambclfkhldnlhbnn/"]   # Yomitan sur le Chrome Web Store
-# navigateur -> (clé du registre sous HKEY_CURRENT_USER, famille du fichier de description)
-BROWSERS = {
-    "firefox": (r"Software\Mozilla\NativeMessagingHosts", "firefox"),   # aussi Zen (dérivés qui lisent la clé de Firefox)
-    "chrome": (r"Software\Google\Chrome\NativeMessagingHosts", "chrome"),
-    "edge": (r"Software\Microsoft\Edge\NativeMessagingHosts", "chrome"),
-    "brave": (r"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts", "chrome"),
-    "chromium": (r"Software\Chromium\NativeMessagingHosts", "chrome"),
-}
 STARTUP_WAIT_S = 5.0   # port encore pris par le pont d'avant (navigateur relancé) : attente maximale
 QUIT_ACTION = "ukiyomiBridgeQuit"   # demandé par un nouveau pont à celui d'avant, qui libère le port
 QUIT_HEADER = "X-Ukiyomi-Bridge"    # en-tête exigé pour cette demande (voir do_POST)
+LOCAL_HOSTS = ("127.0.0.1", "localhost")   # en-tête Host accepté : le pont n'est adressé que de ce PC
+# requêtes acceptées : programmes de ce PC (aucune origine) et extensions du navigateur ; pas les pages web
+EXTENSION_ORIGINS = ("chrome-extension://", "moz-extension://", "safari-web-extension://")
+MAX_BODY = 1_000_000                # une recherche tient en quelques centaines d'octets
 
 log = logging.getLogger("ukiyomi.bridge")
 
@@ -93,10 +90,33 @@ def make_handler(extension: Extension, stop):
             self.end_headers()
             self.wfile.write(body)
 
+        def _from_this_pc(self) -> bool:
+            """Requête d'un programme de ce PC (Ukiyomi, un script, une extension), pas d'une page web : un
+            navigateur joint l'origine de la page à chacune de ses requêtes POST, et une page qui fait pointer
+            son propre nom vers 127.0.0.1 (« DNS rebinding ») le garde dans l'en-tête Host. Une page web ne
+            peut donc ni lire les dictionnaires de Yomitan par ce pont, ni savoir qu'il existe."""
+            origin = self.headers.get("Origin")
+            if origin is not None and not origin.startswith(EXTENSION_ORIGINS):
+                return False
+            host = (self.headers.get("Host") or "").strip().lower()
+            if host.startswith("["):
+                return False
+            return host.rsplit(":", 1)[0] in LOCAL_HOSTS
+
         def do_POST(self) -> None:
+            if not self._from_this_pc():
+                self._reply(403, {})
+                return
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                size = -1
+            if not 0 <= size <= MAX_BODY:
+                self._reply(413, {})
+                return
             url = urllib.parse.urlparse(self.path)
             action = url.path.lstrip("/")
-            body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode("utf-8")
+            body = self.rfile.read(size).decode("utf-8", errors="replace")
             if action in ("", "serverVersion"):
                 self._reply(200, {"version": PROTOCOL_VERSION})
                 return
@@ -140,13 +160,18 @@ def ask_previous_to_quit(port: int) -> None:
 
 class ExclusiveServer(http.server.HTTPServer):
     """Serveur qui a le port pour lui seul. (Sous Windows, la réutilisation d'adresse, active par défaut,
-    laisserait deux ponts écouter le même port.)"""
-    allow_reuse_address = False
+    laisserait deux ponts écouter le même port.)
+    On macOS and Linux, address reuse never lets two servers listen on one port; it is needed there so that a
+    new bridge can take the port as soon as the old one leaves it (not a minute later, TIME_WAIT)."""
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
 
     def server_bind(self) -> None:
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
+        # Not HTTPServer.server_bind(): its socket.getfqdn() looks the address up on the network, which
+        # blocks for seconds on a Mac (the browser gives up on the bridge meanwhile). The name is not used.
+        super(http.server.HTTPServer, self).server_bind()
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def serve(inp: BinaryIO, out: BinaryIO, port: int = PORT) -> int:
@@ -193,15 +218,10 @@ def main() -> int:
         return 1
 
 
-# ---------------------------------------------------------------- installation auprès des navigateurs
+# ---------------------------------------------------------------- description du pont (commune)
 def host_dir() -> Path:
     from .config import LOG_DIR
     return LOG_DIR.parent / "yomitan_bridge"
-
-
-def launcher_text(python: Path, arguments: str = "-u -m ukiyomi bridge") -> str:
-    """Fichier .bat lancé par le navigateur (depuis les sources : le Python d'Ukiyomi, en mode pont)."""
-    return f'@echo off\r\n"{python}" {arguments}\r\n'
 
 
 def manifest(family: str, launcher: Path) -> dict:
@@ -211,67 +231,3 @@ def manifest(family: str, launcher: Path) -> dict:
     else:
         data["allowed_origins"] = list(CHROME_ORIGINS)
     return data
-
-
-def install(browsers=tuple(BROWSERS), folder: Optional[Path] = None, key_prefix: str = "",
-            python: Optional[Path] = None) -> list[str]:
-    """Installe le pont pour ces navigateurs (remplace une autre installation de yomitan-api). Renvoie la
-    liste des navigateurs enregistrés. `key_prefix` : pour les tests (clé de registre à part)."""
-    import winreg
-    from .runtime import FROZEN, bridge_command
-    folder = folder or host_dir()
-    folder.mkdir(parents=True, exist_ok=True)
-    if FROZEN and python is None:            # application installée : le navigateur lance ukiyomi-bridge.exe
-        launcher = bridge_command()[0]
-    else:
-        launcher = folder / "yomitan_bridge.bat"
-        target, arguments = (python, "-u -m ukiyomi bridge") if python else bridge_command()
-        launcher.write_text(launcher_text(target, arguments), encoding="utf-8", newline="")
-    done = []
-    for browser in browsers:
-        key, family = BROWSERS[browser]
-        path = folder / f"{HOST_NAME}_{family}.json"
-        path.write_text(json.dumps(manifest(family, launcher), indent=2), encoding="utf-8")
-        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, f"{key_prefix}{key}\\{HOST_NAME}") as k:
-            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, str(path))
-        done.append(browser)
-    return done
-
-
-def registered(key_prefix: str = "") -> dict[str, Optional[Path]]:
-    """Navigateur -> fichier de description du pont enregistré (le nôtre ou celui de yomitan-api), ou None."""
-    import winreg
-    out: dict[str, Optional[Path]] = {}
-    for browser, (key, _family) in BROWSERS.items():
-        try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, f"{key_prefix}{key}\\{HOST_NAME}") as k:
-                value = winreg.QueryValueEx(k, "")[0]
-            out[browser] = Path(value) if value and Path(value).exists() else None
-        except OSError:
-            out[browser] = None
-    return out
-
-
-def uninstall(folder: Optional[Path] = None, key_prefix: str = "") -> list[str]:
-    """Retire le pont d'Ukiyomi (désinstallation) : seulement les clés qui pointent vers ses propres fichiers,
-    pour ne pas casser une autre installation de yomitan-api. Renvoie les navigateurs concernés."""
-    import winreg
-    folder = (folder or host_dir()).resolve()
-    removed = []
-    for browser, (key, _family) in BROWSERS.items():
-        name = f"{key_prefix}{key}\\{HOST_NAME}"
-        try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, name) as k:
-                value = winreg.QueryValueEx(k, "")[0]
-        except OSError:
-            continue
-        if value and Path(value).resolve().parent == folder:
-            try:
-                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, name)
-                removed.append(browser)
-            except OSError:
-                pass
-    for f in folder.glob(f"{HOST_NAME}_*.json"):
-        f.unlink(missing_ok=True)
-    (folder / "yomitan_bridge.bat").unlink(missing_ok=True)
-    return removed

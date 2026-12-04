@@ -21,7 +21,7 @@ class Overlay:
     def __init__(self):
         self.span, self.card, self.banner = [], None, None
 
-    def set_hover(self, hover, span, card, vertical):
+    def set_hover(self, hover, span, card, vertical, unfolded=None):
         self.span, self.card = span, card
 
     def show_banner(self, text, ms=0):

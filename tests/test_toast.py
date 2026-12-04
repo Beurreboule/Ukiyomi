@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from ukiyomi.toast import APP_ID, Toaster, ensure_identity, toast_xml
+from ukiyomi.native.windows.notify import APP_ID, Toaster, ensure_identity, toast_xml
 
 
 def test_toast_content_is_escaped_and_silent():
@@ -13,8 +13,9 @@ def test_toast_content_is_escaped_and_silent():
     assert "<text>Attention</text>" in toast_xml("Échec", error=True)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows uniquement")
 def test_fresh_shortcut_waits_before_windows_notifications(monkeypatch):
-    from ukiyomi import toast
+    from ukiyomi.native.windows import notify as toast
     now = [1000.0]
     monkeypatch.setattr(toast.time, "monotonic", lambda: now[0])
     t = Toaster(fresh=True)

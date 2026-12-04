@@ -30,13 +30,14 @@ msgstr ""
 def extract(package: Path = ROOT / "ukiyomi") -> dict[str, list[str]]:
     """Textes à traduire du code -> emplacements (« app.py:42 »), dans l'ordre du code."""
     found: dict[str, list[str]] = {}
-    for path in sorted(package.glob("*.py")):
+    for path in sorted(package.rglob("*.py")):     # native/<système>/ compris
         tree = ast.parse(path.read_text(encoding="utf-8"))
+        where = path.relative_to(package).as_posix()
         for node in ast.walk(tree):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in MARKERS
                     and node.args and isinstance(node.args[0], ast.Constant)
                     and isinstance(node.args[0].value, str)):
-                found.setdefault(node.args[0].value, []).append(f"{path.name}:{node.lineno}")
+                found.setdefault(node.args[0].value, []).append(f"{where}:{node.lineno}")
     return found
 
 

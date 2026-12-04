@@ -1,4 +1,7 @@
 """Diagnostic pour les signalements de bug : complet, mais sans rien de ce qu'on lit ni le nom d'utilisateur."""
+import sys
+from pathlib import Path
+
 from ukiyomi import diagnose
 
 
@@ -8,8 +11,10 @@ def test_report_lists_the_installation_without_personal_data(monkeypatch, tmp_pa
     line = r"INFO carte Anki ajoutée : 削除 (Japanese::Vocab) C:\Users\Someone\AppData\Local\x"
     assert diagnose._redact(line) == r"INFO carte Anki ajoutée : … (Japanese::Vocab) %LOCALAPPDATA%\x"
     text = diagnose.report()
-    for needed in ("Ukiyomi ", "Interface language:", "OCR: OneOCR", "Yomitan: API", "Anki: AnkiConnect"):
+    ocr = "OCR: OneOCR" if sys.platform == "win32" else "OCR: Live Text"
+    for needed in ("Ukiyomi ", "Interface language:", ocr, "Yomitan: API", "Anki: AnkiConnect"):
         assert needed in text
+    assert str(Path.home()) not in text                                  # ni le nom d'utilisateur
     out = tmp_path / "diagnostic.txt"
     assert diagnose.main(str(out)) == 0 and out.read_text(encoding="utf-8").startswith("Ukiyomi ")
 

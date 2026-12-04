@@ -23,6 +23,9 @@ def app_dir() -> Path:
 
 
 def _venv_python(windowed: bool) -> Path:
+    if sys.platform != "win32":                   # macOS, Linux: no console window to avoid, one python
+        exe = Path(sys.prefix) / "bin" / "python"
+        return exe if exe.exists() else Path(sys.executable)
     name = "pythonw.exe" if windowed else "python.exe"
     exe = Path(sys.prefix) / "Scripts" / name     # environnement du projet (.venv)
     return exe if exe.exists() else Path(sys.executable).with_name(name)

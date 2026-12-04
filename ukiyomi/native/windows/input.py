@@ -169,6 +169,14 @@ def allow_foreground() -> bool:
     return bool(user32.AllowSetForegroundWindow(wintypes.DWORD(0xFFFFFFFF))) if IS_WINDOWS else False  # ASFW_ANY
 
 
+def keep_passive(hwnd: int) -> None:
+    """Rien à faire : WA_ShowWithoutActivating suffit sous Windows."""
+
+
+def bring_to_front() -> None:
+    """Rien à faire : activateWindow() suffit sous Windows pour une fenêtre ouverte depuis l'icône."""
+
+
 def exclude_from_capture(hwnd: int, on: bool = True) -> bool:
     """Rend la fenêtre invisible aux captures d'écran (Windows 10 2004 et plus récent)."""
     if not IS_WINDOWS:

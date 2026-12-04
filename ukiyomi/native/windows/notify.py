@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from .i18n import tr
+from ...i18n import tr
 
 APP_ID = "Ukiyomi"
 FRESH_SHORTCUT_S = 15.0   # raccourci tout juste créé : Windows le prend en compte au bout de quelques secondes

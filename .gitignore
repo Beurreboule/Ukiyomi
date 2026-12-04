@@ -9,3 +9,4 @@ setup/diagnostic.txt
 build/
 backups/
 dist/
+.DS_Store

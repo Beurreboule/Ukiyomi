@@ -13,7 +13,7 @@ from ukiyomi.model import Box
 
 FORMAT = {  # format « Expression » de Yomitan (tel que renvoyé par /ankiCardFormats)
     "name": "Expression", "type": "term", "deck": "Japanese::Yomitan",
-    "model": "Yomitan_Basique (carte inversée optionnelle)",
+    "model": "Basic (optional reversed card)",
     "fields": {"Front": {"value": "{expression}"}, "Back": {"value": "{glossary-brief}"},
                "Add Reverse": {"value": ""}, "Sentence": {"value": "{cloze-prefix}{cloze-body}{cloze-suffix}"},
                "Sentence No word": {"value": "{cloze-prefix} (...) {cloze-suffix}"},
@@ -207,7 +207,7 @@ class CardOverlay:
     def __init__(self):
         self.card = None
 
-    def set_hover(self, hover, span, card, vertical):
+    def set_hover(self, hover, span, card, vertical, unfolded=None):
         self.card = card
 
 

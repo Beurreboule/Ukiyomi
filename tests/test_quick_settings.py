@@ -1,8 +1,10 @@
 """Réglages rapides : menus de l'icône, retour de la souris, dictionnaires de la fiche, onglets des réglages."""
+import sys
+
 import pytest
 
 from ukiyomi.card import card_html, dictionary_names, split_dictionaries
-from ukiyomi.config import Settings
+from ukiyomi.config import LONGER_KEY, SHORTER_KEY, Settings
 from ukiyomi.settings_ui import follow_lookup_key
 
 ENTRY = {"headwords": [{"term": "猫", "reading": "ねこ"}],
@@ -54,7 +56,7 @@ def test_settings_tabs_roundtrip_and_lookup_change_moves_the_adjust_keys():
     assert not dlg.cursor_return.isEnabled()                                  # sans calque souris : sans objet
     dlg._accept()
     s, _ = dlg.result_settings()
-    assert (s.lookup_key, s.shorter_hotkey, s.longer_hotkey) == ("ctrl", "ctrl+q", "ctrl+d")
+    assert (s.lookup_key, s.shorter_hotkey, s.longer_hotkey) ==         ("ctrl", f"ctrl+{SHORTER_KEY}", f"ctrl+{LONGER_KEY}")                   # Q / D en AZERTY, A / D en QWERTY
     assert (s.main_dictionary, s.backup_dictionary, s.cursor_return, s.mouse_layer) == \
         ("Jitendex.org", "none", "pointer", False)
     old = Settings(main_dictionary="Ancien dico")                             # navigateur fermé : choix gardé
@@ -104,17 +106,35 @@ def test_simple_hover_settings_get_plain_q_and_d(tmp_path):
     assert (s.shorter_hotkey, s.longer_hotkey) == (SHORTER_KEY, "ctrl+alt+d")   # celui choisi à la main reste
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows uniquement (codes de position du clavier)")
 def test_default_adjust_keys_follow_the_place_on_the_keyboard():
-    from ukiyomi.config import LONGER_KEY, SHORTER_KEY, key_at
+    from ukiyomi.config import LONGER_KEY, SHORTER_KEY
+    from ukiyomi.native.windows.system import key_at, physical_key
+    assert physical_key("a") == key_at(0x1E, "a") and physical_key("d") == key_at(0x20, "d")
     assert key_at(0x1E, "a") in ("a", "q") and key_at(0x20, "d") == "d"     # QWERTY : A / D ; AZERTY : Q / D
     assert key_at(0x7FF, "x") == "x"                                       # touche inconnue : lettre de secours
-    s = Settings()
+    s = Settings()                                                         # simple survol : la touche seule
+    assert (s.shorter_hotkey, s.longer_hotkey) == (SHORTER_KEY, LONGER_KEY)
+
+
+def test_default_adjust_keys_follow_the_lookup_key_of_older_settings(tmp_path):
+    import json
+
+    from ukiyomi.config import LONGER_KEY, SHORTER_KEY
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"lookup_key": "shift"}), encoding="utf-8")       # sans raccourcis : Maj+Q / Maj+D
+    s = Settings.load(path)
     assert (s.shorter_hotkey, s.longer_hotkey) == (f"shift+{SHORTER_KEY}", f"shift+{LONGER_KEY}")
+    path.write_text(json.dumps({"lookup_key": "none", "shorter_hotkey": f"shift+{SHORTER_KEY}"}), encoding="utf-8")
+    assert Settings.load(path).shorter_hotkey == SHORTER_KEY                     # ancien défaut en simple survol
+    path.write_text("[1, 2]", encoding="utf-8")                                  # fichier abîmé : défauts
+    assert Settings.load(path) == Settings()
 
 
 def test_wheel_on_the_layer_lengthens_or_shortens_the_word():
     from test_adjust import make_app
     app = make_app()
+    app.s.wheel_adjust = True                                                  # Mac : désactivé par défaut
     steps = []
     app.adjust_match = steps.append
     app._on_layer_button("wheel", 120, 300, 200)                             # un cran vers le haut
@@ -151,6 +171,7 @@ class WheelLayer:
 def test_without_the_layer_the_wheel_is_taken_only_while_a_card_is_shown():
     from test_adjust import make_app
     app = make_app()
+    app.s.wheel_adjust = True                                                  # Mac : désactivé par défaut
     app.layer, app._wheel_capturing = WheelLayer(), False
     app.beat_timer = type("T", (), {"start": lambda self: None, "stop": lambda self: None})()
     app.hotkeys = type("H", (), {"register": lambda self, h, s: True, "unregister": lambda self, h: None})()
@@ -191,7 +212,7 @@ def test_resize_shortcuts_can_be_left_empty_when_keys_are_taken(monkeypatch):
     s, _ = dlg.result_settings()
     assert (s.shorter_hotkey, s.longer_hotkey, s.wheel_adjust) == ("", "", False)
     dlg2 = SettingsDialog(Settings(), autostart=False)
-    dlg2.longer_key.setKeySequence(QKeySequence("Shift+Q"))                  # deux fois le même : refusé
+    dlg2.longer_key.setKeySequence(QKeySequence(SHORTER_KEY.upper()))          # deux fois le même : refusé
     dlg2._accept()
     assert warnings == ["Raccourcis identiques"] and dlg2.result() != dlg2.DialogCode.Accepted
 
@@ -227,8 +248,11 @@ def app(monkeypatch):
     from ukiyomi.overlay import Overlay
     saved = []
     monkeypatch.setattr(Settings, "save", lambda self, *a, **k: saved.append(True))
+    import ukiyomi.app as app_module
+    if app_module.MouseLayer is None:   # Mac : pas de calque souris ; le menu rapide de Windows est testé quand même
+        monkeypatch.setattr(app_module, "MouseLayer", object)
     a = App.__new__(App)
-    a.s, a.saved = Settings(region=[0, 0, 100, 100]), saved
+    a.s, a.saved = Settings(region=[0, 0, 100, 100], mouse_layer=True), saved   # Mac : désactivé par défaut
     a.overlay = Overlay(exclude_capture=False)
     a.beat_timer = type("T", (), {"stop": lambda self: None})()
     return a
@@ -261,7 +285,9 @@ def menus(app):
 def test_quick_menu_and_tray_menu_share_the_same_settings(app):
     menu, quick = menus(app)
     labels = [a.text().strip() for a in quick.actions() if a.text()]
-    assert labels == ["Connexions", "… Yomitan", "… Anki", "Touche pour chercher", "Maj", "Ctrl", "Alt  (sert à copier)", "Aucune (simple survol)",
+    keys = (["⇧ Maj", "⌘ Commande", "⌥ Option  (sert à copier)"] if sys.platform == "darwin"
+            else ["Maj", "Ctrl", "Alt  (sert à copier)"])
+    assert labels == ["Connexions", "… Yomitan", "… Anki", "Touche pour chercher", *keys, "Aucune (simple survol)",
                       "Souris sur le calque", "Retour de la souris", "À sa place d'avant la lecture",
                       "Là où est le pointeur d'Ukiyomi", "Zone lue", "Fenêtre sous la souris",
                       "Autour de la souris", "Écran entier", "Zone fixe"]
@@ -274,9 +300,9 @@ def test_quick_menu_and_tray_menu_share_the_same_settings(app):
 
 
 def test_lookup_key_from_the_quick_menu_moves_the_adjust_shortcuts(app):
-    from ukiyomi.winapi import VK
+    from ukiyomi.native import VK
     menu, quick = menus(app)
-    assert app._lookup_actions["shift"].isChecked() and not app._lookup_actions["alt"].isEnabled()  # Alt : copie
+    assert app._lookup_actions["none"].isChecked() and not app._lookup_actions["alt"].isEnabled()   # Alt : copie
     app._lookup_actions["ctrl"].trigger()
     assert (app.s.lookup_key, app.lookup_vk) == ("ctrl", VK["ctrl"])
     q, d = app.s.shorter_hotkey.split("+")[-1], app.s.longer_hotkey.split("+")[-1]   # Q / D en AZERTY

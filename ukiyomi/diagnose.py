@@ -1,6 +1,6 @@
 """Diagnostic de l'installation, à joindre à un signalement de bug (en anglais, comme la ligne de commande).
 Rien de ce qu'on lit n'en sort : les caractères japonais de la fin du journal sont masqués, et les chemins de
-l'utilisateur sont abrégés en %APPDATA%, %LOCALAPPDATA%… (sans son nom).
+l'utilisateur sont abrégés en %APPDATA%, %LOCALAPPDATA%… ou ~ sur Mac (sans son nom).
 
     python -m ukiyomi diagnose [--out FICHIER]      Ukiyomi.exe diagnose --out diagnostic.txt
 """
@@ -23,6 +23,9 @@ def _short(path) -> str:
         value = os.environ.get(var)
         if value:
             text = re.sub(re.escape(value), f"%{var}%", text, flags=re.I)
+    home = str(Path.home())
+    if len(home) > 1:                     # macOS, Linux: /Users/name -> ~ (on Windows, %USERPROFILE% already)
+        text = text.replace(home, "~")
     return text
 
 
@@ -33,25 +36,22 @@ def _redact(line: str) -> str:
 
 def report() -> str:
     from . import __version__
-    from .bridge import registered
     from .config import CONFIG_DIR, LOG_DIR, Settings
-    from .engines import ONEOCR_DIR, ONEOCR_FILES, windows_ocr_available
     from .i18n import current_language, qt_translations_dir
+    from .native import bridge_registered, ocr_summary
     from .runtime import FROZEN, resources
     from .yomitan import listening
     settings = Settings.load()
     qt_dir = qt_translations_dir()
-    oneocr = all((ONEOCR_DIR / f).exists() for f in ONEOCR_FILES)
-    browsers = ", ".join(b for b, p in registered().items() if p) or "none"
+    browsers = ", ".join(b for b, p in bridge_registered().items() if p) or "none"
     lines = [
         f"Ukiyomi {__version__} ({'installed app' if FROZEN else 'from sources'})",
-        f"Windows {platform.version()} ({platform.machine()}), Python {platform.python_version()}",
-        f"Interface language: {current_language()} (setting: {settings.language or 'Windows'}); "
+        f"{platform.system()} {platform.version()} ({platform.machine()}), Python {platform.python_version()}",
+        f"Interface language: {current_language()} (setting: {settings.language or 'system'}); "
         f"Qt translations: {_short(qt_dir) if qt_dir else 'missing'}",
         f"App files: {_short(resources())}",
         f"Settings: {_short(CONFIG_DIR)}; log: {_short(LOG_DIR)}",
-        f"OCR: OneOCR {'present' if oneocr else 'missing'}, Windows OCR (Japanese) "
-        f"{'available' if windows_ocr_available() else 'missing'}; engine setting: {settings.engine}",
+        f"OCR: {ocr_summary()}; engine setting: {settings.engine}",
         f"Yomitan: API {'answers' if listening(settings.yomitan_url) else 'does not answer'}; "
         f"bridge registered for: {browsers}",
         f"Anki: AnkiConnect {'answers' if listening('http://127.0.0.1:8765') else 'does not answer'}",

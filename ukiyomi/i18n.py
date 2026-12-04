@@ -75,21 +75,19 @@ def available_languages() -> list[str]:
     return [SOURCE_LANGUAGE] + sorted(p.stem for p in LOCALE_DIR.glob("*.po"))
 
 
-def windows_language() -> str:
-    """Langue de l'interface de Windows (« fr », « en »…)."""
+def system_language() -> str:
+    """Langue de l'interface du système (« fr », « en »…)."""
     try:
-        import ctypes
-        lcid = ctypes.windll.kernel32.GetUserDefaultUILanguage()
-        name = locale.windows_locale.get(lcid, "")
-    except (AttributeError, OSError):
-        name = locale.getlocale()[0] or ""
-    return name.split("_")[0].lower()
+        from .native import system_language as native_language
+        return native_language()
+    except NotImplementedError:
+        return (locale.getlocale()[0] or "").split("_")[0].lower()
 
 
 def set_language(code: str = AUTO_LANGUAGE) -> str:
     """Choisit la langue de l'interface (vide : celle de Windows) ; renvoie celle retenue."""
     global _catalog, _language
-    code = (code or windows_language()).lower()
+    code = (code or system_language()).lower()
     if code not in available_languages():
         code = SOURCE_LANGUAGE
     _catalog = {} if code == SOURCE_LANGUAGE else read_po(LOCALE_DIR / f"{code}.po")

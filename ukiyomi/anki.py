@@ -5,13 +5,15 @@ Yomitan remplit les marqueurs du mot ({expression}, {furigana}, {glossary}…) ;
 """
 from __future__ import annotations
 
+import base64
 import html
 import json
+import logging
 import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Callable, Optional
 
 from .i18n import tr
 from .model import Block
@@ -25,6 +27,8 @@ CLOSERS = set("」』）)】〕")
 MAX_SIDE = 50                  # caractères gardés au plus de part et d'autre du mot
 SENTENCE_REACH = MAX_SIDE + 10  # on lit un peu plus loin : début de phrase (puce, « 姉: ») et « … » si elle continue
 DEFAULT_TAGS = ["ukiyomi"]
+
+log = logging.getLogger(__name__)
 
 
 class AnkiError(RuntimeError):
@@ -40,10 +44,14 @@ class AnkiClient:
         return listening(self.url)
 
     def invoke(self, action: str, **params):
+        return self.invoke_slow(action, self.timeout, **params)
+
+    def invoke_slow(self, action: str, timeout: float, **params):
+        """Comme invoke(), avec un autre délai : pour une action où Anki peut poser une question à l'utilisateur."""
         data = json.dumps({"action": action, "version": 6, "params": params}, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(self.url, data=data, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 reply = json.loads(r.read().decode("utf-8"))
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
             if busy(e, self.url):
@@ -428,10 +436,11 @@ def ocr_fields(entry: dict, furigana: str, sentence: tuple[str, str, str], kanji
     prefix, body, suffix = sentence
     ex = first_example(main)
     rank, freq_dict = frequency_rank(entry)
+    # tout texte venu d'un dictionnaire importé ou de l'écran est échappé : Anki affiche les champs en HTML
     return {
-        "Word": term,
-        "Reading": reading if reading != term else "",
-        "Furigana": furigana or term,
+        "Word": _esc(term),
+        "Reading": _esc(reading) if reading != term else "",
+        "Furigana": furigana or _esc(term),
         "Meaning": meaning_html(main),
         "Meaning2": _esc(second_text(backup)),
         "Sentence": (_esc(prefix) + f"<b>{_esc(body)}</b>" + _esc(suffix)) if body else "",
@@ -439,7 +448,7 @@ def ocr_fields(entry: dict, furigana: str, sentence: tuple[str, str, str], kanji
                     + (f"<div class='ex-en'>{_esc(ex.en)}</div>" if ex.en else "")) if ex else "",
         "Kanji": kanji_html(kanji),
         "JLPT": f"JLPT N{jlpt_level}" if jlpt_level else "",
-        "Frequency": f"{freq_dict} {rank}" if rank else "",
+        "Frequency": _esc(f"{freq_dict} {rank}") if rank else "",
         "Info": "usually kana" if main and main[0].usually_kana and reading != term else "",
     }
 
@@ -462,6 +471,22 @@ class AnkiAdder:
         self._model_names: Optional[tuple[float, list[str]]] = None   # (heure, types de note d'Anki)
         from .anki_model import MODEL_NAME
         self.model_name = MODEL_NAME  # nom du type de note dans Anki (ancien nom tant qu'il n'est pas renommé)
+        self._audio = False           # prononciation (JapanesePod101) dans le champ Audio de la note Ukiyomi
+        self._audio_refused = False   # Anki n'a pas ajouté le champ Audio (question refusée) : pas de nouvel essai
+        self.has_audio_field = False
+        # message pour l'utilisateur pendant un ajout (appelé depuis le fil d'Anki) : Anki pose une question…
+        self.notice: Optional[Callable[[str], None]] = None
+
+    @property
+    def audio(self) -> bool:
+        return self._audio
+
+    @audio.setter
+    def audio(self, on: bool) -> None:
+        if on and not self._audio:
+            self._model_ready = False        # le champ Audio sera ajouté (ou vérifié) au prochain ajout
+            self._audio_refused = False
+        self._audio = bool(on)
 
     MODEL_NAMES_TTL = 300.0   # liste des types de note gardée 5 min (sinon redemandée à chaque mot survolé)
 
@@ -537,7 +562,13 @@ class AnkiAdder:
 
     @property
     def own_model(self) -> bool:
-        return self.format_name == OCR_FORMAT
+        """Type de note Ukiyomi : choisi dans les réglages, ou toujours avec le dictionnaire intégré (les
+        modèles de carte de Yomitan n'existent pas sans Yomitan)."""
+        return self.format_name == OCR_FORMAT or bool(getattr(self.yomitan, "builtin", False))
+
+    def forget_formats(self) -> None:
+        """Source du dictionnaire changée : modèles de carte à relire."""
+        self._formats = None
 
     def formats(self, refresh: bool = False) -> list[dict]:
         if self._formats is None or refresh:
@@ -567,13 +598,52 @@ class AnkiAdder:
 
     def ensure_model(self) -> None:
         if not self._model_ready:
-            from .anki_model import ensure_model
+            from .anki_model import AUDIO_FIELD, ensure_model, second_field
             self._find_model()
-            ensure_model(self.anki, self.model_name)
-            from .anki_model import second_field
-            self.second_field = second_field(self.anki.invoke("modelFieldNames", modelName=self.model_name))
+            audio = self.audio and not self._audio_refused
+            try:
+                ensure_model(self.anki, self.model_name, audio=audio, before_audio_field=self._before_audio_field)
+            except AnkiError as e:
+                if not audio:
+                    raise
+                # question d'Anki refusée ou restée sans réponse : la note reste telle quelle, sans audio
+                log.warning("champ Audio non ajouté au type de note : %s", e)
+                self._audio_refused = True
+                self._tell(tr("Anki did not add the Audio field to the Ukiyomi note type: cards are added without "
+                              "audio. Turn the audio option off and on again to retry."))
+                ensure_model(self.anki, self.model_name)
+            have = self.anki.invoke("modelFieldNames", modelName=self.model_name) or []
+            self.second_field = second_field(have)
+            self.has_audio_field = AUDIO_FIELD in have
             self._model_names = None   # le type de note vient peut-être d'être créé : liste à relire
             self._model_ready = True
+
+    def _tell(self, text: str) -> None:
+        if self.notice is not None:
+            try:
+                self.notice(text)
+            except Exception:  # noqa: BLE001 — un message manqué n'empêche pas l'ajout
+                pass
+
+    def _before_audio_field(self) -> None:
+        self._tell(tr("For the audio, Ukiyomi adds an Audio field to the Ukiyomi note type. Anki may ask you to "
+                      "confirm it (a full sync follows): answer in the Anki window."))
+
+    def add_word_audio(self, fields: dict[str, str]) -> None:
+        """Prononciation du mot (JapanesePod101) dans le champ Audio, si le type de note l'a ; rien si le mot n'a pas
+        d'enregistrement ou si Internet ne répond pas."""
+        if not (self.audio and self.has_audio_field):
+            return
+        from .anki_model import AUDIO_FIELD
+        from .audio import media_filename, word_audio
+        term = fields.get("Word", "")
+        reading = fields.get("Reading", "") or term
+        data = word_audio(term, reading)[1]   # déjà écouté avec ▶ : pas de second téléchargement
+        if data is None:
+            return
+        name = media_filename(term, reading)
+        self.anki.store_media(name, base64.b64encode(data).decode("ascii"))
+        fields[AUDIO_FIELD] = f"[sound:{name}]"
 
     def probe(self, term: str, reading: str, usually_kana: bool = False) -> AnkiResult:
         """Le mot est-il déjà dans Anki ? D'abord l'index de toute la collection (tous types de note),
@@ -637,8 +707,9 @@ class AnkiAdder:
             res = self.yomitan.anki_fields(lookup_text, asked, include_media=media) if asked else {"fields": [{}]}
             values = dict((res.get("fields") or [{}])[0])
             prefix, body, suffix = sentence_parts(block, offset, length)
-            values.update({"cloze-prefix": prefix, "cloze-body": body, "cloze-suffix": suffix,
-                           "sentence": prefix + body + suffix})
+            # texte lu à l'écran, échappé comme Yomitan le fait pour ses propres marqueurs
+            values.update({"cloze-prefix": _esc(prefix), "cloze-body": _esc(body), "cloze-suffix": _esc(suffix),
+                           "sentence": _esc(prefix + body + suffix)})
             for m in (res.get("audioMedia") or []) + (res.get("dictionaryMedia") or []):
                 if m.get("ankiFilename") and m.get("content"):
                     self.anki.store_media(m["ankiFilename"], m["content"])
@@ -657,7 +728,8 @@ class AnkiAdder:
         from .textutil import is_kanji
         entries = entries or self.yomitan.term_entries(lookup_text)
         if not entries:
-            raise AnkiError(tr("Yomitan does not find this word."))
+            raise AnkiError(tr("The built-in dictionary does not find this word.")
+                            if getattr(self.yomitan, "builtin", False) else tr("Yomitan does not find this word."))
         entry = entries[0]
         res = self.yomitan.anki_fields(lookup_text, ["furigana"])
         furigana = ((res.get("fields") or [{}])[0]).get("furigana", "")
@@ -680,6 +752,7 @@ class AnkiAdder:
                 self._decks_ready.add(note["deckName"])
             if not self.anki.can_add(note):
                 return AnkiResult("duplicate", deck=note["deckName"], note_ids=self._first_field_ids(note))
+            self.add_word_audio(note["fields"])   # seulement pour une carte qui va vraiment être ajoutée
             nid = self.anki.add_note(note)
             return AnkiResult("added", deck=note["deckName"], note_ids=[nid] if nid else [])
         except (AnkiError, YomitanError) as e:

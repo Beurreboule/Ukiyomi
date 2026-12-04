@@ -10,15 +10,17 @@ Ukiyomi le remplace, et les clics sur la fiche lui sont transmis par des évène
 """
 from __future__ import annotations
 
+import functools
 import math
 from typing import Optional
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSizeF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPainterPath, QPalette, QPen, QPolygonF, QRegion
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSizeF, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import (QColor, QCursor, QFontMetrics, QGuiApplication, QImage, QMouseEvent, QPainter,
+                           QPainterPath, QPalette, QPen, QPolygonF, QRegion, QTextDocument)
 from PySide6.QtWidgets import QApplication, QFrame, QTextBrowser, QWidget
 
 from .model import Box, Char, Page
-from .winapi import exclude_from_capture
+from .native import exclude_from_capture, keep_passive
 
 POPUP_WIDTH = 420
 POPUP_PAD = 10
@@ -36,10 +38,86 @@ POPUP_TEXT = QColor(236, 236, 236)
 # fond, bordure et texte de la fiche selon le thème (réglage « Thème de la fiche »)
 POPUP_THEMES = {"dark": (POPUP_BG, POPUP_EDGE, POPUP_TEXT),
                 "light": (QColor(250, 250, 247, 248), QColor(0, 0, 0, 55), QColor(30, 30, 30))}
+BANNER_BG = QColor(26, 26, 32, 225)        # messages : pastille sombre, sobre
+BANNER_TEXT = QColor(236, 236, 236)
+BANNER_WARN = QColor(255, 170, 0, 210)     # erreur : seulement un liseré ambre
+BANNER_TOP = 12                            # sous le haut de la zone utile de l'écran (barre des menus du Mac…)
+ICON_BACK = QColor(0x3A, 0x3D, 0x4A)       # cadre des boutons de la fiche, le même dans les deux thèmes
+ICON_COLORS = {"play": QColor(0x8F, 0xC1, 0xFF), "add": QColor(0xFE, 0xFE, 0xFE), "open": QColor(0xCF, 0xE0, 0xFF)}
+# ✓ (déjà dans Anki) et … (ajout en cours), sans cadre : posés sur le fond de la fiche, selon son thème
+ICON_MARKS = {("done", "dark"): QColor(0x7F, 0xD3, 0x8A), ("done", "light"): QColor(0x1E, 0x7B, 0x34),
+              ("busy", "dark"): QColor(0x9A, 0x9A, 0x9A), ("busy", "light"): QColor(0x66, 0x66, 0x66)}
 
 
-def place_popup(anchor: QRectF, size: QSizeF, area: QRectF, vertical: bool) -> QPointF:
-    """Position de la fiche : sous le mot (texte horizontal) ou à côté (texte vertical), sans sortir de l'écran."""
+def draw_pill(p: QPainter, rect: QRectF, text: str, warn: bool = False, wrap: bool = False) -> None:
+    """Message dans une pastille arrondie (bandeau du calque : une ligne ; messages du Mac : `wrap`)."""
+    path = QPainterPath()
+    radius = min(15.0, rect.height() / 2)
+    path.addRoundedRect(rect, radius, radius)
+    p.fillPath(path, BANNER_BG)
+    if warn:
+        p.setPen(QPen(BANNER_WARN, 1.5))
+        p.drawPath(path)
+    p.setPen(BANNER_TEXT)
+    flags = Qt.AlignmentFlag.AlignCenter | (Qt.TextFlag.TextWordWrap if wrap else Qt.TextFlag.TextSingleLine)
+    p.drawText(rect.adjusted(14, 0, -14, 0), flags, text)
+
+
+@functools.lru_cache(maxsize=32)
+def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> QImage:
+    """Bouton de la fiche (card.icon_button) : cadre arrondi de `size` pixels de côté, symbole au centre, dessiné
+    à la netteté de l'écran (`ratio` : pixels physiques par pixel). ▶ écouter, ＋ ajouter, ↗ ouvrir dans Anki ;
+    sans cadre, aux couleurs du thème : ✓ déjà dans Anki, … ajout en cours."""
+    px = max(1, round(size * ratio))
+    img = QImage(px, px, QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(Qt.GlobalColor.transparent)   # pas de devicePixelRatio : la fiche la pose sur `size` pixels (balise)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.scale(px / 22.0, px / 22.0)            # dessin sur une grille de 22 × 22, centre en (11, 11)
+    mark = ICON_MARKS.get((name, theme if theme == "light" else "dark"))
+    if mark is None:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(ICON_BACK)
+        p.drawRoundedRect(QRectF(0, 0, 22, 22), 3, 3)
+    color = mark or ICON_COLORS[name]
+    if name == "done":    # ✓
+        p.setPen(QPen(color, 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPolyline(QPolygonF([QPointF(6.0, 11.5), QPointF(9.5, 15.0), QPointF(16.0, 7.5)]))
+    elif name == "busy":  # … : trois points
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(color)
+        for x in (6.5, 11.0, 15.5):
+            p.drawEllipse(QPointF(x, 11.0), 1.4, 1.4)
+    elif name == "play":    # ▶ : un peu à droite du milieu, à mi-chemin du centre de gravité (sinon il paraît à gauche)
+        h = 10.0
+        w = h * 0.9
+        left = 11 - w / 2 + w / 12
+        p.setBrush(color)
+        p.setPen(QPen(color, 1.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.drawPolygon(QPolygonF([QPointF(left, 11 - h / 2), QPointF(left, 11 + h / 2), QPointF(left + w, 11)]))
+    elif name == "add":   # ＋ : deux barres de même épaisseur
+        bar, length = 2.2, 11.0
+        path = QPainterPath()
+        path.setFillRule(Qt.FillRule.WindingFill)
+        path.addRect(QRectF(11 - length / 2, 11 - bar / 2, length, bar))
+        path.addRect(QRectF(11 - bar / 2, 11 - length / 2, bar, length))
+        p.fillPath(path, color)
+    else:                 # ↗ : trait et pointe, centrés sur le cadre
+        lo, hi, head = 6.5, 15.5, 5.5        # de (lo, hi) en bas à gauche à (hi, lo) en haut à droite
+        p.setPen(QPen(color, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawLine(QPointF(lo, hi), QPointF(hi, lo))
+        p.drawPolyline(QPolygonF([QPointF(hi - head, lo), QPointF(hi, lo), QPointF(hi, lo + head)]))
+    p.end()
+    return img
+
+
+def place_popup(anchor: QRectF, size: QSizeF, area: QRectF, vertical: bool, room: float = 0.0) -> QPointF:
+    """Position de la fiche : sous le mot (texte horizontal) ou à côté (texte vertical), sans sortir de l'écran.
+    `room` : hauteur à prévoir sous le mot (fiche avec la section des kanji dépliée). Si elle n'y tient pas, la
+    fiche se met d'emblée au-dessus du mot : un clic sur un kanji la fait grandir vers le haut, sans qu'elle saute
+    sur le mot (la souris le quitterait et la fiche se fermerait)."""
     w, h = size.width(), size.height()
     if vertical:
         x = anchor.left() - POPUP_GAP - w
@@ -49,7 +127,7 @@ def place_popup(anchor: QRectF, size: QSizeF, area: QRectF, vertical: bool) -> Q
     else:
         x = anchor.left()
         y = anchor.bottom() + POPUP_GAP
-        if y + h > area.bottom():
+        if y + max(h, room) > area.bottom():
             y = anchor.top() - POPUP_GAP - h
     x = min(max(x, area.left() + 4), area.right() - w - 4)
     y = min(max(y, area.top() + 4), area.bottom() - h - 4)
@@ -80,9 +158,11 @@ class CardPopup(QWidget):
                          | Qt.WindowType.Tool)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac : visible, Ukiyomi jamais actif
         self.exclude_capture = exclude_capture
         self.excluded = False
         self.html: Optional[str] = None
+        self.room = 0   # hauteur à prévoir sous le mot (fiche dépliée), voir set_card
         v = self.view = QTextBrowser(self)
         v.setFrameShape(QFrame.Shape.NoFrame)
         v.setOpenLinks(False)
@@ -102,6 +182,16 @@ class CardPopup(QWidget):
         v.document().setDocumentMargin(0)
         v.anchorClicked.connect(lambda url: self.link_clicked.emit(url.toString()))
         self.scale, self.theme = 1.0, "dark"
+        self.icon_ratio: Optional[float] = None   # écran de la fiche (Overlay.cover) : netteté de ses boutons
+
+    def _add_icons(self, doc: QTextDocument) -> None:
+        """Images des boutons ▶ ＋ ↗ et des marques ✓ … (card.icon_image), à la taille du texte, à la netteté de
+        l'écran et au thème."""
+        from .card import ICON_NAMES, ICON_SCHEME, icon_size
+        size, ratio = icon_size(self.scale), self.icon_ratio or self.devicePixelRatioF() or 1.0
+        for name in ICON_NAMES:
+            doc.addResource(QTextDocument.ResourceType.ImageResource, QUrl(ICON_SCHEME + name),
+                            card_icon(name, size, float(ratio), self.theme))
 
     def set_style(self, scale: float = 1.0, theme: str = "dark") -> None:
         """Taille du texte (1,15 = 115 %) et thème (« dark », « light ») de la fiche, choisis dans les réglages."""
@@ -112,14 +202,25 @@ class CardPopup(QWidget):
         self.view.setPalette(pal)
         self.update()
 
-    def set_card(self, html: Optional[str], width: Optional[int] = None) -> None:
+    def set_card(self, html: Optional[str], width: Optional[int] = None, unfolded: Optional[str] = None) -> None:
+        """`unfolded` : la même fiche avec la section des kanji dépliée ; sa hauteur (`room`) sert à placer la
+        fiche là où elle tiendra encore une fois dépliée."""
         from .card import styled_card
         self.html = html
+        self.room = 0
         if not html:
             self.hide()
             return
         width = width or round(POPUP_WIDTH * self.scale)
         inner = width - 2 * POPUP_PAD
+        if unfolded:
+            doc = QTextDocument()
+            doc.setDocumentMargin(0)
+            self._add_icons(doc)
+            doc.setHtml(styled_card(unfolded, self.scale, self.theme))
+            doc.setTextWidth(inner)
+            self.room = int(math.ceil(doc.size().height())) + 2 + 2 * POPUP_PAD
+        self._add_icons(self.view.document())
         self.view.setHtml(styled_card(html, self.scale, self.theme))
         self.view.document().setTextWidth(inner)
         h = int(math.ceil(self.view.document().size().height())) + 2
@@ -128,6 +229,7 @@ class CardPopup(QWidget):
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
+        keep_passive(int(self.winId()))   # cliquée, elle ne prend pas la main au logiciel lu
         if self.exclude_capture:
             self.excluded = exclude_from_capture(int(self.winId()), True)
 
@@ -147,7 +249,8 @@ class CardPopup(QWidget):
         QApplication.sendEvent(vp, event)
 
     def selected_text(self) -> str:
-        return self.view.textCursor().selectedText().replace(" ", "\n").replace(" ", "\n")
+        text = self.view.textCursor().selectedText().replace(" ", "\n").replace(" ", "\n")
+        return text.replace("\ufffc", "")   # boutons (images) : rien à copier
 
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
@@ -176,6 +279,7 @@ class PointerWindow(QWidget):
         super().__init__(None, flags)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac : visible, Ukiyomi jamais actif
         self.exclude_capture = exclude_capture
         self.resize(14 + 2 * self.MARGIN, 22 + 2 * self.MARGIN)
 
@@ -185,6 +289,7 @@ class PointerWindow(QWidget):
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
+        keep_passive(int(self.winId()))   # cliquée, elle ne prend pas la main au logiciel lu
         if self.exclude_capture:
             exclude_from_capture(int(self.winId()), True)   # ni dans la lecture, ni dans le guet du texte
 
@@ -205,12 +310,14 @@ class Overlay(QWidget):
         super().__init__(None, flags)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac : visible, Ukiyomi jamais actif
         self.exclude_capture = exclude_capture
         self.excluded = False          # vrai si Windows a bien exclu le calque des captures
         self.show_boxes = False        # mise au point : dessine tous les cadres OCR
         self.page: Optional[Page] = None
         self._origin = (0, 0)          # origine physique de l'écran couvert
         self._dpr = 1.0
+        self._top_inset = 0             # haut de l'écran pris par le système (voir cover)
         self.hover: Optional[Char] = None
         self.span: list[Char] = []
         self.vertical = False
@@ -226,9 +333,15 @@ class Overlay(QWidget):
         """Couvre l'écran donné (géométrie Qt logique) dont l'origine physique est phys_origin."""
         self.setGeometry(geometry)
         self._dpr, self._origin = dpr or 1.0, phys_origin
+        self.popup.icon_ratio = self._dpr   # la fiche s'affiche sur cet écran : ses boutons à sa netteté
+        # haut de l'écran pris par le système (barre des menus du Mac, barre des tâches en haut) : le bandeau
+        # se met dessous, sinon il serait caché
+        screen = QGuiApplication.screenAt(geometry.center())
+        self._top_inset = max(0, screen.availableGeometry().top() - geometry.top()) if screen else 0
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
+        keep_passive(int(self.winId()))   # cliquée, elle ne prend pas la main au logiciel lu
         if self.exclude_capture:
             self.excluded = exclude_from_capture(int(self.winId()), True)
         self._sync_popup()
@@ -282,10 +395,12 @@ class Overlay(QWidget):
         self.popup.set_card(None)
         self.update()
 
-    def set_hover(self, hover: Optional[Char], span: list[Char], card: Optional[str], vertical: bool) -> None:
+    def set_hover(self, hover: Optional[Char], span: list[Char], card: Optional[str], vertical: bool,
+                  unfolded: Optional[str] = None) -> None:
+        """`unfolded` : la fiche avec la section des kanji dépliée (voir CardPopup.set_card)."""
         self.hover, self.span, self.vertical = hover, span, vertical
         self.copied = self.selecting = False
-        self.popup.set_card(card)
+        self.popup.set_card(card, unfolded=unfolded)
         self._sync_popup()
         self.update()
 
@@ -342,6 +457,15 @@ class Overlay(QWidget):
         self.update()
 
     # ------------------------------------------------------------ dessin
+    def popup_zone(self, margin: float = 6.0) -> Optional[tuple[int, int, int, int]]:
+        """La fiche affichée en pixels physiques de l'écran (gauche, haut, largeur, hauteur), un peu agrandie."""
+        r = self.popup_rect()
+        if r is None or not self.popup.isVisible():
+            return None
+        r = r.adjusted(-margin, -margin, margin, margin)
+        x, y = self._origin[0] + r.left() * self._dpr, self._origin[1] + r.top() * self._dpr
+        return int(x), int(y), int(round(r.width() * self._dpr)), int(round(r.height() * self._dpr))
+
     def popup_rect(self) -> Optional[QRectF]:
         """Emplacement de la fiche dans le repère du calque."""
         if self.popup.html is None:
@@ -350,7 +474,7 @@ class Overlay(QWidget):
         if not anchor_chars:
             return None
         size = QSizeF(self.popup.size())
-        pos = place_popup(self._rect(anchor_chars), size, QRectF(self.rect()), self.vertical)
+        pos = place_popup(self._rect(anchor_chars), size, QRectF(self.rect()), self.vertical, self.popup.room)
         return QRectF(pos, size)
 
     def render_all(self, painter: QPainter) -> None:
@@ -388,10 +512,63 @@ class Overlay(QWidget):
             f.setPointSizeF(11)
             p.setFont(f)
             tw = p.fontMetrics().horizontalAdvance(self._banner)
-            br = QRectF((self.width() - tw) / 2 - 14, 12, tw + 28, 30)
-            path = QPainterPath()
-            path.addRoundedRect(br, 15, 15)
-            p.fillPath(path, QColor(26, 26, 32, 225))
-            p.setPen(QColor(236, 236, 236))
-            p.drawText(br, Qt.AlignmentFlag.AlignCenter, self._banner)
+            draw_pill(p, QRectF((self.width() - tw) / 2 - 15, BANNER_TOP + self._top_inset, tw + 30, 30),
+                      self._banner)
         p.end()
+
+
+class NoticeWindow(QWidget):
+    """Message bref et discret en haut de l'écran où est la souris, sous la barre des menus : la même pastille que
+    le bandeau du calque, qui s'efface seule. Sert aux messages d'Ukiyomi là où les notifications du système ne
+    portent pas son nom (Mac). Ne prend ni la souris ni le focus, absent des captures d'écran."""
+
+    MAX_WIDTH = 560
+
+    def __init__(self) -> None:
+        flags = (Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool
+                 | Qt.WindowType.WindowTransparentForInput | Qt.WindowType.WindowDoesNotAcceptFocus)
+        super().__init__(None, flags)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
+        self.text, self.warn = "", False
+        self._timer = QTimer(self, singleShot=True, timeout=self.hide)
+        f = self.font()
+        f.setPointSizeF(11)
+        self.setFont(f)
+
+    def show_text(self, text: str, warn: bool = False, ms: int = 3500) -> None:
+        self.text, self.warn = text, warn
+        fm = QFontMetrics(self.font())
+        lines = fm.boundingRect(0, 0, self.MAX_WIDTH - 28, 10_000,
+                                int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap), text)
+        w, h = min(lines.width() + 30, self.MAX_WIDTH), max(lines.height() + 14, 30)   # +2 : jamais coupé
+        screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        area = screen.availableGeometry()
+        self.setGeometry(area.left() + (area.width() - w) // 2, area.top() + BANNER_TOP, w, h)
+        self.show()
+        self.raise_()
+        self.update()
+        self._timer.start(ms)
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        keep_passive(int(self.winId()))   # cliquée, elle ne prend pas la main au logiciel lu
+        exclude_from_capture(int(self.winId()), True)   # jamais lu par l'OCR, ni pris pour un texte changé
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        draw_pill(p, QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.text, self.warn, wrap=True)
+        p.end()
+
+
+_NOTICE: Optional[NoticeWindow] = None
+
+
+def show_notice(text: str, warn: bool = False, ms: int = 3500) -> None:
+    """Affiche un message bref (une seule fenêtre : le nouveau message remplace l'ancien)."""
+    global _NOTICE
+    if _NOTICE is None:
+        _NOTICE = NoticeWindow()
+    _NOTICE.show_text(text, warn, ms)

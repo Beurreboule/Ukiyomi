@@ -1,17 +1,30 @@
 # Changelog
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2026-12-04)
 
-First public version.
+First public version. Out of the box: English interface, plain hover (the card appears when the mouse rests
+0.2 s on a word), built-in offline dictionary (the setup check helps import the first one), mouse on the overlay
+and pronunciation off; everything can be changed in Settings.
 
 - Screen OCR on demand (Alt+S): window under the mouse, around the mouse, whole screen or a fixed area;
   horizontal and vertical Japanese, furigana ignored. OneOCR (Snipping Tool) with Windows OCR as a fallback.
-- Hover lookups through Yomitan's local API, with Ukiyomi's own bridge to the browser extension, installed in one
-  click from the setup check.
+- Hover lookups in the built-in dictionary (offline, the default): import Yomitan dictionary .zip files
+  (Jitendex, JMdict, KANJIDIC, frequency lists…), same deinflection as Yomitan. Or through Yomitan in the browser,
+  with Ukiyomi's own bridge to the extension, installed in one click from the setup check; the bridge answers
+  programs of this computer only, never web pages.
 - Dictionary card: meanings, reading, estimated JLPT level, frequency, example sentence, optional second-language
-  line, other possible words, kanji readings; adjustable text size, dark or light theme.
-- Anki: one-key cards with the sentence read on screen and kanji tiles, "already known" marks across the whole
-  collection.
-- Made for games: the mouse is held on the overlay while reading, optional automatic re-read when the dialogue
-  changes, text copy by selection.
-- Setup check window, diagnostic for bug reports, English and French interface, installer and portable version.
+  line, other possible words, kanji readings, optional ▶ to hear the word (JapanesePod101, needs the internet);
+  adjustable text size, dark or light theme.
+- Anki: one-key cards with the sentence read on screen and kanji tiles, optional pronunciation (off by default),
+  "already known" marks across the whole collection.
+- Made for games: optional automatic re-read when the dialogue changes, text copy by selection; optionally, the
+  mouse is held on the overlay while reading, and a click or the wheel outside the card goes straight to the
+  game.
+- Settings in tabs (Reading, Mouse, Dictionary, Card, Shortcuts, Anki, General), setup check window, diagnostic
+  for bug reports, English and French interface, installer and portable version.
+- macOS 13+ (from source): Live Text reads the screen at Retina sharpness, vertical text included, with the
+  Vision framework as a fallback; ⌥S / ⇧ shortcuts, menu bar icon, Yomitan bridge for Firefox, Zen, Chrome,
+  Edge and Brave, opening at login, and `packaging/make_mac_launcher.sh` for an Ukiyomi.app launcher; scrolling
+  the page closes the overlay (optionally, on a highlighted word, the wheel changes its length), and Ukiyomi's
+  messages show briefly under the menu bar; mouse on the overlay for games (Quartz event tap, Accessibility
+  permission, off by default).

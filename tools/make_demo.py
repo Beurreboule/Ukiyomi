@@ -1,8 +1,9 @@
 """Démonstration sans contenu protégé : une scène de jeu dessinée ici, avec un texte du domaine public
 (Natsume Sōseki, « Botchan », 1906, Aozora Bunko) écrit en BIZ UDGothic (police libre, SIL OFL), lue par la
-vraie chaîne d'Ukiyomi (OCR, Yomitan). Produit docs/demo.gif et docs/screenshot.png pour le README.
+vraie chaîne d'Ukiyomi (OCR, dictionnaire intégré, réglages par défaut). Produit docs/demo.gif et
+docs/screenshot.png pour le README.
 
-    python tools/make_demo.py            (OneOCR et le navigateur avec l'API Yomitan doivent être disponibles)
+    python tools/make_demo.py            (OneOCR et des dictionnaires importés dans le dictionnaire intégré)
 
 scene() sert aussi aux tests : une image de texte japonais qu'on peut publier, à la place des captures privées.
 """
@@ -25,11 +26,19 @@ HOVERED = ("無鉄砲", "損", "飛び降りて", "腰を抜かした")   # mots
 SIZE = (1280, 720)
 
 
+FONT_DIRS = (Path("C:/Windows/Fonts"), Path.home() / "Library" / "Fonts", Path("/Library/Fonts"))
+# macOS without BIZ UDGothic (free on Google Fonts): Hiragino, for the tests; the published demo keeps BIZ UDGothic
+MAC_FALLBACK = (Path("/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc"), Path("/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc"))
+
+
 def font_path(bold: bool = False) -> Path:
-    path = Path("C:/Windows/Fonts") / FONT_FILES[1 if bold else 0]
-    if not path.exists():
-        raise FileNotFoundError(f"police {path.name} absente (BIZ UDGothic, fournie avec Windows 10 / 11)")
-    return path
+    name = FONT_FILES[1 if bold else 0]
+    for folder in FONT_DIRS:
+        if (folder / name).exists():
+            return folder / name
+    if sys.platform == "darwin" and MAC_FALLBACK[bold].exists():
+        return MAC_FALLBACK[bold]
+    raise FileNotFoundError(f"police {name} absente (BIZ UDGothic, fournie avec Windows 10 / 11)")
 
 
 def scene(size: tuple[int, int] = SIZE) -> Image.Image:
@@ -68,25 +77,43 @@ def _arrow(painter, x: float, y: float) -> None:
     painter.drawPolygon(QPolygonF([QPointF(x + dx * 1.3, y + dy * 1.3) for dx, dy in ARROW]))
 
 
+def _glide(a: tuple[float, float], b: tuple[float, float], steps: int) -> list[tuple[float, float]]:
+    """Positions de la souris de a vers b, qui accélère puis ralentit (comme une main), b exclu."""
+    out = []
+    for i in range(steps):
+        t = i / steps
+        t = t * t * (3 - 2 * t)                       # départ et arrivée en douceur
+        out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return out
+
+
+GLIDE_STEPS, GLIDE_MS = 12, 40     # trajet d'un mot à l'autre : environ un demi-seconde
+CARD_MS = 2200                     # fiche affichée
+
+
 def frames(image: Image.Image) -> list[tuple[Image.Image, int]]:
-    """(image, durée en ms) : la scène, le bandeau de lecture, puis un mot survolé par image."""
+    """(image, durée en ms) : la scène, le bandeau de lecture, puis la souris qui glisse de mot en mot ; chaque
+    mot montre sa fiche quand la souris s'y arrête (simple survol, réglages par défaut d'Ukiyomi)."""
     from PySide6.QtCore import QRect
     from PySide6.QtGui import QImage, QPainter
     from PySide6.QtWidgets import QApplication
     from ukiyomi.app import apply_lookup
+    from ukiyomi.config import Settings
     from ukiyomi.engines import open_engine
     from ukiyomi.i18n import set_language, tr
     from ukiyomi.overlay import Overlay
     from ukiyomi.pipeline import ocr_image
-    from ukiyomi.yomitan import YomitanClient
+    from ukiyomi.platform_ui import key_label
+    from ukiyomi.source import make_source
     QApplication.instance() or QApplication([])
-    set_language("en")
+    s = Settings()                     # réglages par défaut : anglais, survol simple, dictionnaire intégré
+    set_language(s.language)
     engine, _ = open_engine()
     page = ocr_image(image, engine)
     ov = Overlay(exclude_capture=False)
     ov.cover(QRect(0, 0, image.width, image.height), 1.0, (0, 0))
     ov.set_page(page)
-    yomitan = YomitanClient()
+    words = make_source(s)             # dictionnaires importés (hors ligne), comme au premier usage
     base = QImage(image.tobytes("raw", "RGB"), image.width, image.height, 3 * image.width,
                   QImage.Format.Format_RGB888).convertToFormat(QImage.Format.Format_ARGB32)
 
@@ -101,18 +128,26 @@ def frames(image: Image.Image) -> list[tuple[Image.Image, int]]:
         return Image.frombuffer("RGB", (frame.width(), frame.height()), bytes(frame.constBits()), "raw", "RGB",
                                 frame.bytesPerLine(), 1).copy()
 
-    out = [(image.copy(), 1200)]
+    pointer = (image.width * 0.72, image.height * 0.42)      # au-dessus de la boîte de dialogue
+    out = [(shot(pointer), 1000)]
     n = sum(len(b.chars) for b in page.blocks)
     ov.show_banner(tr("{n} characters read · {how} to look up · {copy}{anki}: Anki · {close} to close").format(
-        n=n, how="Shift + hover", copy="Alt + drag: copy · ", anki="Alt+A", close="Esc"))
-    out.append((shot(), 1800))
+        n=n, how=tr("Hover"), copy=tr("{key} + drag: copy · ").format(key=key_label(s.select_key)),
+        anki=key_label(s.anki_hotkey), close=key_label(s.close_key)))
+    out.append((shot(pointer), 1800))
     ov.show_banner(None)
     for word in HOVERED:
         block = next(b for b in page.blocks if word in b.text)
         char = block.chars[block.text.index(word)].box
+        target = (char.cx + 6, char.cy + 4)
+        ov.set_hover(None, [], None, False)                  # la fiche d'avant disparaît quand la souris part
+        out += [(shot(at), GLIDE_MS) for at in _glide(pointer, target, GLIDE_STEPS)]
+        out.append((shot(target), s.hover_delay_ms))         # arrêt sur le mot : la fiche vient après ce délai
         hit = page.hit(char.cx, char.cy)
-        apply_lookup(ov, hit, yomitan.term_entries(hit.text(20)), dictionaries=("", "none"))
-        out.append((shot((char.cx + 6, char.cy + 4)), 2300))
+        apply_lookup(ov, hit, words.term_entries(hit.text(s.scan_length)),
+                     dictionaries=(s.main_dictionary, s.backup_dictionary), audio=s.card_audio)
+        out.append((shot(target), CARD_MS))
+        pointer = target
     return out
 
 
@@ -129,7 +164,8 @@ def main() -> int:
     docs.mkdir(exist_ok=True)
     shots = frames(scene())
     save_gif(docs / "demo.gif", shots)
-    shots[3][0].save(docs / "screenshot.png", optimize=True)
+    cards = [im for im, ms in shots if ms == CARD_MS]
+    cards[0].save(docs / "screenshot.png", optimize=True)     # la fiche du premier mot
     print(f"docs/demo.gif ({(docs / 'demo.gif').stat().st_size // 1024} Ko), docs/screenshot.png")
     return 0
 

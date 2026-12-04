@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]   # licence au format SPDX
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,13 +7,13 @@ name = "ukiyomi"
 version = "0.1.0"
 description = "OCR de l'écran à la demande, survol du texte japonais et recherche via Yomitan"
 requires-python = ">=3.11"
-license = {text = "GPL-3.0-or-later"}   # texte complet : LICENSE ; composants tiers : THIRD_PARTY.md
+license = "GPL-3.0-or-later"   # texte complet : LICENSE ; composants tiers : THIRD_PARTY.md
 dependencies = [
     "pillow>=10",
     "numpy",
-    "mss>=10",
+    "mss>=10; sys_platform == 'win32'",   # capture d'écran (le Mac capture par Quartz, en Retina)
     "PySide6-Essentials>=6.8",
-    "oneocr>=1.0.12",
+    "oneocr>=1.0.12; sys_platform == 'win32'",
     # notifications Windows au nom d'Ukiyomi (sinon : bulles de l'icône, au nom de « Python »)
     "winrt-Windows.UI.Notifications>=3; sys_platform == 'win32'",
     "winrt-Windows.Data.Xml.Dom>=3; sys_platform == 'win32'",
@@ -22,6 +22,10 @@ dependencies = [
     "winrt-Windows.Graphics.Imaging>=3; sys_platform == 'win32'",
     "winrt-Windows.Globalization>=3; sys_platform == 'win32'",
     "winrt-Windows.Storage.Streams>=3; sys_platform == 'win32'",
+    # macOS: text recognition (Vision), keys, mouse and windows (Quartz), app and folders (Cocoa)
+    "pyobjc-framework-Vision>=10; sys_platform == 'darwin'",
+    "pyobjc-framework-Quartz>=10; sys_platform == 'darwin'",
+    "pyobjc-framework-Cocoa>=10; sys_platform == 'darwin'",
 ]
 
 [project.optional-dependencies]
@@ -32,11 +36,12 @@ build = ["pyinstaller>=6"]
 # pip install -e ".[bench]"
 bench = ["owocr[screenai,ndlocrlite,meikiocr]>=1.26"]
 
-[tool.setuptools]
-packages = ["ukiyomi"]
+[tool.setuptools.packages.find]
+include = ["ukiyomi*"]   # ukiyomi et tous ses sous-paquets : dictionary/, native/, native/windows/, native/macos/
 
 [tool.setuptools.package-data]
 ukiyomi = ["locale/*.po"]   # traductions de l'interface
+"ukiyomi.dictionary" = ["ja_transforms.json"]   # règles de désinflexion (mode hors ligne)
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

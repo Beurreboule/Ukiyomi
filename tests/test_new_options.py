@@ -28,10 +28,10 @@ def test_old_settings_are_carried_over(tmp_path):
     assert Settings.load(path).text_change == "close"
     path.write_text(json.dumps({"text_change": "?", "around_size": "?", "hover_delay_ms": -5}), encoding="utf-8")
     s = Settings.load(path)
-    assert (s.text_change, s.around_size, s.hover_delay_ms) == ("close", "medium", 0)
-    Settings(text_change="reread", around_size="small", hover_delay_ms=200).save(path)
+    assert (s.text_change, s.around_size, s.hover_delay_ms) == ("close", "medium", 200)   # défaut : 200 ms
+    Settings(text_change="reread", around_size="small", hover_delay_ms=0).save(path)
     s = Settings.load(path)
-    assert (s.text_change, s.around_size, s.hover_delay_ms) == ("reread", "small", 200)
+    assert (s.text_change, s.around_size, s.hover_delay_ms) == ("reread", "small", 0)
 
 
 def test_settings_window_saves_the_new_options():
@@ -173,3 +173,56 @@ def test_hover_delay_only_in_simple_hover(monkeypatch):
     assert app._hover_wait("b")                        # autre caractère : on attend de nouveau
     app.lookup_vk = 0x10                               # avec une touche : jamais de délai
     assert not app._hover_wait("c")
+
+
+def test_settings_window_mouse_layer_click_and_wheel_options():
+    from PySide6.QtWidgets import QApplication
+
+    from ukiyomi.native import MouseLayer
+    from ukiyomi.settings_ui import SettingsDialog
+    QApplication.instance() or QApplication([])
+    assert Settings().layer_click_passes and Settings().layer_wheel_passes      # par défaut : sortie d'un geste
+    dlg = SettingsDialog(Settings(mouse_layer=True), autostart=False)
+    assert dlg.layer_click.isEnabled() and dlg.layer_wheel.isEnabled()
+    dlg.close_click.setChecked(False)                    # le clic ne ferme plus : rien à faire passer
+    assert not dlg.layer_click.isEnabled() and dlg.layer_wheel.isEnabled()
+    dlg.close_click.setChecked(True)
+    dlg.mouse_layer.setChecked(False)                    # sans calque souris : sans objet
+    assert not dlg.layer_click.isEnabled() and not dlg.layer_wheel.isEnabled()
+    assert not dlg.cursor_return.isEnabled()
+    dlg.mouse_layer.setChecked(True)
+    dlg.layer_click.setChecked(False)
+    dlg.layer_wheel.setChecked(False)
+    dlg._accept()
+    s, _ = dlg.result_settings()
+    assert (s.layer_click_passes, s.layer_wheel_passes) == (False, False)
+    assert dlg._layer_passes() == hasattr(MouseLayer, "take_left")   # montrées là où le calque sait le faire
+
+
+def test_settings_window_groups_what_goes_together():
+    from PySide6.QtWidgets import QApplication, QGroupBox
+
+    from ukiyomi.native import MouseLayer
+    from ukiyomi.settings_ui import SettingsDialog
+    QApplication.instance() or QApplication([])
+    dlg = SettingsDialog(Settings(mouse_layer=True), autostart=False)
+    tabs = [dlg.tabs.tabText(i) for i in range(dlg.tabs.count())]
+    assert len(tabs) == 7 and tabs[-2] == "Anki"                 # Lecture, Souris, … Anki, Général
+
+    def group_of(widget):
+        while widget is not None and not isinstance(widget, QGroupBox):
+            widget = widget.parentWidget()
+        return widget
+
+    if MouseLayer is not None:   # tout ce qui dépend de la souris sur le calque est dans son cadre, coché au titre
+        assert isinstance(dlg.mouse_layer, QGroupBox) and dlg.mouse_layer.isCheckable()
+        assert group_of(dlg.cursor_return) is dlg.mouse_layer
+        if dlg._layer_passes():
+            assert group_of(dlg.layer_click) is dlg.mouse_layer and group_of(dlg.layer_wheel) is dlg.mouse_layer
+        dlg.mouse_layer.setChecked(False)
+        assert not dlg.cursor_return.isEnabled() and not dlg.layer_click.isEnabled()
+        dlg.mouse_layer.setChecked(True)
+        assert dlg.cursor_return.isEnabled() and dlg.layer_click.isEnabled()
+    assert group_of(dlg.close_click) is group_of(dlg.wheel_adjust)          # clic et molette ensemble
+    assert group_of(dlg.lookup) is group_of(dlg.select)                     # chercher et copier
+    assert group_of(dlg.autostart) is group_of(dlg.startup_notice)          # démarrage

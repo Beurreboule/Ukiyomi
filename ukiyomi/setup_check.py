@@ -1,8 +1,10 @@
 """Vérification de l'installation (premier lancement, ou menu de l'icône) : chaque élément avec ✓ / ! / ✗,
 une explication et un bouton pour réparer ou aller chercher ce qui manque.
 
-  1. reconnaissance de texte : fichiers OneOCR copiés depuis l'Outil Capture de Windows ;
-  2. Yomitan : pont de l'API installé, navigateur ouvert, « Enable Yomitan API » coché ;
+  1. reconnaissance de texte : propre au système (native/<système>/ocr.py ; Windows : fichiers OneOCR
+     copiés depuis l'Outil Capture) ;
+  2. Yomitan : pont de l'API installé, navigateur ouvert, « Enable Yomitan API » coché ; en mode hors ligne,
+     les dictionnaires importés (avec un bouton d'import) ;
   3. Anki (facultatif) : AnkiConnect et type de note Ukiyomi ;
   4. touches : rappel des raccourcis, bouton vers les réglages.
 
@@ -17,9 +19,9 @@ from typing import Callable, Optional
 from .i18n import tr
 
 OK, WARN, BAD = "ok", "warn", "bad"
-STORE_SNIPPING_TOOL = "ms-windows-store://pdp/?productid=9MZ95KL8MR0L"
 YOMITAN_SITE = "https://yomitan.wiki/"
 ANKICONNECT_PAGE = "https://ankiweb.net/shared/info/2055492159"
+DICTIONARIES_PAGE = "https://yomitan.wiki/dictionaries/"   # où trouver Jitendex, JMdict, KANJIDIC…
 
 
 @dataclass
@@ -32,28 +34,13 @@ class Row:
 
 
 def ocr_row() -> Row:
-    from . import engines
-    if all((engines.ONEOCR_DIR / f).exists() for f in engines.ONEOCR_FILES):
-        return Row("ocr", OK, tr("Text recognition"), tr("Ready (files of Windows' Snipping Tool)."))
-
-    def copy() -> Optional[str]:
-        try:
-            engines.ensure_oneocr_files()
-        except engines.OcrError as e:
-            return str(e)
-        return None
-
-    detail = tr("Ukiyomi uses the text recognition of Windows' Snipping Tool; its files are not copied yet.")
-    fallback = engines.windows_ocr_available()
-    if fallback:
-        detail += " " + tr("Meanwhile, Windows' own text recognition is used: it works, but makes more mistakes.")
-    return Row("ocr", WARN if fallback else BAD, tr("Text recognition"), detail,
-               [(tr("Copy the files"), copy),
-                (tr("Get Snipping Tool"), lambda: _open(STORE_SNIPPING_TOOL))])
+    from .native import ocr_row as native_row
+    return native_row()
 
 
 def yomitan_row(client, key_prefix: str = "") -> Row:
-    from .bridge import install, registered
+    from .native import bridge_registered as registered
+    from .native import install_bridge as install
     if client.listening():
         return Row("yomitan", OK, "Yomitan", tr("The browser is open and Yomitan's API answers."))
 
@@ -64,7 +51,7 @@ def yomitan_row(client, key_prefix: str = "") -> Row:
             return tr("The bridge could not be installed: {error}").format(error=e)
         return tr("Bridge installed. Restart your browser, then check “Enable Yomitan API” in Yomitan's settings.")
 
-    get = (tr("Get Yomitan"), lambda: _open(YOMITAN_SITE))
+    get = (tr("Get Yomitan"), lambda: open_link(YOMITAN_SITE))
     if any(registered(key_prefix).values()):
         return Row("yomitan", WARN, "Yomitan",
                    tr("The bridge is installed, but Yomitan's API does not answer: open your browser, and in "
@@ -76,11 +63,31 @@ def yomitan_row(client, key_prefix: str = "") -> Row:
                [(tr("Install the bridge"), setup_bridge), get])
 
 
+def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[str]]] = None) -> Row:
+    """Mode hors ligne : à la place de la ligne Yomitan, les dictionnaires importés et un bouton d'import."""
+    actions = [(tr("Import dictionaries…"), import_dictionaries)] if import_dictionaries else []
+    try:
+        infos = client.dictionaries(enabled_only=True)
+    except Exception as e:  # noqa: BLE001 — base illisible : on le dit, l'import peut la refaire
+        return Row("yomitan", BAD, tr("Dictionaries"), tr("The built-in dictionary cannot be read: {error}").format(
+            error=e), actions)
+    words = [d for d in infos if d.terms]
+    if not words:
+        return Row("yomitan", BAD, tr("Dictionaries"),
+                   tr("No dictionary imported yet. Import Yomitan dictionaries (.zip files, such as Jitendex, "
+                      "JMdict, KANJIDIC or a frequency list): Ukiyomi then looks words up without the browser."),
+                   actions + [(tr("Get dictionaries"), lambda: open_link(DICTIONARIES_PAGE))])
+    names = ", ".join(d.title for d in infos)
+    return Row("yomitan", OK, tr("Dictionaries"),
+               tr("{count} imported: {names}. Words are looked up without the browser.").format(
+                   count=len(infos), names=names), actions)
+
+
 def anki_row(adder) -> Row:
     if not adder.anki.listening():
         return Row("anki", WARN, tr("Anki (optional)"),
                    tr("Anki is closed, or the AnkiConnect add-on is missing. Only needed to add cards."),
-                   [(tr("Get AnkiConnect"), lambda: _open(ANKICONNECT_PAGE))])
+                   [(tr("Get AnkiConnect"), lambda: open_link(ANKICONNECT_PAGE))])
     from .anki import AnkiError
     names = adder._find_model()
     if adder.model_name in names:
@@ -100,7 +107,7 @@ def anki_row(adder) -> Row:
 
 
 def keys_row(settings, open_settings: Callable[[], None]) -> Row:
-    from .app import key_label
+    from .platform_ui import key_label
     look = (tr("{key} + hover").format(key=key_label(settings.lookup_key)) if settings.lookup_key != "none"
             else tr("hover"))
     text = tr("Read the screen: {read} · Look up: {look} · Add to Anki: {anki} · Close: {close}").format(
@@ -114,21 +121,27 @@ def keys_row(settings, open_settings: Callable[[], None]) -> Row:
     return Row("keys", OK, tr("Keys"), text, [(tr("Change…"), change)])
 
 
-def rows(client, adder, settings, open_settings, key_prefix: str = "") -> list[Row]:
-    return [ocr_row(), yomitan_row(client, key_prefix), anki_row(adder), keys_row(settings, open_settings)]
+def rows(client, adder, settings, open_settings, key_prefix: str = "",
+         import_dictionaries: Optional[Callable[[], Optional[str]]] = None) -> list[Row]:
+    """`client` : la source des mots (Yomitan, ou le dictionnaire intégré en mode hors ligne)."""
+    words = dictionary_row(client, import_dictionaries) if getattr(client, "builtin", False) \
+        else yomitan_row(client, key_prefix)
+    return [ocr_row(), words, anki_row(adder), keys_row(settings, open_settings)]
 
 
 def needs_setup(client, key_prefix: str = "") -> bool:
-    """Vrai s'il manque une pièce indispensable (fichiers OCR ou pont Yomitan) : la fenêtre s'ouvre alors au
-    premier lancement. Un navigateur simplement fermé ne compte pas."""
-    from .bridge import registered
-    from .engines import ONEOCR_DIR, ONEOCR_FILES
-    if not all((ONEOCR_DIR / f).exists() for f in ONEOCR_FILES):
+    """Vrai s'il manque une pièce indispensable (fichiers OCR, pont Yomitan ou, hors ligne, un dictionnaire
+    importé) : la fenêtre s'ouvre alors au premier lancement. Un navigateur simplement fermé ne compte pas."""
+    from .native import ocr_ready
+    if not ocr_ready():
         return True
+    if getattr(client, "builtin", False):
+        return not client.listening()
+    from .native import bridge_registered as registered
     return not client.listening() and not any(registered(key_prefix).values())
 
 
-def _open(url: str) -> Optional[str]:
+def open_link(url: str) -> Optional[str]:
     webbrowser.open(url)
     return None
 

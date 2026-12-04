@@ -147,6 +147,21 @@ def test_cells_snap_to_ink_when_ocr_boxes_are_shifted():
     assert page.hit(135, 120).char.text == "他" and page.hit(175, 120).char.text == "に"
 
 
+def test_a_character_starting_with_the_next_one_keeps_a_small_cell():
+    """« 13. 39行目… » : l'OCR (Live Text) a rendu une espace et « 3 » qui commencent au même x. La case de l'espace
+    allait jusqu'au bout de la ligne, et le recalage sur l'encre y repoussait toutes les suivantes : partout sur
+    la ligne, la souris trouvait le même caractère."""
+    from PIL import Image
+    text = "3. 39行目"
+    words = [RawWord("3", Box(110, 120, 20, 40)), RawWord(".", Box(130, 120, 20, 40)),
+             RawWord(" ", Box(144, 120, 4, 40)), RawWord("3", Box(146, 120, 4, 40)),   # même début : x = 142–144
+             RawWord("9", Box(160, 120, 36, 40))]
+    words += [RawWord(ch, Box(200 + 40 * i, 120, 40, 40)) for i, ch in enumerate("行目")]
+    raw = RawLine(text, Box(190, 120, 180, 40), words)
+    page = build_page([raw], 600, 200, image=Image.new("RGB", (600, 200), "white"))
+    assert page.hit(201, 120).char.text == "行" and page.hit(241, 120).char.text == "目"
+
+
 @pytest.mark.parametrize("rot", [0.02, -0.03])
 def test_slightly_rotated_line_still_hit(rot):
     raw = hline("日本語", 100, 100, 40)

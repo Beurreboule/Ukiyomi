@@ -15,10 +15,11 @@ datas = [
     (str(ROOT / "assets" / "ukiyomi.ico"), "assets"),
     (str(ROOT / "data" / "jlpt"), "data/jlpt"),
     (str(ROOT / "ukiyomi" / "locale"), "ukiyomi/locale"),
+    (str(ROOT / "ukiyomi" / "dictionary" / "ja_transforms.json"), "ukiyomi/dictionary"),
     (str(ROOT / "LICENSE"), "."),
     (str(ROOT / "THIRD_PARTY.md"), "."),
 ]
-hidden = collect_submodules("winrt") + ["oneocr"]
+hidden = collect_submodules("winrt") + ["oneocr"] + collect_submodules("ukiyomi.native.windows")   # chargés à la demande (native/__init__.py)
 excludes = ["tkinter", "owocr", "torch", "matplotlib", "pytest", "PyInstaller",
             "PySide6.QtNetwork"]   # Ukiyomi parle à Yomitan et Anki avec Python, pas avec Qt
 
@@ -39,7 +40,9 @@ app = Analysis([str(ROOT / "packaging" / "app_main.py")], pathex=[str(ROOT)], da
                excludes=excludes)
 app.binaries = [entry for entry in app.binaries if not useless(entry[0])]
 app.datas = [entry for entry in app.datas if not useless(entry[0])]
-bridge = Analysis([str(ROOT / "packaging" / "bridge_main.py")], pathex=[str(ROOT)], excludes=excludes + ["PySide6"])
+bridge = Analysis([str(ROOT / "packaging" / "bridge_main.py")], pathex=[str(ROOT)], excludes=excludes + ["PySide6"],
+                  hiddenimports=["ukiyomi.native.windows.browsers",    # --uninstall
+                                  "ukiyomi.native.windows.system"])     # dossiers (journal du pont)
 MERGE((app, "app_main", "Ukiyomi"), (bridge, "bridge_main", "ukiyomi-bridge"))
 
 app_exe = EXE(PYZ(app.pure), app.scripts, [], exclude_binaries=True, name="Ukiyomi", icon=ICON, console=False,

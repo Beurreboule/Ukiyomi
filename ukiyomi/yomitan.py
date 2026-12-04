@@ -24,7 +24,9 @@ def listening(url: str, timeout: float = 0.15) -> bool:
     avant d'abandonner. Un port local ouvert répond en ~1 ms."""
     try:
         parts = urllib.parse.urlsplit(url)
-        socket.create_connection((parts.hostname or "127.0.0.1", parts.port or 80), timeout=timeout).close()
+        if not parts.hostname:                   # pas une adresse : surtout pas le port 80 de ce PC par défaut
+            return False
+        socket.create_connection((parts.hostname, parts.port or 80), timeout=timeout).close()
         return True
     except (OSError, ValueError):
         return False

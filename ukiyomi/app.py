@@ -13,6 +13,7 @@ import sys
 import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QObject, QRect, QTimer, Signal, Qt
@@ -21,24 +22,25 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from .anki import SENTENCE_REACH, AnkiAdder, AnkiResult
 from .capture import Capture, around_rect, capture_screen, choose_capture_rect
-from .card import ADD_LINK, ALT_LINK, KANJI_LINK, OPEN_LINK, card_html, dictionary_names, message_html
+from .card import ADD_LINK, ALT_LINK, AUDIO_LINK, KANJI_LINK, OPEN_LINK, card_html, dictionary_names, message_html
 from .change import ChangeDetector, grid, still
 from .config import (AROUND_SIZES, CAPTURE_MODES, CONFIG_DIR, CURSOR_RETURNS, LOG_DIR, LOOKUP_KEYS, Settings,
-                     autostart_enabled, follow_lookup_key, migrate_config, refresh_autostart, set_autostart)
-from .engines import get_engine, open_engine
+                     follow_lookup_key, migrate_config)
+from .engines import open_engine
 from .jlpt import default_index
 from .i18n import N_, install_qt_translation, set_language, tr
+from .platform_ui import IS_MAC, key_label
 from .kanji import kanji_chars
 from .layout import sentence_context
-from .mouse_layer import MouseLayer
 from .selection import Selection, pos_of, preview
-from .toast import Toaster
 from .model import Hit, Page
 from .overlay import Overlay
 from .pipeline import ocr_image
-from .winapi import (IS_WINDOWS, VK, HotkeyThread, allow_foreground, cursor_pos, key_down, mask_menu_key,
-                     other_key_down, single_instance, window_rect_at)
-from .yomitan import YomitanClient, YomitanError
+from .native import (VK, HotkeyThread, MouseLayer, ScrollWatcher, Toaster, allow_foreground, autostart_enabled,
+                     cursor_pos, key_down, mask_menu_key, other_key_down, play_audio, refresh_autostart,
+                     set_autostart, single_instance, window_rect_at)
+from .source import builtin, make_source, term_dictionary_names
+from .yomitan import YomitanError
 
 log = logging.getLogger("ukiyomi")
 HK_READ, HK_CLOSE, HK_REGION, HK_ANKI, HK_SHORTER, HK_LONGER = 1, 2, 3, 4, 5, 6
@@ -47,18 +49,16 @@ LINK_LABELS = {
     "yomitan": (N_("✓ Yomitan (browser)"), N_("✗ Yomitan does not answer: browser closed?"), "… Yomitan"),
     "anki": ("✓ Anki", N_("✗ Anki closed: no ＋ or ✓"), "… Anki"),
 }
+# même ligne du menu en mode hors ligne (dictionnaire intégré)
+BUILTIN_LINK_LABEL = (N_("✓ Built-in dictionary"), N_("✗ No dictionary imported: see Settings"), "… Dictionary")
 CURSOR_MARKER = CONFIG_DIR / "curseurs_masques"   # présent tant que le calque souris masque les curseurs
 ANKI_RETRY_S = 30.0   # Anki injoignable : délai avant de lui reposer la question « déjà dans Anki ? »
 # Relecture automatique (texte changé à l'écran) : on attend que le texte soit immobile (texte qui s'écrit
 # lettre à lettre, fondu…), au plus SETTLE_MAX_S ; après MAX_EMPTY_REREADS relectures sans texte, le calque se ferme
 SETTLE_STEP_S, SETTLE_MAX_S, MAX_EMPTY_REREADS = 0.25, 3.0, 3
-KEY_LABELS = {"shift": N_("Shift"), "ctrl": "Ctrl", "control": "Ctrl", "alt": "Alt", "esc": N_("Esc"),
-              "escape": N_("Esc")}
-
-
-def key_label(spec: str) -> str:
-    return "+".join(tr(KEY_LABELS[p]) if p in KEY_LABELS else p.upper() if len(p) == 1 else p.capitalize()
-                    for p in spec.lower().split("+"))
+# Mac, molette sur le mot : la souris doit être posée depuis ce temps sur le mot surligné (ou sa fiche) ; bouger
+# puis défiler aussitôt, c'est sortir (le défilement va à la page et ferme le calque)
+WHEEL_DWELL_S = 0.4
 
 
 def setup_logging() -> None:
@@ -73,7 +73,7 @@ def setup_logging() -> None:
 
 
 def short_model(name: str) -> str:
-    """« Yomitan_Basique (carte inversée optionnelle) » -> « Yomitan_Basique »."""
+    """« Basic (optional reversed card) » -> « Basic »."""
     import re
     return re.sub(r"\s*\([^)]*\)\s*$", "", name or "").strip() or name
 
@@ -87,23 +87,36 @@ def entry_length(entry: dict) -> int:
     return max(int(entry.get("maxOriginalTextLength") or 1), 1)
 
 
+# lectures d'un kanji typique (2 on, 2 kun, 3 sens), pour mesurer la fiche dépliée avant de connaître les vraies
+KANJI_PLACEHOLDER = {"onyomi": ["ショク", "ジキ"], "kunyomi": ["く.う", "た.べる"],
+                     "definitions": ["eat", "food", "meal"]}
+
+
 def apply_lookup(overlay: Overlay, hit: Hit, result, anki: Optional[AnkiResult] = None,
-                 kanji: Optional[dict[str, dict]] = None, dictionaries: tuple[str, str] = ("", "")) -> None:
+                 kanji: Optional[dict[str, dict]] = None, dictionaries: tuple[str, str] = ("", ""),
+                 audio: bool = False) -> None:
     """Met à jour le calque avec un résultat Yomitan (liste d'entrées) ou une erreur.
     `kanji` : lectures des kanji du mot à afficher (section ouverte d'un clic sur un kanji) ;
-    `dictionaries` : dictionnaires principal et de secours choisis dans les réglages."""
+    `dictionaries` : dictionnaires principal et de secours choisis dans les réglages ; `audio` : bouton ▶."""
     if isinstance(result, Exception):
         overlay.set_hover(hit.char, [], message_html(str(result), error=True), hit.block.vertical)
     elif not result:
         overlay.set_hover(hit.char, [], None, hit.block.vertical)
     else:
-        card = card_html(result, anki_status=anki.status if anki else None,
-                         anki_message=anki.message if anki else "", anki_button_shown=True,
-                         anki_forceable=bool(anki and anki.forceable),
-                         anki_open_shown=bool(anki and anki.note_ids
-                                              and anki.status in ("present", "added", "duplicate")),
-                         kanji_links=True, kanji=kanji, alt_links=True, dictionaries=dictionaries)
-        overlay.set_hover(hit.char, hit.block.span(hit.offset, match_length(result)), card, hit.block.vertical)
+        def card(kanji_section: Optional[dict[str, dict]]) -> str:
+            return card_html(result, anki_status=anki.status if anki else None,
+                             anki_message=anki.message if anki else "", anki_button_shown=True,
+                             anki_forceable=bool(anki and anki.forceable),
+                             anki_open_shown=bool(anki and anki.note_ids
+                                                  and anki.status in ("present", "added", "duplicate")),
+                             kanji_links=True, kanji=kanji_section, alt_links=True, dictionaries=dictionaries,
+                             audio_link=audio)
+        # section des kanji repliée : la fiche dépliée (lectures factices, même nombre de lignes) sert à prévoir
+        # la place qu'elle prendra après un clic sur un kanji
+        term = ((result[0].get("headwords") or [{}])[0]).get("term", "")
+        unfolded = card({c: KANJI_PLACEHOLDER for c in kanji_chars(term)}) if not kanji and kanji_chars(term) else None
+        overlay.set_hover(hit.char, hit.block.span(hit.offset, match_length(result)), card(kanji),
+                          hit.block.vertical, unfolded=unfolded)
 
 
 def mss_monitor_at(x: int, y: int) -> tuple[int, dict]:
@@ -179,6 +192,8 @@ class Bridge(QObject):
     links = Signal(bool, bool)               # Yomitan et Anki répondent-ils ? (vérifié toutes les 5 s)
     pointer = Signal()                       # souris sur le calque : le pointeur a bougé ou un bouton a été appuyé
     warning = Signal(str)                    # erreur d'un fil de travail à signaler (notification)
+    notice = Signal(str)                     # information d'un fil de travail (notification)
+    audio_ready = Signal(object, str, str)   # fiche, résultat (found, missing…), fichier MP3 à jouer (ou "")
 
 
 class Shown:
@@ -199,6 +214,8 @@ class Shown:
 
 class App:
     layer: Optional[MouseLayer] = None    # souris sur le calque (Windows seulement)
+    scroll_watch = None                   # défiler ferme le calque (Mac seulement, voir __init__)
+    _scroll_closing = False               # calque fermé par un défilement : le curseur reste où il est
     _reading = False
     _card_press: Optional[str] = None
     _card_last_down = (0.0, 0, 0)
@@ -213,11 +230,16 @@ class App:
         self.icon = tray_icon()
         self.qapp.setWindowIcon(self.icon)   # la lanterne aussi sur les fenêtres (réglages, avertissements…)
         self.toaster = Toaster()             # notifications au nom d'Ukiyomi (sinon : bulles « Python »)
+        # Mac : faire défiler la page (trackpad, molette) ferme le calque ; Windows : None (le calque souris retient
+        # la molette)
+        self.scroll_watch = ScrollWatcher(self._on_scrolled) if ScrollWatcher is not None else None
         self.bridge = Bridge()
         self.bridge.hotkey.connect(self._on_hotkey)
         self.bridge.ocr_done.connect(self._on_ocr_done)
         self.bridge.ocr_failed.connect(self._on_ocr_failed)
         self.bridge.warning.connect(lambda text: self.notify(text, error=True))
+        self.bridge.notice.connect(self.notify)
+        self.bridge.audio_ready.connect(self._on_audio_ready)
         self.bridge.lookup_done.connect(self._on_lookup_done)
         self.bridge.screen_checked.connect(self._on_screen_checked)
         self.bridge.anki_done.connect(self._on_anki_done)
@@ -232,11 +254,15 @@ class App:
         # Anki (AnkiConnect) dans son propre fil : Anki fermé, chaque appel attend ~2 s (refus de connexion
         # sous Windows) ; la recherche du mot survolé ne doit jamais attendre derrière
         self.anki_pool = Pool(1, "anki")
+        self.audio_pool = Pool(1, "audio")   # bouton ▶ : téléchargement de la prononciation
         self.engine = None
-        self.yomitan = YomitanClient(settings.yomitan_url, timeout=2.0)
-        self.adder = AnkiAdder(YomitanClient(settings.yomitan_url, timeout=15.0), format_name=settings.anki_format,
+        # source des mots : Yomitan (navigateur) ou dictionnaire intégré, selon les réglages (voir _apply_source)
+        self.yomitan = make_source(settings, timeout=2.0)
+        self.adder = AnkiAdder(make_source(settings, timeout=15.0), format_name=settings.anki_format,
                                 deck=settings.anki_deck, known_query=settings.anki_known_query)
         self.adder.dictionaries = self._dictionaries()
+        self.adder.audio = settings.anki_audio
+        self.adder.notice = self.bridge.notice.emit   # Anki pose une question pendant un ajout…
         self.seen_dictionaries: list[str] = []   # dictionnaires vus dans les résultats (liste des réglages)
         self.overlay = Overlay(settings.exclude_from_capture)
         self.overlay.popup.set_style(settings.card_scale / 100, settings.card_theme)
@@ -278,8 +304,8 @@ class App:
         self.tray = self._make_tray()
         self.hotkeys = HotkeyThread(self.bridge.hotkey.emit)
         self.hotkeys.start()
-        self.layer: Optional[MouseLayer] = None
-        if IS_WINDOWS:
+        self.layer = None                    # calque souris : seulement là où le système en a un
+        if MouseLayer is not None:
             if MouseLayer.recover(CURSOR_MARKER):
                 log.info("curseurs de Windows remis (restés masqués après un arrêt brutal)")
             self.layer = MouseLayer(self.bridge.pointer.emit, CURSOR_MARKER)
@@ -309,10 +335,16 @@ class App:
                    else tr("hover"))
             self.notify(tr("Ready. {read}: read ({mode}). {how}: look up. {close}: close.").format(
                 read=key_label(self.s.hotkey), mode=tr(CAPTURE_MODES[self.s.capture_mode]).lower(), how=how,
-                close=key_label(self.s.close_key)))
+                close=self._close_label()))
         log.info("démarré (raccourcis %s / %s, zone : %s)", self.s.hotkey, self.s.region_hotkey,
                  self.s.capture_mode)
-        if not self.s.setup_shown:
+        from .native import screen_readable
+        if not screen_readable():
+            # Mac sans l'autorisation « Enregistrement de l'écran » : la capture ne contiendrait aucun texte.
+            # La fenêtre de vérification le dit et propose de l'accorder (une notification peut rester cachée).
+            log.warning("accès à l'écran refusé par macOS : vérification ouverte")
+            QTimer.singleShot(1500, self.open_setup)
+        elif not self.s.setup_shown:
             QTimer.singleShot(1500, self._first_run_check)
         rc = self.qapp.exec()
         self.shutdown()
@@ -333,10 +365,13 @@ class App:
     def shutdown(self) -> None:
         if self.layer is not None:
             self.layer.stop()
+        if self.scroll_watch is not None:
+            self.scroll_watch.stop()
         self.hotkeys.stop()
         self.ocr_pool.shutdown(wait=False, cancel_futures=True)
         self.lookup_pool.shutdown(wait=False, cancel_futures=True)
         self.anki_pool.shutdown(wait=False, cancel_futures=True)
+        self.audio_pool.shutdown(wait=False, cancel_futures=True)
         self.links_pool.shutdown(wait=False, cancel_futures=True)
         self.tray.hide()
 
@@ -348,8 +383,8 @@ class App:
             return
         if error:
             self.tray.showMessage("Ukiyomi", text, QSystemTrayIcon.MessageIcon.Warning, 5000)
-        else:   # la lanterne dans la notification, plutôt que le « i » de Windows
-            self.tray.showMessage("Ukiyomi", text, self.tray.icon(), 5000)
+        else:   # la lanterne (en couleur) dans la notification, plutôt que le « i » de Windows
+            self.tray.showMessage("Ukiyomi", text, getattr(self, "icon", None) or self.tray.icon(), 5000)
 
     def _warm_up_card(self) -> None:
         """Met en page une fiche fictive, sans l'afficher : la première vraie fiche n'attend plus le
@@ -364,18 +399,32 @@ class App:
         log.info("fiche préparée (polices chargées) : %.0f ms", (time.perf_counter() - t) * 1000)
 
     def _make_tray(self) -> QSystemTrayIcon:
-        tray = QSystemTrayIcon(self.icon)
+        if IS_MAC:   # barre des menus : silhouette de la lanterne, aux couleurs de la barre (clair / sombre)
+            from .icon import menu_bar_icon
+            tray = QSystemTrayIcon(menu_bar_icon())
+        else:
+            tray = QSystemTrayIcon(self.icon)
         menu = QMenu()
         self._act_read = menu.addAction("")
         self._act_read.triggered.connect(lambda: QTimer.singleShot(250, self.read_screen))  # menu refermé d'abord
         self._act_region = menu.addAction("")
         self._act_region.triggered.connect(lambda: QTimer.singleShot(250, self.pick_region))
-        modes = menu.addMenu(tr("Captured area"))
         self._mode_actions = {key: [] for key in CAPTURE_MODES}
-        self._add_mode_actions(modes)
         self._layer_actions: list = []
         self._return_actions = {key: [] for key in CURSOR_RETURNS}
-        self._add_layer_action(menu)
+        if IS_MAC:
+            # Mac : un clic sur l'icône de la barre des menus ouvre son seul menu, qui reprend donc le menu rapide
+            menu.addSeparator()
+            self._add_link_actions(menu)
+            menu.addSeparator()
+            self._add_lookup_actions(menu)
+            menu.addSeparator()
+        modes = menu.addMenu(tr("Captured area"))
+        self._add_mode_actions(modes)
+        if MouseLayer is not None:
+            self._add_layer_action(menu)
+        if IS_MAC:
+            menu.addSeparator()
         menu.addAction(tr("Setup check…")).triggered.connect(self.open_setup)
         menu.addAction(tr("Copy the diagnostic (for a bug report)")).triggered.connect(self.copy_diagnostic)
         menu.addAction(tr("Settings…")).triggered.connect(self.open_settings)
@@ -384,8 +433,12 @@ class App:
         menu.addAction(tr("Quit")).triggered.connect(self.qapp.quit)
         tray.setContextMenu(menu)
         self._menu = menu
-        self._quick = self._make_quick_menu()
-        tray.activated.connect(self._on_tray_activated)
+        if IS_MAC:
+            self._quick = None
+            menu.aboutToShow.connect(self._on_menu_opened)
+        else:
+            self._quick = self._make_quick_menu()
+            tray.activated.connect(self._on_tray_activated)
         tray.show()
         self.tray = tray
         self._refresh_menu()
@@ -411,11 +464,34 @@ class App:
         """Menu du clic gauche sur l'icône : les réglages qu'on change souvent, rien d'autre."""
         menu = QMenu()
         menu.setToolTipsVisible(True)
+        self._add_link_actions(menu)
+        menu.addSeparator()
+        self._add_lookup_actions(menu)
+        menu.addSeparator()
+        if MouseLayer is not None:   # sans calque souris (Mac) : ni l'option, ni le retour du curseur
+            self._add_layer_action(menu)
+            menu.addSeparator()
+            self._menu_title(menu, tr("Mouse return"))
+            group = QActionGroup(menu)
+            for key, label in CURSOR_RETURNS.items():
+                act = menu.addAction("   " + tr(label))
+                act.setCheckable(True)
+                act.setActionGroup(group)
+                act.triggered.connect(lambda _=False, k=key: self.set_cursor_return(k))
+                self._return_actions[key].append(act)
+            menu.addSeparator()
+        self._menu_title(menu, tr("Captured area"))
+        self._add_mode_actions(menu, indent="   ")
+        return menu
+
+    def _add_link_actions(self, menu: QMenu) -> None:
+        """État de Yomitan et d'Anki (simple état, rien à cliquer)."""
         self._menu_title(menu, tr("Connections"))
         self._link_actions = {name: menu.addAction("") for name in ("yomitan", "anki")}
         for act in self._link_actions.values():
-            act.setEnabled(False)   # simple état, rien à cliquer
-        menu.addSeparator()
+            act.setEnabled(False)
+
+    def _add_lookup_actions(self, menu: QMenu) -> None:
         self._lookup_actions = {}
         self._menu_title(menu, tr("Lookup key"))
         group = QActionGroup(menu)
@@ -425,21 +501,11 @@ class App:
             act.setActionGroup(group)
             act.triggered.connect(lambda _=False, k=key: self.set_lookup_key(k))
             self._lookup_actions[key] = act
-        menu.addSeparator()
-        self._add_layer_action(menu)
-        menu.addSeparator()
-        self._menu_title(menu, tr("Mouse return"))
-        group = QActionGroup(menu)
-        for key, label in CURSOR_RETURNS.items():
-            act = menu.addAction("   " + tr(label))
-            act.setCheckable(True)
-            act.setActionGroup(group)
-            act.triggered.connect(lambda _=False, k=key: self.set_cursor_return(k))
-            self._return_actions[key].append(act)
-        menu.addSeparator()
-        self._menu_title(menu, tr("Captured area"))
-        self._add_mode_actions(menu, indent="   ")
-        return menu
+
+    def _on_menu_opened(self) -> None:
+        """Mac : le menu de l'icône s'ouvre ; états à jour, connexions revérifiées."""
+        self._refresh_menu()
+        self._check_links()
 
     @staticmethod
     def _menu_title(menu: QMenu, text: str) -> None:
@@ -480,6 +546,17 @@ class App:
         self.s.mouse_layer = bool(on)
         self.s.save()
         self._refresh_menu()
+        if on:
+            self._ask_layer_permission()
+
+    _layer_denied_told = False
+
+    def _ask_layer_permission(self) -> None:
+        """Option allumée : Mac, autorisation Accessibilité demandée (une fois accordée, relancer Ukiyomi)."""
+        ask = getattr(self.layer, "ask_permission", None)
+        if ask is not None and not ask():
+            self._layer_denied_told = True
+            self.notify(self.layer.permission_text(), error=True)
 
     def set_cursor_return(self, mode: str) -> None:
         self.s.cursor_return = mode
@@ -508,6 +585,8 @@ class App:
                                                          mode=tr(CAPTURE_MODES[self.s.capture_mode]).lower())
         links = getattr(self, "links", {})
         for name, label in LINK_LABELS.items():
+            if name == "yomitan" and builtin(getattr(self, "yomitan", None)):
+                label = BUILTIN_LINK_LABEL
             up = links.get(name)
             act = getattr(self, "_link_actions", {}).get(name)
             if act is not None:
@@ -596,7 +675,9 @@ class App:
 
     @staticmethod
     def _bring_front(dlg) -> None:
+        from .native import bring_to_front
         dlg.show()
+        bring_to_front()   # Mac : la fenêtre prend le clavier (relever une fenêtre n'active plus Ukiyomi)
         dlg.raise_()
         dlg.activateWindow()
 
@@ -606,10 +687,19 @@ class App:
             return
         from .setup_check import SetupDialog, rows
         self.close_overlay()
-        dlg = SetupDialog(lambda: rows(self.yomitan, self.adder, self.s, self.open_settings))
+        dlg = SetupDialog(lambda: rows(self.yomitan, self.adder, self.s, self.open_settings,
+                                       import_dictionaries=self._import_from_setup))
         dlg.finished.connect(lambda _result: self._on_setup_closed(dlg))
         self._setup_dlg = dlg
         self._bring_front(dlg)
+
+    def _import_from_setup(self) -> Optional[str]:
+        """Bouton « Importer des dictionnaires… » de la vérification (mode hors ligne)."""
+        from .dictionary_ui import import_dialog
+        report = import_dialog(self.yomitan, self._setup_dlg)
+        if report is not None:
+            self._apply_source()
+        return report
 
     def _on_setup_closed(self, dlg) -> None:
         self._setup_dlg = None
@@ -669,6 +759,8 @@ class App:
             self._register_hotkeys()
             self._hotkeys_paused = False
         dlg.deleteLater()
+        if getattr(dlg, "dictionaries_changed", False):   # import, retrait… : faits tout de suite, même sans « OK »
+            self._apply_source()
         if result != SettingsDialog.DialogCode.Accepted:
             return
         edited, autostart = dlg.result_settings()
@@ -680,10 +772,13 @@ class App:
         self.s = new
         self.lookup_vk = None if new.lookup_key == "none" else VK[new.lookup_key]
         self.sel_vk = None if new.select_key == "none" else VK[new.select_key]
+        if new.dictionary_source != old.dictionary_source:
+            self._apply_source()
         if (new.anki_format, new.anki_deck, new.anki_known_query) != \
                 (old.anki_format, old.anki_deck, old.anki_known_query):
             self.anki_known.clear()
         self.adder.format_name, self.adder.deck = new.anki_format, new.anki_deck
+        self.adder.audio = new.anki_audio
         self.adder.dictionaries = self._dictionaries()
         self.overlay.popup.set_style(new.card_scale / 100, new.card_theme)
         if new.anki_known_query != old.anki_known_query:
@@ -692,7 +787,11 @@ class App:
         try:
             set_autostart(autostart)
         except OSError as e:
-            self.notify(tr("Start with Windows not changed: {error}").format(error=e), error=True)
+            text = (tr("Opening at login not changed: {error}") if IS_MAC
+                    else tr("Start with Windows not changed: {error}"))
+            self.notify(text.format(error=e), error=True)
+        if (new.mouse_layer and not old.mouse_layer) or (new.wheel_adjust and not old.wheel_adjust):
+            self._ask_layer_permission()   # Mac : ces deux options passent par l'autorisation Accessibilité
         if (new.hotkey, new.region_hotkey) != (old.hotkey, old.region_hotkey):
             self._unregister_hotkeys()
             failed = self._register_hotkeys()
@@ -720,11 +819,10 @@ class App:
         if self.engine is None:
             t = time.perf_counter()
             engine, fallback = open_engine(self.s.engine)
-            if fallback:   # pas d'Outil Capture : OCR de Windows, moins précis (≈ 4 % d'erreurs contre 0,2 %)
-                log.warning("OneOCR indisponible (%s) : OCR de Windows à la place", fallback)
-                self.bridge.warning.emit(tr("Using Windows' text recognition, which is less accurate. For better "
-                                            "results, install Snipping Tool from the Microsoft Store, then restart "
-                                            "Ukiyomi."))
+            if fallback:   # Windows : pas d'Outil Capture ; Mac : pas de Texte en direct (moteur moins bon)
+                log.warning("meilleur moteur OCR indisponible (%s) : %s à la place", fallback, engine.name)
+                from .native import ocr_fallback_note
+                self.bridge.warning.emit(ocr_fallback_note())
             try:
                 warm_up(engine)
                 mss_monitor_at(0, 0)   # et la capture d'écran (premier appel : ~35 ms de chargement)
@@ -736,8 +834,8 @@ class App:
         return self.engine
 
     def _on_hotkey(self, hid: int) -> None:
-        log.info("raccourci reçu : %s", {HK_READ: "lire", HK_CLOSE: "fermer", HK_REGION: "zone",
-                                          HK_ANKI: "anki"}.get(hid, hid))
+        log.info("raccourci reçu : %s", {HK_READ: "lire", HK_CLOSE: "fermer", HK_REGION: "zone", HK_ANKI: "anki",
+                                          HK_SHORTER: "mot plus court", HK_LONGER: "mot plus long"}.get(hid, hid))
         self._cancel_selection()  # Alt+A, Alt+S… : Alt servait au raccourci, pas à sélectionner
         if hid == HK_READ:
             self.read_screen()
@@ -780,6 +878,9 @@ class App:
         if not auto:
             self.overlay.show_banner(tr("Reading the screen…"))
         self.overlay.show()
+        if self._scroll_closes():
+            self.scroll_watch.start()   # défiler pendant ou après la lecture ferme le calque
+        self._watch_wheel(True)
         # dès Alt+S, la souris passe sur le calque : bouger pendant la lecture ne change rien à l'écran lu
         self._engage_layer((x, y), (mon["left"], mon["top"], mon["width"], mon["height"]))
         if not self._esc_registered:  # Échap annule aussi une lecture en cours
@@ -835,13 +936,13 @@ class App:
             copy = (tr("{key} + drag: copy · ").format(key=key_label(self.s.select_key)) if self.sel_vk else "")
             self.overlay.show_banner(tr("{n} characters read · {how} to look up · {copy}{anki}: Anki · "
                                         "{close} to close").format(
-                n=n, how=how, copy=copy, anki=key_label(self.s.anki_hotkey), close=key_label(self.s.close_key)),
+                n=n, how=how, copy=copy, anki=key_label(self.s.anki_hotkey), close=self._close_label()),
                 2500)
         else:
             self.overlay.show_banner(tr("No text found"), 1500)
         self.overlay.show()
         if self._layer_on():
-            self.overlay.show_pointer(*self.layer.pos)
+            self._draw_pointer(*self.layer.pos)
         if not self._esc_registered:
             self._esc_registered = self.hotkeys.register(HK_CLOSE, self.s.close_key)
         if not self._anki_registered:
@@ -865,6 +966,28 @@ class App:
             self.watch.setInterval(400 if reread else 700)
             self.watch.start()
 
+    def _close_label(self) -> str:
+        """Comment fermer le calque, pour les messages : « Échap », ou « Échap ou défilement » sur Mac."""
+        key = key_label(self.s.close_key)
+        scroll = self._scroll_closes()
+        if scroll and self._layer_on():   # souris sur le calque : son option sur la molette décide
+            scroll = self.s.layer_wheel_passes
+        return tr("{key} or scroll").format(key=key) if scroll else key
+
+    def _scroll_closes(self) -> bool:
+        """Mac, réglage « Faire défiler la page ferme le calque ». Avec la souris sur le calque, c'est son option
+        « La molette hors du mot va au jeu » qui décide, comme sous Windows : défiler hors du mot va alors au jeu
+        sous le pointeur d'Ukiyomi, ou ne fait rien. Le guet du défilement reste en marche : il sert si macOS
+        refuse le calque (pas d'Accessibilité) ou le met en pause."""
+        return self.scroll_watch is not None and self.s.scroll_closes
+
+    def _on_scrolled(self) -> None:
+        """La page défile (trackpad, molette) : le texte lu n'est plus à sa place, le calque se ferme."""
+        if self.overlay.isVisible():
+            log.info("défilement : calque retiré")
+            self._scroll_closing = True
+            QTimer.singleShot(0, self.close_overlay)   # après l'évènement en cours (le guet s'arrête dedans)
+
     def close_overlay(self) -> None:
         self.active = False
         self._reading = False
@@ -878,6 +1001,10 @@ class App:
         self.overlay.set_page(None)
         self.overlay.show_banner(None)
         self.overlay.hide()
+        self._scroll_closing = False
+        self._watch_wheel(False)
+        if self.scroll_watch is not None:
+            self.scroll_watch.stop()
         self.shown = None
         self.sel = None
         if self._esc_registered:
@@ -888,12 +1015,32 @@ class App:
             self._anki_registered = False
         self._set_adjust_keys(False)
 
+    def _apply_source(self) -> None:
+        """Source du dictionnaire changée (ou dictionnaires importés) : nouvelle source, résultats oubliés."""
+        self.yomitan = make_source(self.s, timeout=2.0)
+        self.adder.yomitan = make_source(self.s, timeout=15.0)
+        self.adder.forget_formats()
+        self.cache.clear()
+        self.kanji_cache.clear()
+        self.seen_dictionaries.clear()
+        self._yomitan_down_until = 0.0
+        self.links["yomitan"] = None
+        log.info("source du dictionnaire : %s", self.s.dictionary_source)
+        self._check_links()
+
     def _dictionaries(self) -> tuple[str, str]:
         return self.s.main_dictionary, self.s.backup_dictionary
 
     def _known_dictionaries(self, ask_yomitan: bool = True) -> list[str]:
         """Dictionnaires de Yomitan pour la liste des réglages : ceux vus en cherchant des mots, plus ceux
-        que renvoient quelques mots courants (l'API de Yomitan ne donne pas la liste directement)."""
+        que renvoient quelques mots courants (l'API de Yomitan ne donne pas la liste directement). Dictionnaire
+        intégré : ceux qui sont importés."""
+        try:
+            imported = term_dictionary_names(self.yomitan)
+        except Exception:  # noqa: BLE001 — base illisible : liste vide
+            imported = []
+        if imported is not None:
+            return imported
         names = list(self.seen_dictionaries)
         for word in ("日本", "食べる", "見る", "人", "する") if ask_yomitan else ():
             try:
@@ -916,23 +1063,44 @@ class App:
         if self.layer is None or not self.s.mouse_layer or self._selftest:
             return
         self._set_wheel_capture(False)   # le calque retient déjà la molette
+        # Windows et Mac : un clic ou la molette hors de la fiche sort du calque ; sur Mac, c'est cette option qui
+        # décide de la molette sur le calque, pas « Faire défiler la page ferme le calque » (voir _scroll_closes)
+        if hasattr(self.layer, "take_left"):
+            self.layer.pass_clicks = self.s.close_on_click and self.s.layer_click_passes
+            self.layer.pass_wheel = self.s.layer_wheel_passes
+            self.layer.set_keep([])
+            self.layer.wheel_zone = False
         if self.layer.active:   # relecture : même pointeur, sur l'écran lu cette fois
             self.layer.set_bounds(bounds)
         elif self.layer.engage(start, bounds):
             self.beat_timer.start()
             log.info("souris sur le calque")
         else:
-            log.warning("souris sur le calque indisponible : Windows a refusé le crochet souris")
+            log.warning("souris sur le calque indisponible : le système a refusé le crochet souris")
+            if getattr(self.layer, "denied", False) and not self._layer_denied_told:   # Mac : pas d'Accessibilité
+                self._layer_denied_told = True
+                self.notify(self.layer.permission_text(), error=True)
             return
-        self.overlay.show_pointer(*self.layer.pos)
+        self._draw_pointer(*self.layer.pos)
+
+    def _draw_pointer(self, x: int, y: int) -> None:
+        """Pointeur d'Ukiyomi dessiné sur le calque, seulement s'il le faut. Mac : le vrai curseur sert de pointeur
+        quand macOS le laisse bouger (Ukiyomi n'est pas l'app au premier plan) ; avant le premier mouvement, il est
+        encore là où est la souris : rien à dessiner, pour n'en voir qu'un."""
+        if getattr(self.layer, "pointer_needed", True):
+            self.overlay.show_pointer(x, y)
+        else:
+            self.overlay.hide_pointer()
 
     def _release_layer(self) -> None:
         self._card_press = None
         if self.layer is None:
             return
         if self.layer.state.engaged:
-            # le vrai curseur réapparaît à sa place d'avant, ou là où était le pointeur d'Ukiyomi (réglage)
-            warp = self.layer.pos if self.layer.active and self.s.cursor_return == "pointer" else None
+            # le vrai curseur réapparaît à sa place d'avant, ou là où était le pointeur d'Ukiyomi (réglage) ; fermé
+            # par un défilement, il reste où il est : la page défile sous lui, il ne doit pas sauter ailleurs
+            stay = self.s.cursor_return == "pointer" or self._scroll_closing
+            warp = self.layer.pos if self.layer.active and stay else None
             self.layer.release(warp)
         self.beat_timer.stop()
         self.overlay.hide_pointer()
@@ -941,9 +1109,14 @@ class App:
         """Le pointeur d'Ukiyomi a bougé ou un bouton a été appuyé (signal du fil du crochet souris)."""
         layer = self.layer
         layer.ack()
+        if getattr(layer, "take_left", None) is not None and layer.take_left():
+            # clic hors de la fiche ou molette hors du mot : il est allé au logiciel dessous, le calque se retire
+            log.info("souris sortie du calque : clic ou molette transmis")
+            self.close_overlay()
+            return
         if layer.active:
             x, y = layer.pos
-            self.overlay.show_pointer(x, y)
+            self._draw_pointer(x, y)
             if self._card_press is not None:   # sélection en cours sur la fiche
                 self.overlay.popup.send_mouse("move", self.overlay.global_point(x, y))
         elif not layer.wheel_only:
@@ -954,8 +1127,8 @@ class App:
             self._on_layer_button(kind, button, bx, by)
 
     def _on_layer_button(self, kind: str, button, x: int, y: int) -> None:
-        """Clic retenu par le calque : il va à la fiche s'il tombe dessus ; ailleurs, il ferme le calque
-        sans jamais atteindre le logiciel dessous. Molette (`button` : crans, +120 vers le haut) : rallonge ou
+        """Clic retenu par le calque : il va à la fiche s'il tombe dessus ; ailleurs, il ferme le calque (Windows :
+        il n'est même pas retenu, il va au logiciel dessous, voir PointerState.pass_clicks). Molette (`button` : crans, +120 vers le haut) : rallonge ou
         raccourcit le mot de la fiche."""
         if not self.active:
             return   # lecture en cours
@@ -990,6 +1163,8 @@ class App:
         if not self.active or self.page is None or self._selftest:
             return
         x, y = self._pointer_pos()
+        self._sync_wheel_hold(x, y)
+        self._sync_click_keep()
         # sur la fiche (ou en train d'y sélectionner) : on sélectionne, copie ou clique « ＋ »
         on_card = self._card_press is not None or self.overlay.on_popup(x, y)
         if self.s.close_on_click and not self._layer_on():  # souris sur le calque : clics venus du crochet
@@ -1142,8 +1317,9 @@ class App:
 
     def _set_adjust_keys(self, on: bool) -> None:
         """Maj+Q / Maj+D ne sont pris à Windows que pendant qu'une fiche est affichée (la molette aussi, sans
-        calque souris)."""
-        self._set_wheel_capture(on and self.s.wheel_adjust and not self._layer_on())
+        calque souris). Mac : sur un mot surligné, la molette change sa longueur au lieu de fermer le calque."""
+        # Windows : molette retenue tant qu'une fiche est affichée. Mac : voir _watch_wheel et _sync_wheel_hold.
+        self._set_wheel_capture(on and self.s.wheel_adjust and not self._layer_on() and self.scroll_watch is None)
         if on and not self._adjust_registered:
             for hid, spec in ((HK_SHORTER, self.s.shorter_hotkey), (HK_LONGER, self.s.longer_hotkey)):
                 if spec and not self.hotkeys.register(hid, spec):   # vide : raccourci désactivé (molette seule)
@@ -1153,6 +1329,55 @@ class App:
             self.hotkeys.unregister(HK_SHORTER)
             self.hotkeys.unregister(HK_LONGER)
             self._adjust_registered = False
+
+    def _pointer_on_word(self, x: int, y: int) -> bool:
+        """La souris est-elle sur le mot surligné de la fiche affichée (pas sur un mot encore en attente) ?"""
+        if self.shown is None:
+            return False
+        chars = self.overlay.span or ([self.overlay.hover] if self.overlay.hover else [])
+        return any(c.area.contains(x, y, min(c.area.w, c.area.h) * 0.15) for c in chars)
+
+    _zone = (None, 0.0)   # fiche dont la souris est sur le mot (ou la fiche), et depuis quand
+
+    def _sync_click_keep(self) -> None:
+        """Windows, souris sur le calque : la fiche est la zone où les clics restent à Ukiyomi ; ailleurs, un clic
+        retire le calque et va au logiciel dessous."""
+        if not self._layer_on() or not hasattr(self.layer, "set_keep"):
+            return
+        zone = self.overlay.popup_zone()
+        self.layer.set_keep([zone] if zone else [])
+
+    def _sync_wheel_hold(self, x: int, y: int) -> None:
+        """Option « molette sur le mot » : dit au calque où la molette sert au mot, ailleurs elle retire le calque et
+        va au logiciel dessous. Il faut la souris sur le mot surligné ou sur sa fiche ; sur Mac, posée depuis
+        WHEEL_DWELL_S : un autre mot surligné en passant, ou un défilement juste après avoir bougé, c'est sortir.
+        Mac : chaque geste est ensuite décidé à son début (native, mouse_layer._scroll_hold)."""
+        if self.layer is None or not hasattr(self.layer, "wheel_zone"):
+            return
+        if self.scroll_watch is None and not self._layer_on():
+            return   # Windows sans calque souris : la molette est retenue tant qu'une fiche est affichée
+        dwell = WHEEL_DWELL_S if self.scroll_watch is not None else 0.0
+        on = self.s.wheel_adjust and self.shown is not None and (
+            self._pointer_on_word(x, y) or self.overlay.on_popup(x, y))
+        now = time.monotonic()
+        if not on:
+            self._zone = (None, 0.0)
+        elif self._zone[0] is not self.shown:      # autre mot : l'attente recommence
+            self._zone = (self.shown, now)
+        self.layer.wheel_zone = on and now - self._zone[1] >= dwell
+
+    def _watch_wheel(self, on: bool) -> None:
+        """Mac : pendant le calque, chaque défilement est vu (molette seule) et décidé à son début : pour le mot
+        (zone de _sync_wheel_hold) ou pour la page."""
+        watch = getattr(self.layer, "watch_wheel", None)
+        if watch is None:
+            return
+        if on and self.s.wheel_adjust:
+            if watch(True):
+                self.beat_timer.start()   # signe de vie : sans lui, la molette est rendue (WATCHDOG_S)
+        else:
+            watch(False)
+            self._zone = (None, 0.0)
 
     _wheel = 0   # crans de molette en cours (molettes fines : moins de 120 par évènement)
 
@@ -1197,7 +1422,8 @@ class App:
     def _render(self, shown: Shown) -> None:
         """Redessine la fiche affichée (état Anki, section des kanji)."""
         apply_lookup(self.overlay, shown.hit, shown.entries, shown.anki,
-                     kanji=shown.kanji if shown.kanji_open else None, dictionaries=self._dictionaries())
+                     kanji=shown.kanji if shown.kanji_open else None, dictionaries=self._dictionaries(),
+                     audio=self.s.card_audio)
 
     # ------------------------------------------------------------ lectures des kanji du mot
     def toggle_kanji(self) -> None:
@@ -1270,12 +1496,46 @@ class App:
             self.toggle_kanji()
         elif link == OPEN_LINK:
             self.open_in_anki()
+        elif link == AUDIO_LINK:
+            self.play_word_audio()
         elif link.startswith(ALT_LINK) and self.shown is not None:
             try:
                 entry = self.shown.entries[int(link[len(ALT_LINK):])]
             except (ValueError, IndexError):
                 return
             self._select_entry(self.shown, entry)
+
+    def play_word_audio(self) -> None:
+        """Bouton ▶ : prononciation du mot (JapanesePod101), téléchargée dans un fil puis jouée par le système."""
+        shown = self.shown
+        if shown is None or not self.active:
+            return
+        term, reading, _ = AnkiAdder.word_of(shown.entries)
+
+        def task() -> None:
+            from .audio import audio_file, word_audio
+            try:
+                status, data = word_audio(term, reading)
+                path = str(audio_file(term, reading, data)) if data else ""
+            except Exception as e:  # noqa: BLE001 — dossier temporaire inaccessible…
+                log.warning("audio du mot : %s", e)
+                status, path = "error", ""
+            self.bridge.audio_ready.emit(shown, status, path)
+        self.audio_pool.submit(task)
+
+    def _on_audio_ready(self, shown: Shown, status: str, path: str) -> None:
+        from .audio import MISSING, UNREACHABLE
+        if path and play_audio(Path(path)):
+            return
+        if status == MISSING:
+            text = tr("No recording of this word on JapanesePod101.")
+        elif status == UNREACHABLE:
+            text = tr("JapanesePod101 does not answer: check the Internet connection.")
+        else:
+            text = tr("The pronunciation could not be played.")
+        log.info("audio du mot %s : %s", shown.word[0], status)
+        if self.active and self.shown is shown:
+            self.overlay.show_banner(text, 3000)
 
     def open_in_anki(self) -> None:
         """Bouton ↗ : montre dans le navigateur d'Anki la ou les notes qui contiennent déjà le mot."""
@@ -1561,12 +1821,12 @@ def render_demo(image_path: str, points: list[tuple[float, float]], out_prefix: 
     settings = settings or Settings()
     QApplication.instance() or QApplication([])
     img = Image.open(image_path).convert("RGB")
-    page = ocr_image(img, get_engine(settings.engine))
+    page = ocr_image(img, open_engine(settings.engine)[0])   # le meilleur moteur de ce système (Mac : Live Text)
     ov = Overlay(exclude_capture=False)
     ov.cover(QRect(0, 0, img.width, img.height), 1.0, (0, 0))
     ov.set_page(page)
     ov.show_boxes = show_boxes
-    yt = YomitanClient(settings.yomitan_url)
+    yt = make_source(settings)
     base = QImage(image_path).convertToFormat(QImage.Format.Format_ARGB32)
     outputs = []
     for i, (x, y) in enumerate(points):
@@ -1603,7 +1863,8 @@ def run(selftest: bool = False, image: Optional[str] = None) -> int:
         qapp = QApplication.instance() or QApplication(sys.argv)
         qapp.setWindowIcon(app_icon())
         QMessageBox.information(None, "Ukiyomi",
-                                tr("Ukiyomi is already running: its icon (a lantern) is next to the clock."))
+                                tr("Ukiyomi is already running: its icon (a lantern) is in the menu bar.") if IS_MAC
+                                else tr("Ukiyomi is already running: its icon (a lantern) is next to the clock."))
         return 0
     if not selftest:
         try:
@@ -1614,7 +1875,7 @@ def run(selftest: bool = False, image: Optional[str] = None) -> int:
     try:   # raccourci du menu Démarrer : nom et lanterne des notifications (à jour si le dossier a bougé)
         from .icon import ICO_FILE
         from .runtime import app_command, app_dir
-        from .toast import ensure_identity
+        from .native import ensure_identity
         target, arguments = app_command("run")
         fresh = ensure_identity(app_dir(), target, CONFIG_DIR / "raccourci_menu.json", arguments=arguments,
                                 icon=ICO_FILE)

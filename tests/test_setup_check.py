@@ -1,10 +1,13 @@
 """Vérification de l'installation : états ✓ / ! / ✗, réparations, ouverture au premier lancement."""
 import pytest
 
-from ukiyomi import engines
+import sys
+
 from ukiyomi.config import Settings
+from ukiyomi.native.windows import ocr as engines     # OCR de Windows : fichiers OneOCR, OCR de secours
 from ukiyomi.setup_check import BAD, OK, WARN, SetupDialog, anki_row, keys_row, needs_setup, ocr_row, yomitan_row
-from ukiyomi.winapi import IS_WINDOWS
+
+IS_WINDOWS = sys.platform == "win32"
 
 PREFIX = "Software\\ukiyomi_tests_setup\\"     # clés de registre à part : jamais celles des vrais navigateurs
 
@@ -43,6 +46,7 @@ def no_ocr_files(tmp_path, monkeypatch):
     return tmp_path / "oneocr"
 
 
+@pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement (fichiers de l'Outil Capture)")
 def test_ocr_files_missing_then_present(no_ocr_files, monkeypatch):
     monkeypatch.setattr(engines, "windows_ocr_available", lambda: True)
     row = ocr_row()
@@ -100,9 +104,13 @@ def test_anki_is_optional_and_the_note_type_can_be_created():
 def test_keys_row_and_first_run_rule(no_ocr_files):
     opened = []
     row = keys_row(Settings(lookup_key="none"), lambda: opened.append(1))
-    assert "Lire l'écran : Alt+S" in row.detail and "Chercher : survol" in row.detail
+    read = "⌥S" if sys.platform == "darwin" else "Alt+S"
+    assert f"Lire l'écran : {read}" in row.detail and "Chercher : survol" in row.detail
     row.actions[0][1]()
     assert opened == [1]
+    if not IS_WINDOWS:
+        assert not needs_setup(Client(True), PREFIX)          # macOS : rien à installer pour l'OCR
+        return
     assert needs_setup(Client(True), PREFIX)                                 # fichiers OCR absents
     no_ocr_files.mkdir()
     for f in engines.ONEOCR_FILES:

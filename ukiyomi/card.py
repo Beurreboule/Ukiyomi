@@ -58,8 +58,8 @@ CSS = """
 
 
 # Thème clair : chaque couleur de texte de la fiche (prévue pour un fond sombre) et son équivalent lisible sur un
-# fond clair. Les textes posés sur un fond coloré (badges, bouton ＋) utilisent #FEFEFE ou #CFE0FF, absents
-# d'ici : ils restent clairs dans les deux thèmes.
+# fond clair. Les textes posés sur un fond coloré (badges) utilisent #FEFEFE, absent d'ici : ils restent clairs
+# dans les deux thèmes. Les boutons ▶ ＋ ↗ sont des images (icon_button), les mêmes dans les deux thèmes.
 LIGHT_TEXT = {
     "#FFFFFF": "#1A1A1A", "#ECECEC": "#222222", "#E6E6E6": "#2A2A2A", "#C9C9C9": "#3A3A3A",
     "#9CC7FF": "#1F5FBF", "#6FD1C1": "#13756A", "#A9B6C8": "#44556B", "#A8A8A8": "#5A5A5A",
@@ -67,6 +67,8 @@ LIGHT_TEXT = {
     "#FF9C8A": "#B3261E", "#E8C26A": "#8A5A00",
 }
 _FONT_PX = re.compile(r"(font-size:\s*)([\d.]+)px")
+_ICON_TAG = re.compile(r"<img src='icon:[^>]*>")
+_ICON_SIZE = re.compile(r"((?:width|height)=')([\d.]+)'")
 _TEXT_COLOR = re.compile(r"(?<![\w-])(color:\s*)(#[0-9A-Fa-f]{6})")
 
 
@@ -75,6 +77,8 @@ def styled_card(card: str, scale: float = 1.0, theme: str = "dark") -> str:
     toutes les tailles en pixels sont multipliées, et en thème clair les couleurs de texte sont remplacées."""
     if scale != 1.0:
         card = _FONT_PX.sub(lambda m: f"{m.group(1)}{float(m.group(2)) * scale:g}px", card)
+        card = _ICON_TAG.sub(lambda t: _ICON_SIZE.sub(   # boutons : en pixels entiers, dessinés nets à cette taille
+            lambda m: f"{m.group(1)}{icon_size(scale)}'", t.group(0)), card)
     if theme == "light":
         card = _TEXT_COLOR.sub(lambda m: m.group(1) + LIGHT_TEXT.get(m.group(2).upper(), m.group(2)), card)
     return card
@@ -147,6 +151,36 @@ ADD_LINK = "anki:add"
 OPEN_LINK = "anki:open"
 KANJI_LINK = "kanji:toggle"
 ALT_LINK = "alt:"   # « alt:3 » : afficher l'entrée n° 3 à la place (autre découpe du texte)
+AUDIO_LINK = "audio:play"   # ▶ : écouter la prononciation du mot (JapanesePod101)
+
+
+# Boutons de la fiche : des images, dessinées par la fenêtre de la fiche (overlay.card_icon) au centre de leur
+# cadre. Un symbole de police (▶ ＋ ↗) ne tombe pas au milieu de son cadre, ni au même endroit sous Windows et sur
+# Mac (polices différentes).
+ICON_SCHEME = "icon:"
+ICON_NAMES = ("play", "add", "open", "done", "busy")   # ▶ ＋ ↗ dans un cadre ; ✓ et … sans cadre
+ICON_PX = 22   # côté d'un bouton à la taille de texte 100 %
+
+
+def icon_size(scale: float = 1.0) -> int:
+    """Côté d'un bouton, en pixels entiers, à cette taille de texte (réglage)."""
+    return max(1, round(ICON_PX * scale))
+
+
+def icon_image(name: str, alt: str) -> str:
+    """Image `name` (ICON_NAMES), centrée sur la ligne de texte ; `alt` : le symbole qu'elle dessine."""
+    return (f"<img src='{ICON_SCHEME}{name}' alt='{alt}' width='{ICON_PX}' height='{ICON_PX}' "
+            "style='vertical-align: middle;'>")
+
+
+def icon_button(link: str, name: str, alt: str) -> str:
+    """Bouton `name` (ICON_NAMES) qui ouvre le lien `link`."""
+    return f"<a href='{link}' style='text-decoration:none;'>{icon_image(name, alt)}</a>"
+
+
+def audio_button() -> str:
+    """Bouton ▶ à gauche de ＋ / ✓ : écouter la prononciation du mot."""
+    return icon_button(AUDIO_LINK, "play", "▶")
 
 
 def headword_html(term: str, links: bool) -> str:
@@ -163,21 +197,17 @@ def headword_html(term: str, links: bool) -> str:
 
 
 def open_button() -> str:
-    """Bouton sous ＋ / ✓ : ouvre dans Anki la carte qui contient déjà le mot."""
-    return (f"<a href='{OPEN_LINK}' style='text-decoration:none;'>"
-            "<span style='background-color:#3A3D4A; color:#CFE0FF; font-weight:700; font-size:14px;"
-            " font-family:\"Yu Gothic UI\";'>&nbsp;↗&nbsp;</span></a>")   # même taille que le bouton ＋
+    """Bouton ↗ sous ＋ / ✓ : ouvre dans Anki la carte qui contient déjà le mot."""
+    return icon_button(OPEN_LINK, "open", "↗")
 
 
 def anki_button(status: Optional[str], forceable: bool = False) -> str:
     """Bouton en haut à droite de la fiche : ＋ (ajouter), … (en cours) ou ✓ (déjà dans Anki)."""
     if status in ("present", "added") or (status == "duplicate" and not forceable):
-        return "<span style='color:#7FD38A; font-weight:700; font-size:15px;'>&nbsp;✓</span>"
+        return icon_image("done", "✓")
     if status == "adding":
-        return "<span style='color:#9A9A9A; font-size:15px;'>&nbsp;…</span>"
-    return (f"<a href='{ADD_LINK}' style='text-decoration:none;'>"
-            "<span style='background-color:#3A3D4A; color:#FEFEFE; font-weight:700; font-size:14px;'>"
-            "&nbsp;＋&nbsp;</span></a>")
+        return icon_image("busy", "…")
+    return icon_button(ADD_LINK, "add", "＋")
 
 
 def anki_line(status: Optional[str], message: str = "") -> str:
@@ -196,10 +226,11 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
               anki_status: Optional[str] = None, anki_message: str = "", anki_button_shown: bool = False,
               anki_forceable: bool = False, anki_open_shown: bool = False,
               kanji_links: bool = False, kanji: Optional[dict[str, dict]] = None, alt_links: bool = False,
-              dictionaries: tuple[str, str] = ("", "")) -> str:
+              dictionaries: tuple[str, str] = ("", ""), audio_link: bool = False) -> str:
     """`kanji_links` : les kanji du mot sont cliquables (lien KANJI_LINK) ; `kanji` : entrées KANJIDIC
     par caractère, pour afficher la section des lectures sous l'en-tête (None : section repliée) ;
-    `dictionaries` : (principal, secours) choisis dans les réglages (voir split_dictionaries)."""
+    `dictionaries` : (principal, secours) choisis dans les réglages (voir split_dictionaries) ;
+    `audio_link` : bouton ▶ (AUDIO_LINK) à côté de ＋ / ✓, pour écouter le mot."""
     if not entries:
         return ""
     e = entries[0]
@@ -220,8 +251,9 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
     head = f"<span class='hw'>{headword_html(term, kanji_links)}</span>"
     if reading and reading != term:
         head += f"&nbsp;&nbsp;<span class='rd'>{html.escape(reading)}</span>"
-        if main and main[0].usually_kana:  # sens principal habituellement écrit en kana (JMdict « uk »)
-            head += "&nbsp;&nbsp;<span class='uk'>usually kana</span>"
+    if reading and reading != term and main and main[0].usually_kana:
+        # sens principal habituellement écrit en kana (JMdict « uk »)
+        head += "&nbsp;&nbsp;<span class='uk'>usually kana</span>"
     badges = []
     level = (jlpt or default_index()).entry_level(e)
     if level is not None:
@@ -232,9 +264,10 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
     rank, freq_dict = frequency_rank(e)
     if rank is not None:
         badges.append(_badge(f"{freq_dict} {rank}", rank_color(rank)))
-    side = ""   # colonne de droite : ＋ / ✓, et dessous ↗ (ouvrir dans Anki) si le mot y est déjà
+    # colonne de droite : ▶ (écouter) et ＋ / ✓ côte à côte, et dessous ↗ (ouvrir dans Anki) si le mot y est déjà
+    side = audio_button() if audio_link else ""
     if anki_button_shown:
-        side = anki_button(anki_status, anki_forceable)
+        side += ("&nbsp;" if side else "") + anki_button(anki_status, anki_forceable)
         if anki_open_shown:
             side += f"<div style='margin-top:3px;'>{open_button()}</div>"
     right = f"<td valign='middle'>{'&nbsp;'.join(badges)}</td>"

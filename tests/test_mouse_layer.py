@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from ukiyomi.mouse_layer import WM_MOUSEMOVE, WM_MOUSEWHEEL, PointerState
+from ukiyomi.native.windows.mouse_layer import WM_MOUSEMOVE, WM_MOUSEWHEEL, PointerState
 
 LDOWN, LUP, RDOWN, RUP, XDOWN, XUP = 0x201, 0x202, 0x204, 0x205, 0x20B, 0x20C
 SCREEN = (0, 0, 1920, 1080)
@@ -80,6 +80,43 @@ def test_release_keeps_holding_the_button_pressed_on_the_layer_until_it_goes_up(
     assert not s2.engaged and s2.handle(LDOWN, (0, 0)) is False
 
 
+def test_click_outside_the_card_ends_the_layer_and_reaches_the_game():
+    s = engaged()
+    s.pass_clicks, s.keep = True, [(400, 300, 200, 100)]          # la fiche
+    s.handle(WM_MOUSEMOVE, (450, 320), real=(500, 400))           # pointeur sur la fiche : (450, 320)
+    assert s.handle(LDOWN, (500, 400)) is True and s.handle(LUP, (500, 400)) is True   # clic pour la fiche
+    assert s.engaged and not s.left
+    s.handle(WM_MOUSEMOVE, (300, 400), real=(500, 400))           # hors de la fiche
+    # le clic est retenu (Windows l'enverrait à la place du curseur figé) pour être rejoué sous le pointeur…
+    assert s.handle(RDOWN, (500, 400)) is True and s.replay == (RDOWN, 0)
+    assert not s.engaged and s.left and not s.events              # … et le calque se termine sur place
+    assert s.handle(RUP, (500, 400)) is False and s.handle(WM_MOUSEMOVE, (510, 400)) is False   # la souris est rendue
+    s.engage((0, 0), SCREEN)
+    assert s.replay is None and not s.left
+    off = engaged()                                               # réglage par défaut (Mac) : tout est retenu
+    assert off.handle(LDOWN, (500, 400)) is True and off.engaged and not off.left
+
+
+def test_wheel_on_the_word_adjusts_it_elsewhere_it_scrolls_the_game():
+    s = engaged()
+    s.pass_wheel, s.wheel_zone = True, True                       # pointeur sur le mot surligné
+    assert s.handle(WM_MOUSEWHEEL, (500, 400), data=120 << 16) is True
+    assert s.engaged and list(s.events) == [("wheel", 120, 500, 400)]
+    s.wheel_zone = False                                          # ailleurs : le jeu défile, le calque part
+    assert s.handle(WM_MOUSEWHEEL, (500, 400), data=120 << 16) is False
+    assert not s.engaged and s.left
+
+
+def test_no_exit_while_a_button_is_held_on_the_card():
+    s = engaged()
+    s.pass_clicks, s.pass_wheel, s.keep = True, True, [(400, 300, 200, 100)]
+    s.handle(WM_MOUSEMOVE, (450, 320), real=(500, 400))
+    s.handle(LDOWN, (500, 400))                                   # sélection commencée sur la fiche…
+    s.handle(WM_MOUSEMOVE, (300, 400), real=(500, 400))           # … qui déborde
+    assert s.handle(RDOWN, (500, 400)) is True and s.handle(WM_MOUSEWHEEL, (0, 0), data=120 << 16) is True
+    assert s.engaged and not s.left
+
+
 # ---------------------------------------------------------------- dans l'application
 class FakeLayer:
     def __init__(self, pos=(300, 200)):
@@ -140,6 +177,27 @@ def test_click_outside_the_card_closes_without_reaching_the_game(app):
     assert app.closed == [True]
 
 
+def test_layer_left_by_a_passed_click_closes_the_overlay_where_the_pointer_is(app):
+    app.layer.take_left = lambda: True
+    app.layer.events = [("down", "left", 50, 50)]
+    app._on_pointer()
+    assert app.closed == [True] and app.layer.events == [("down", "left", 50, 50)]   # rien d'autre n'est traité
+
+
+def test_card_zone_is_given_in_physical_pixels(app):
+    from PySide6.QtCore import QRect, QRectF
+    from ukiyomi.card import card_html
+    entry = {"headwords": [{"term": "食べる", "reading": "たべる"}],
+             "definitions": [{"dictionary": "Jitendex.org", "entries": ["to eat"]}]}
+    app.overlay.cover(QRect(0, 0, 960, 540), 2.0, (1920, 0))     # second écran, mis à l'échelle 200 %
+    app.overlay.popup.set_card(card_html([entry]))
+    app.overlay.popup_rect = lambda: QRectF(10, 20, 100, 50)
+    app.overlay.popup.isVisible = lambda: True
+    assert app.overlay.popup_zone(margin=0) == (1940, 40, 200, 100)
+    app.overlay.popup.isVisible = lambda: False
+    assert app.overlay.popup_zone() is None
+
+
 def test_clicks_on_the_card_reach_its_links_and_selection_is_copied(app):
     from ukiyomi.card import ADD_LINK, card_html
     popup = app.overlay.popup
@@ -149,7 +207,7 @@ def test_clicks_on_the_card_reach_its_links_and_selection_is_copied(app):
     app.overlay.on_popup = lambda x, y: True                   # (la fiche n'est pas montrée pendant les tests)
     links = []
     popup.link_clicked.connect(links.append)
-    plus = at_text("＋", shift=4)                              # au milieu du « ＋ »
+    plus = at_text("\ufffc", shift=11)                         # au milieu du bouton ＋ (une image de 22 px)
     app._on_layer_button("down", "left", *plus)
     app._on_layer_button("up", "left", *plus)
     assert links == [ADD_LINK] and app.copied == [] and app.closed == []
@@ -177,7 +235,7 @@ def test_live_hook_freezes_the_real_cursor(tmp_path):
     import ctypes
     from ctypes import wintypes as W
 
-    from ukiyomi.mouse_layer import MouseLayer
+    from ukiyomi.native.windows.mouse_layer import MouseLayer
 
     class MI(ctypes.Structure):
         _fields_ = [("dx", W.LONG), ("dy", W.LONG), ("data", W.DWORD), ("flags", W.DWORD), ("time", W.DWORD),
@@ -238,7 +296,7 @@ def test_live_wheel_only_capture_leaves_the_mouse_free():
     import ctypes
     from ctypes import wintypes as W
 
-    from ukiyomi.mouse_layer import MouseLayer
+    from ukiyomi.native.windows.mouse_layer import MouseLayer
 
     class MI(ctypes.Structure):
         _fields_ = [("dx", W.LONG), ("dy", W.LONG), ("data", W.DWORD), ("flags", W.DWORD), ("time", W.DWORD),
@@ -282,3 +340,104 @@ def test_live_wheel_only_capture_leaves_the_mouse_free():
         assert layer._hook is None and not layer._raw_on
     finally:
         layer.stop()
+
+
+def test_engaging_the_layer_follows_the_click_and_wheel_options(app):
+    class Layer(FakeLayer):
+        def __init__(self):
+            super().__init__()
+            self.active = False
+
+        def take_left(self):
+            return False
+
+        def set_keep(self, rects):
+            self.keep = rects
+
+        def engage(self, start, bounds):
+            self.active = True
+            return True
+
+    app._set_wheel_capture = lambda on: None
+    app.beat_timer = type("T", (), {"start": lambda self: None, "stop": lambda self: None})()
+    app.s.mouse_layer = True                # désactivée par défaut sur Mac
+    for click, close, wheel, passes in ((True, True, True, (True, True)), (False, True, False, (False, False)),
+                                        (True, False, True, (False, True))):
+        app.layer = Layer()
+        app.s.layer_click_passes, app.s.close_on_click, app.s.layer_wheel_passes = click, close, wheel
+        app._engage_layer((10, 10), (0, 0, 100, 100))
+        assert (app.layer.pass_clicks, app.layer.pass_wheel) == passes
+
+
+@pytest.mark.skipif(os.environ.get("UKIYOMI_LIVE_MOUSE") != "1",
+                    reason="couvre l'écran et touche à la vraie souris : UKIYOMI_LIVE_MOUSE=1 pour le lancer")
+def test_live_click_outside_the_card_lands_under_ukiyomis_pointer():
+    import ctypes
+    from ctypes import wintypes as W
+
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QCursor
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from ukiyomi.native.windows.mouse_layer import MouseLayer
+    qapp = QApplication.instance() or QApplication([])
+
+    class MI(ctypes.Structure):
+        _fields_ = [("dx", W.LONG), ("dy", W.LONG), ("data", W.DWORD), ("flags", W.DWORD), ("time", W.DWORD),
+                    ("extra", ctypes.c_size_t)]
+
+    class INPUT(ctypes.Structure):
+        _fields_ = [("type", W.DWORD), ("mi", MI)]
+
+    u32 = ctypes.WinDLL("user32")
+
+    def pump(s=0.05):
+        end = time.monotonic() + s
+        while time.monotonic() < end:
+            qapp.processEvents()
+            time.sleep(0.005)
+
+    def send(flags, dx=0, dy=0):
+        i = INPUT(0, MI(dx, dy, 0, flags, 0, 0))
+        assert u32.SendInput(1, ctypes.byref(i), ctypes.sizeof(INPUT)) == 1
+        pump()
+
+    def cursor():
+        p = W.POINT()
+        u32.GetPhysicalCursorPos(ctypes.byref(p))
+        return p.x, p.y
+
+    presses = []
+
+    class Game(QWidget):   # « le jeu » : tout l'écran où est la souris
+        def mousePressEvent(self, e):
+            presses.append(e.globalPosition().toPoint())
+
+    screen = qapp.screenAt(QCursor.pos()) or qapp.primaryScreen()
+    dpr, g = screen.devicePixelRatio(), screen.geometry()
+    game = Game(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
+    game.setGeometry(g)
+    game.show()
+    pump(0.3)
+    frozen = cursor()
+    layer = MouseLayer(lambda: layer.ack())
+    layer.start()
+    try:
+        assert layer.engage(frozen, (int(g.left() * dpr), int(g.top() * dpr), int(g.width() * dpr),
+                                     int(g.height() * dpr)), hide_cursor=False)
+        layer.pass_clicks = True
+        for _ in range(15):
+            send(0x1, -10, 10 if frozen[1] < g.center().y() * dpr else -10)
+        pointer = layer.pos
+        assert pointer != frozen
+        send(0x2), send(0x4)                                     # clic gauche hors de la fiche
+        pump(0.3)
+        assert not layer.active and layer.take_left()            # le calque est terminé…
+        assert cursor() == pointer                               # … le curseur est sous le pointeur…
+        assert len(presses) == 1                                 # … et le clic y est arrivé, pas au curseur figé
+        assert (round(presses[0].x() * dpr), round(presses[0].y() * dpr)) == pointer
+    finally:
+        layer.stop()
+        game.close()
+        pump(0.1)
+        u32.SetPhysicalCursorPos(*frozen)

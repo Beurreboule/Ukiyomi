@@ -1,6 +1,6 @@
 """Ligne de commande (outil de développement : messages en anglais, sans traduction).
 
-  python -m ukiyomi ocr IMAGE [--engine oneocr] [--json F] [--debug F]
+  python -m ukiyomi ocr IMAGE [--engine NAME] [--json F] [--debug F]
   python -m ukiyomi capture [--delay S] [--region L,T,W,H] [--save F] [--json F] [--debug F]
   python -m ukiyomi lookup IMAGE --at X,Y
   python -m ukiyomi run                      (application : Alt+S, Maj + survol, Échap)
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from .engines import ENGINES, get_engine
+from .engines import engine_names, get_engine
 from .model import Page
 
 
@@ -65,7 +65,9 @@ def cmd_capture(args) -> None:
 
 def cmd_lookup(args) -> None:
     from .pipeline import ocr_image
-    from .yomitan import YomitanClient, YomitanError, summarize
+    from .config import Settings
+    from .source import builtin, make_source
+    from .yomitan import YomitanError, summarize
     img = Image.open(args.image).convert("RGB")
     page = ocr_image(img, get_engine(args.engine))
     x, y = (float(v) for v in args.at.split(","))
@@ -74,14 +76,16 @@ def cmd_lookup(args) -> None:
         print("No text at this point.")
         return
     text = hit.text(args.len)
-    print(f"Hovered character: “{hit.char.text}” — text sent to Yomitan: “{text}”")
+    source = make_source(Settings.load())   # Yomitan ou dictionnaire intégré, comme dans les réglages
+    name = "the built-in dictionary" if builtin(source) else "Yomitan"
+    print(f"Hovered character: “{hit.char.text}” — text sent to {name}: “{text}”")
     try:
-        entries = YomitanClient().term_entries(text)
+        entries = source.term_entries(text)
     except YomitanError as e:
         print(e)
         return
     if not entries:
-        print("Yomitan: no result.")
+        print(f"{name}: no result.")
         return
     s0 = summarize(entries[0])
     span = "".join(c.text for c in hit.block.span(hit.offset, s0["length"]))
@@ -110,6 +114,40 @@ def cmd_bridge(args) -> None:
     sys.exit(bridge_main())
 
 
+def cmd_dict(args) -> None:
+    """Dictionnaire intégré (mode hors ligne) : liste, import, recherche d'un texte."""
+    import time
+    from .source import local_dictionary
+    from .yomitan import YomitanError, inflection_rules, summarize
+    d = local_dictionary(args.db)
+    for path in args.imports or []:
+        t = time.perf_counter()
+        info = d.store.import_zip(path, progress=lambda i, n: print(f"\r  {path}: {i}/{n}", end="", flush=True))
+        print(f"\r  {info.title}: {info.terms} terms, {info.meta} frequencies, {info.kanji} kanji "
+              f"({time.perf_counter() - t:.0f} s)")
+    for title in args.remove or []:
+        print(f"  removed: {title}" if d.store.remove(title) else f"  not found: {title}")
+    for text in args.lookup or []:
+        t = time.perf_counter()
+        try:
+            entries = d.term_entries(text)
+        except YomitanError as e:
+            print(e)
+            continue
+        print(f"{text}  ({(time.perf_counter() - t) * 1000:.0f} ms)")
+        for e in entries[:args.max]:
+            s = summarize(e)
+            rules = " · ".join(inflection_rules(e))
+            print(f"  {s['term']} 【{s['reading']}】 ← {s['deinflected_from']}{' (' + rules + ')' if rules else ''}"
+                  f"  [{s['dictionary']}]")
+            for g in s["glosses"]:
+                print(f"     · {g[:110]}")
+    if not (args.imports or args.remove or args.lookup):
+        for info in d.dictionaries():
+            print(f"  {info.priority + 1}. {info.title}  ({info.kind}: {info.terms or info.meta or info.kanji})"
+                  + ("" if info.enabled else "  [off]"))
+
+
 def cmd_diagnose(args) -> None:
     from .diagnose import main as diagnose_main
     sys.exit(diagnose_main(args.out))
@@ -125,7 +163,7 @@ def main(argv=None) -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def common(sp):
-        sp.add_argument("--engine", default="oneocr", choices=ENGINES)
+        sp.add_argument("--engine", default=engine_names()[0], choices=engine_names())
         sp.add_argument("--json", help="save the detailed result (JSON)")
         sp.add_argument("--debug", help="save a debug image (PNG)")
 
@@ -142,15 +180,15 @@ def main(argv=None) -> None:
     common(sp)
     sp.set_defaults(func=cmd_capture)
 
-    sp = sub.add_parser("lookup", help="OCR an image, then look up at X,Y with Yomitan")
+    sp = sub.add_parser("lookup", help="OCR an image, then look up at X,Y (Yomitan or built-in dictionary)")
     sp.add_argument("image")
     sp.add_argument("--at", required=True, help="X,Y in image pixels")
     sp.add_argument("--len", type=int, default=20, help="number of characters sent")
     sp.add_argument("--max", type=int, default=3, help="number of entries shown")
-    sp.add_argument("--engine", default="oneocr", choices=ENGINES)
+    sp.add_argument("--engine", default=engine_names()[0], choices=engine_names())
     sp.set_defaults(func=cmd_lookup)
 
-    sp = sub.add_parser("run", help="start the application (notification area icon, Alt+S)")
+    sp = sub.add_parser("run", help="start the application (icon next to the clock or in the Mac menu bar, Alt+S)")
     sp.add_argument("--selftest", action="store_true", help="read the screen, look up a word, then quit")
     sp.add_argument("--selftest-image", help="same, showing this image full screen first")
     sp.set_defaults(func=cmd_run)
@@ -164,6 +202,14 @@ def main(argv=None) -> None:
 
     sp = sub.add_parser("bridge", help="Yomitan API bridge (started by the browser, not by hand)")
     sp.set_defaults(func=cmd_bridge)
+
+    sp = sub.add_parser("dict", help="built-in dictionary (offline mode): list, import, look up")
+    sp.add_argument("--import", dest="imports", action="append", help="import a Yomitan dictionary (.zip)")
+    sp.add_argument("--remove", action="append", help="remove an imported dictionary (its title)")
+    sp.add_argument("--lookup", action="append", help="look up a text")
+    sp.add_argument("--max", type=int, default=3, help="number of entries shown")
+    sp.add_argument("--db", help="database file (default: the one in Ukiyomi's settings folder)")
+    sp.set_defaults(func=cmd_dict)
 
     sp = sub.add_parser("diagnose", help="installation report for a bug report (nothing personal)")
     sp.add_argument("--out", help="write the report to this file (needed with Ukiyomi.exe, which has no console)")

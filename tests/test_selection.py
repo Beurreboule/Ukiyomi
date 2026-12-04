@@ -45,7 +45,7 @@ class Overlay:
     def __init__(self):
         self.span, self.copied, self.selecting, self.banner, self.hover = [], False, False, None, None
 
-    def set_hover(self, hover, span, card, vertical):
+    def set_hover(self, hover, span, card, vertical, unfolded=None):
         self.hover, self.span, self.copied, self.selecting = hover, span, False, False
 
     def show_selection(self, span, vertical):

@@ -1,36 +1,17 @@
 """Capture d'écran (écran entier ou zone), en pixels physiques."""
 from __future__ import annotations
 
-import ctypes
-import sys
 from dataclasses import dataclass
 from typing import Optional
 
 from PIL import Image
 
 
-_DPI_AWARE = False
-
-
-def make_dpi_aware() -> None:
-    """Coordonnées en pixels physiques, même avec une mise à l'échelle Windows ≠ 100 % (une fois suffit)."""
-    global _DPI_AWARE
-    if _DPI_AWARE or sys.platform != "win32":
-        return
-    _DPI_AWARE = True
-    try:
-        ctypes.windll.shcore.SetProcessDpiAwareness(2)  # par écran
-    except Exception:  # noqa: BLE001
-        try:
-            ctypes.windll.user32.SetProcessDPIAware()
-        except Exception:  # noqa: BLE001
-            pass
-
-
 def open_mss():
-    """Capture d'écran mss : `mss.MSS` (mss ≥ 10.2), ou l'ancien `mss.mss` (annoncé comme retiré à venir)."""
-    import mss
-    return (getattr(mss, "MSS", None) or mss.mss)()
+    """Capture d'écran en pixels physiques, à la manière de mss (`monitors`, `grab()`) : mss lui-même sous
+    Windows, une version qui garde la netteté des écrans Retina sur Mac (voir native.open_capture)."""
+    from .native import open_capture
+    return open_capture()
 
 
 Rect = tuple[int, int, int, int]  # (gauche, haut, largeur, hauteur) en pixels physiques
@@ -73,6 +54,7 @@ class Capture:
 
 def capture_screen(monitor: int = 1, region: Optional[tuple[int, int, int, int]] = None) -> Capture:
     """Capture l'écran n° `monitor` (1 = principal) ou la zone (gauche, haut, largeur, hauteur)."""
+    from .native import make_dpi_aware
     make_dpi_aware()
     with open_mss() as sct:
         if region:

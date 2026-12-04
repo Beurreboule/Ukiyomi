@@ -171,3 +171,13 @@ def test_old_meaningfr_field_is_kept_and_filled_never_renamed():
     assert "{{MeaningFR}}" in back and "Meaning2" not in back
     fields = anki.added[0]["fields"]
     assert fields["MeaningFR"] == "pouvoir · savoir faire" and "Meaning2" not in fields
+
+
+def test_dictionary_text_cannot_inject_html_into_anki_cards():
+    """Anki affiche les champs en HTML (et y exécute le JavaScript) : un dictionnaire importé piégé, ou du texte
+    lu à l'écran, n'y entre qu'échappé."""
+    evil = {"headwords": [{"term": "<img src=x onerror=alert(1)>", "reading": "<b>x</b>"}],
+            "definitions": ENTRY.get("definitions", [])}
+    f = ocr_fields(evil, "", ("<script>", "x&y", ""), [], None)
+    assert "<img" not in f["Word"] and "&lt;img" in f["Word"] and "<b>" not in f["Reading"]
+    assert "<img" not in f["Furigana"] and "&lt;script&gt;" in f["Sentence"] and "x&amp;y" in f["Sentence"]

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from ukiyomi.config import CAPTURE_MODES
 from ukiyomi.i18n import (LOCALE_DIR, available_languages, current_language, read_po, set_language, tr,
-                          windows_language)
+                          system_language)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import update_po  # noqa: E402
@@ -29,7 +29,7 @@ def test_language_follows_the_setting_then_windows_and_falls_back_to_english():
     assert set_language("en") == "en" and tr("Whole screen") == "Whole screen"
     assert set_language("xx") == "en" and current_language() == "en"     # langue sans fichier : anglais
     assert tr("Not in any file") == "Not in any file"
-    assert set_language("") == (windows_language() if windows_language() in available_languages() else "en")
+    assert set_language("") == (system_language() if system_language() in available_languages() else "en")
 
 
 def test_po_files_round_trip(tmp_path):

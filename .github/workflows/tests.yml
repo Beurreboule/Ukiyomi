@@ -1,12 +1,18 @@
-# Tests on every push and pull request. Tests that need OneOCR (Snipping Tool), Windows' Japanese OCR,
-# Yomitan or private screenshots skip themselves on GitHub's machines.
+# Tests on every push and pull request, on Windows and on macOS. Tests that need OneOCR (Snipping Tool),
+# Windows' Japanese OCR, Yomitan or private screenshots skip themselves on GitHub's machines.
 name: Tests
 on:
   push:
   pull_request:
 jobs:
   tests:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    # macOS is new: its result is shown without blocking, until a few runs have shown it steady on GitHub's Macs
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

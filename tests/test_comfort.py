@@ -1,13 +1,18 @@
 """Tests de l'étape 5 : zone lue, réglages, raccourcis saisis, démarrage avec Windows."""
 import json
-import winreg
+import sys
 
 import pytest
 
 from ukiyomi.capture import choose_capture_rect
-from ukiyomi.config import (Settings, autostart_command, autostart_enabled, migrate_config, refresh_autostart,
-                            set_autostart)
-from ukiyomi.winapi import IS_WINDOWS, qt_to_spec
+from ukiyomi.config import Settings, migrate_config
+from ukiyomi.native import qt_to_spec
+
+IS_WINDOWS = sys.platform == "win32"
+if IS_WINDOWS:   # démarrage avec Windows : clé de registre « Run »
+    import winreg
+
+    from ukiyomi.native.windows.system import autostart_command, autostart_enabled, refresh_autostart, set_autostart
 
 MONITOR = (0, 0, 2560, 1440)
 
@@ -30,7 +35,7 @@ def test_settings_roundtrip_and_sanitizing(tmp_path):
     assert Settings.load(path) == s
     path.write_text(json.dumps({"capture_mode": "nimporte", "lookup_key": "hyper", "inconnu": 1}), encoding="utf-8")
     loaded = Settings.load(path)
-    assert loaded.capture_mode == "window" and loaded.lookup_key == "shift"
+    assert loaded.capture_mode == "window" and loaded.lookup_key == "none"           # défaut : simple survol
     assert Settings.load(tmp_path / "absent.json") == Settings()
 
 
@@ -87,6 +92,7 @@ def test_settings_of_the_old_ocr_jpn_folder_are_taken_over(tmp_path):
     assert not migrate_config(new, (old,))                                # une seule fois
 
 
+@pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement")
 def test_settings_move_from_dot_config_to_the_usual_windows_folders(tmp_path):
     from ukiyomi.config import CONFIG_DIR, LOG_DIR
     import os
@@ -144,10 +150,10 @@ def test_region_picker_converts_to_physical_pixels():
 def test_settings_survive_wrong_values_and_are_written_in_one_go(tmp_path):
     path = tmp_path / "settings.json"
     path.write_text(json.dumps({"language": 3, "mouse_layer": "oui", "scan_length": True, "region": [1, 2, "x", 4],
-                                "anki_deck": "Japanese::Vocab", "hover_delay_ms": 200}), encoding="utf-8")
+                                "anki_deck": "Japanese::Vocab", "hover_delay_ms": 300}), encoding="utf-8")
     s = Settings.load(path)
-    assert (s.language, s.mouse_layer, s.scan_length, s.region) == ("", True, 20, None)   # défauts
-    assert (s.anki_deck, s.hover_delay_ms) == ("Japanese::Vocab", 200)                     # le reste est gardé
+    assert (s.language, s.mouse_layer, s.scan_length, s.region) == ("en", False, 20, None)   # défauts
+    assert (s.anki_deck, s.hover_delay_ms) == ("Japanese::Vocab", 300)                     # le reste est gardé
     s.region = [10, 20, 300, 200]
     s.save(path)
     assert Settings.load(path).region == [10, 20, 300, 200]

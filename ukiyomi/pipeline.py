@@ -16,7 +16,9 @@ def ocr_image(image: Image.Image, engine: OcrEngine, origin: tuple[int, int] = (
     t = time.perf_counter()
     raw = engine.recognize(image)
     ms = (time.perf_counter() - t) * 1000
-    return build_page(raw, image.width, image.height, origin, engine.name, ms, image=image)
+    # cases recalées sur l'encre, sauf pour un moteur dont les cadres tombent déjà juste (Live Text sur Mac)
+    snap = getattr(engine, "snap_to_ink", True)
+    return build_page(raw, image.width, image.height, origin, engine.name, ms, image=image if snap else None)
 
 
 def ocr_screen(engine: OcrEngine, monitor: int = 1,

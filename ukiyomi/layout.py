@@ -108,8 +108,10 @@ def assign_cells(line: Line) -> None:
     line_start, line_end = (-b.h / 2, b.h / 2) if vertical else (-b.w / 2, b.w / 2)
     for i, c in enumerate(chars):
         c0 = min(starts[0], line_start) if i == 0 else starts[i]
-        if i + 1 < len(chars) and starts[i + 1] > c0:
-            c1 = starts[i + 1]
+        if i + 1 < len(chars):
+            # le suivant commence au même endroit (espace de largeur nulle…) : la case s'arrête à son cadre, au
+            # lieu d'aller au bout de la ligne et d'y repousser toutes les suivantes
+            c1 = starts[i + 1] if starts[i + 1] > c0 else spans[i][1]
         else:
             c1 = max(spans[i][1], line_end)
             if pitch and is_fullwidth(c.text):

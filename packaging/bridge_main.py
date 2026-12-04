@@ -4,10 +4,11 @@
 """
 import sys
 
-from ukiyomi.bridge import main, uninstall
+from ukiyomi.bridge import main
+from ukiyomi.native import uninstall_bridge
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--uninstall"]:
-        uninstall()
+        uninstall_bridge()
         sys.exit(0)
     sys.exit(main())
