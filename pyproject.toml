@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ukiyomi"
-version = "0.1.0"
+version = "1.0.0"
 description = "OCR de l'écran à la demande, survol du texte japonais et recherche via Yomitan"
 requires-python = ">=3.11"
 license = "GPL-3.0-or-later"   # texte complet : LICENSE ; composants tiers : THIRD_PARTY.md

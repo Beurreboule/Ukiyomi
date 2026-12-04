@@ -1,13 +1,13 @@
 ﻿; Installateur d'Ukiyomi (Inno Setup 6) : à partir du dossier dist\app\Ukiyomi construit par PyInstaller.
 ;
-;     ISCC.exe /DAppVersion=0.1.0 packaging\ukiyomi.iss      (packaging\build.ps1 le fait)
+;     ISCC.exe /DAppVersion=1.0.0 packaging\ukiyomi.iss      (packaging\build.ps1 le fait)
 ;
 ; Installation pour l'utilisateur seul (sans droits d'administrateur) dans %LOCALAPPDATA%\Programs\Ukiyomi ;
 ; raccourci du menu Démarrer avec l'identité des notifications d'Ukiyomi ; bureau et démarrage avec Windows
 ; au choix. La désinstallation retire le pont Yomitan d'Ukiyomi mais garde les réglages (AppData\Roaming\Ukiyomi).
 
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "1.0.0"
 #endif
 #define Root ".."
 

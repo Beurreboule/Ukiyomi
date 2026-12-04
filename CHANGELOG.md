@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (2026-12-04)
+## 1.0.0 (2026-12-04)
 
 First public version. Out of the box: English interface, plain hover (the card appears when the mouse rests
 0.2 s on a word), built-in offline dictionary (the setup check helps import the first one), mouse on the overlay
