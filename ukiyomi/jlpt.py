@@ -1,7 +1,7 @@
-"""Niveau JLPT estimé d'un mot (listes de Jonathan Waller, voir data/jlpt/SOURCE.md).
+"""Estimated JLPT level of a word (lists by Jonathan Waller, see data/jlpt/SOURCE.md).
 
-Correspondance par numéro d'entrée JMdict (fourni par Yomitan), sinon par écriture + lecture,
-sinon par écriture seule. Un mot présent dans plusieurs listes prend le niveau le plus facile.
+Matched by JMdict entry number (given by Yomitan), otherwise by written form + reading,
+otherwise by written form alone. A word in several lists gets the easiest level.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ class JlptIndex:
         self.by_seq: dict[int, int] = {}
         self.by_pair: dict[tuple[str, str], int] = {}
         self.by_term: dict[str, int] = {}
-        for level in (5, 4, 3, 2, 1):  # du plus facile au plus difficile : setdefault garde le plus facile
+        for level in (5, 4, 3, 2, 1):  # from easiest to hardest: setdefault keeps the easiest
             path = data_dir / f"n{level}.csv"
             if not path.exists():
                 continue
@@ -40,7 +40,7 @@ class JlptIndex:
         return len(self.by_pair)
 
     def level(self, term: str, reading: str = "", sequences: tuple[int, ...] = ()) -> Optional[int]:
-        """5 pour N5 (le plus facile) … 1 pour N1 ; None si le mot n'est dans aucune liste."""
+        """5 for N5 (the easiest) … 1 for N1; None if the word is in no list."""
         found = [self.by_seq[s] for s in sequences if s in self.by_seq]
         if found:
             return max(found)
@@ -50,7 +50,7 @@ class JlptIndex:
         return lvl if lvl is not None else self.by_term.get(term)
 
     def entry_level(self, entry: dict) -> Optional[int]:
-        """Niveau d'une entrée renvoyée par l'API Yomitan."""
+        """Level of an entry returned by the Yomitan API."""
         hw = (entry.get("headwords") or [{}])[0]
         seqs: list[int] = []
         for d in entry.get("definitions", []):

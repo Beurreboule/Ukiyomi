@@ -1,4 +1,4 @@
-"""Tests de l'étape 2 : raccourcis, fiche, détection d'écran modifié, placement et rendu du calque."""
+"""Step 2 tests: shortcuts, card, changed-screen detection, placement and rendering of the overlay."""
 import threading
 
 import pytest
@@ -30,7 +30,7 @@ def test_hotkey_thread_roundtrip():
         assert hk.register(41, "ctrl+alt+shift+f11")
         other = HotkeyThread(lambda i: None)
         other.start()
-        assert not other.register(42, "ctrl+alt+shift+f11")  # déjà pris
+        assert not other.register(42, "ctrl+alt+shift+f11")  # already taken
         other.stop()
         hk.simulate(41)
         assert ev.wait(1) and got == [41]
@@ -40,7 +40,7 @@ def test_hotkey_thread_roundtrip():
     assert not hk.is_alive()
 
 
-# ------------------------------------------------------------------ fiche
+# ------------------------------------------------------------------ card
 JITENDEX_LIKE = {"type": "structured-content", "content": [
     {"tag": "span", "title": "Ichidan verb", "data": {"code": "v1"}, "content": "1-dan"},
     {"tag": "ol", "content": [
@@ -80,7 +80,7 @@ def test_usually_kana_is_shown_when_the_main_sense_says_so():
         return {"headwords": [{"term": term, "reading": reading}],
                 "definitions": [{"dictionary": "Jitendex.org", "entries": [content]}]}
     assert "usually kana" in card_html([entry("出来る", "できる", uk)])
-    assert "usually kana" not in card_html([entry("できる", "できる", uk)])        # déjà écrit en kana
+    assert "usually kana" not in card_html([entry("できる", "できる", uk)])        # already written in kana
     assert "usually kana" not in card_html([entry("食べる", "たべる", JITENDEX_LIKE)])
 
 
@@ -111,16 +111,16 @@ def test_minimal_card_order_and_content():
     order = [h.index(x) for x in ["食べる", "news13k", "BCCWJ 199", "食べた ← -た", "to eat; to dine; to feed; …",
                                   "You should eat more fruit.", "manger · se &lt;nourrir&gt;", "食 しょく"]]
     assert order == sorted(order)
-    assert "[1]" not in h and "くだ" not in h  # ni renvoi de source, ni furigana dans l'exemple
+    assert "[1]" not in h and "くだ" not in h  # neither source reference nor furigana in the example
     assert rank_color(199) != rank_color(30000)
     assert short_dict("Jitendex.org [2025-03-04]") == "Jitendex.org"
 
 
-# ------------------------------------------------------------------ écran modifié
+# ------------------------------------------------------------------ changed screen
 def _frame(text_color=0, clock="12:00", shift=0):
     im = Image.new("RGB", (800, 400), "white")
     d = ImageDraw.Draw(im)
-    for i in range(6):  # « dialogue » : des barres sombres qui imitent du texte
+    for i in range(6):  # "dialogue": dark bars imitating text
         d.rectangle([60 + i * 100, 300 + shift, 130 + i * 100, 330 + shift], fill=(text_color,) * 3)
     d.text((740, 10), clock, fill="black")
     return im
@@ -131,7 +131,7 @@ def test_change_detector_ignores_small_changes_but_sees_new_text():
     det = ChangeDetector(_frame(), regions)
     assert not det.changed(_frame())                       # identique
     assert not det.changed(_frame(clock="12:01"))          # seule l'horloge change
-    assert det.changed(_frame(shift=40))                   # le texte a bougé (défilement / nouvelle réplique)
+    assert det.changed(_frame(shift=40))                   # the text moved (scrolling / new line of dialogue)
 
 
 # ------------------------------------------------------------------ calque
@@ -168,11 +168,11 @@ def test_overlay_renders_highlight_and_popup():
     img = QImage(800, 600, QImage.Format.Format_ARGB32)
     img.fill(QColor("white"))
     p = QPainter(img)
-    ov.render_all(p)   # calque + fenêtre de la fiche
+    ov.render_all(p)   # overlay + card window
     p.end()
-    hl = img.pixelColor(120, 110)            # dans le mot surligné : teinte jaune
+    hl = img.pixelColor(120, 110)            # in the highlighted word: yellow tint
     assert hl.red() > 200 and hl.blue() < 230
-    popup = img.pixelColor(400, 140)         # dans la fiche (sous le mot) : fond sombre
+    popup = img.pixelColor(400, 140)         # in the card (below the word): dark background
     assert popup.red() < 80
     assert img.pixelColor(700, 500) == QColor("white")  # ailleurs : transparent
 
@@ -188,12 +188,12 @@ def test_card_popup_is_selectable_and_plus_link_emits():
     entry = {"headwords": [{"term": "食べる", "reading": "たべる"}],
              "definitions": [{"dictionary": "Jitendex.org", "entries": ["to eat"]}]}
     popup.set_card(card_html([entry], anki_button_shown=True))
-    assert popup.height() > 40 and popup.view.height() > 20       # taille calée sur le contenu
+    assert popup.height() > 40 and popup.view.height() > 20       # size fitted to the content
     got = []
     popup.link_clicked.connect(got.append)
-    popup.view.anchorClicked.emit(QUrl(ADD_LINK))                   # clic sur « ＋ »
+    popup.view.anchorClicked.emit(QUrl(ADD_LINK))                   # click on "＋"
     assert got == [ADD_LINK]
-    saved = app.clipboard().text()                                  # on rend le presse-papiers intact
+    saved = app.clipboard().text()                                  # the clipboard is given back intact
     try:
         popup.view.selectAll()
         popup.view.copy()                                           # Ctrl+C
@@ -205,8 +205,8 @@ def test_card_popup_is_selectable_and_plus_link_emits():
 
 
 def test_popup_goes_above_when_unfolded_kanji_would_not_fit_below():
-    """Fiche qui tient sous le mot, mais plus une fois les kanji dépliés : placée d'emblée au-dessus, pour
-    qu'un clic sur un kanji ne la fasse pas sauter sur le mot (la souris le quitterait, la fiche se fermerait)."""
+    """Card that fits below the word, but no longer once the kanji are unfolded: placed above right away, so
+    that a click on a kanji does not make it jump onto the word (the mouse would leave it, the card would close)."""
     from PySide6.QtCore import QRectF, QSizeF
 
     from ukiyomi.overlay import place_popup
@@ -214,7 +214,7 @@ def test_popup_goes_above_when_unfolded_kanji_would_not_fit_below():
     assert place_popup(word, QSizeF(300, 200), area, vertical=False).y() == 538            # tient : dessous
     above = place_popup(word, QSizeF(300, 200), area, vertical=False, room=300)            # 538 + 300 > 800
     assert above.y() == 500 - 8 - 200
-    grown = place_popup(word, QSizeF(300, 300), area, vertical=False, room=300)            # dépliée : vers le haut
+    grown = place_popup(word, QSizeF(300, 300), area, vertical=False, room=300)            # unfolded: upwards
     assert grown.y() + 300 == above.y() + 200
 
 
@@ -231,8 +231,8 @@ def test_card_popup_measures_unfolded_card():
     folded = card_html([entry], kanji_links=True)
     unfolded = card_html([entry], kanji_links=True, kanji={c: KANJI_PLACEHOLDER for c in "食事"})
     popup.set_card(folded, unfolded=unfolded)
-    assert popup.room > popup.height() + 30          # deux lignes de kanji en plus
-    # marge de sécurité : plus haut que la fiche dépliée mesurée (vrais kanji aux sens plus longs)
+    assert popup.room > popup.height() + 30          # two more lines of kanji
+    # safety margin: higher than the measured unfolded card (real kanji with longer meanings)
     popup.set_card(unfolded)
     assert popup.room == 0
     popup.set_card(folded, unfolded=unfolded)
@@ -242,7 +242,7 @@ def test_card_popup_measures_unfolded_card():
 
 
 def test_popup_stays_out_of_the_taskbar():
-    """Barre des tâches en bas : la place sous le mot se compte sans elle, la fiche ne passe pas dessous."""
+    """Taskbar at the bottom: the room below the word is counted without it, the card does not go under it."""
     from PySide6.QtCore import QRectF
     from PySide6.QtWidgets import QApplication
 
@@ -250,13 +250,13 @@ def test_popup_stays_out_of_the_taskbar():
     QApplication.instance() or QApplication([])
     ov = Overlay(exclude_capture=False)
     ov.resize(1000, 800)
-    ov._usable = QRectF(0, 0, 1000, 752)              # barre des tâches de 48 px
+    ov._usable = QRectF(0, 0, 1000, 752)              # 48 px taskbar
     ov.popup.set_card("<div>x</div>")
     ov.popup.resize(300, 200)
     ov.popup.room = 220
-    ov._rect = lambda chars: QRectF(100, 500, 60, 30)  # mot à 530 : 538 + 220 > 752 - 4, mais < 800
+    ov._rect = lambda chars: QRectF(100, 500, 60, 30)  # word at 530: 538 + 220 > 752 - 4, but < 800
     ov.span, ov.vertical = [object()], False
     r = ov.popup_rect()
-    assert r.bottom() <= 500                          # au-dessus du mot, pas sous la barre des tâches
+    assert r.bottom() <= 500                          # above the word, not under the taskbar
     ov._usable = None
-    assert ov.popup_rect().top() == 538               # écran entier : la fiche tiendrait dessous
+    assert ov.popup_rect().top() == 538               # whole screen: the card would fit below

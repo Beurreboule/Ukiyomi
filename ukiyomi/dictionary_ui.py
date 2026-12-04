@@ -1,5 +1,5 @@
-"""Import de dictionnaires (.zip au format Yomitan) dans le dictionnaire intégré, avec une barre de progression :
-l'import (une minute environ pour Jitendex) tourne dans un fil à part, l'interface reste vivante."""
+"""Importing dictionaries (.zip in Yomitan's format) into the built-in dictionary, with a progress bar:
+the import (about a minute for Jitendex) runs in a separate thread, the interface stays responsive."""
 from __future__ import annotations
 
 import logging
@@ -13,15 +13,15 @@ log = logging.getLogger(__name__)
 
 
 def run_imports(local, paths: list[str], on_progress: Callable[[str, int, int], None]) -> list[str]:
-    """Importe les fichiers un par un ; renvoie une ligne par fichier (réussite ou erreur). Sans interface :
-    testable, et appelé par import_dialog dans un fil à part."""
+    """Imports the files one by one; returns one line per file (success or error). Without an interface:
+    testable, and called by import_dialog in a separate thread."""
     from .dictionary import DictionaryImportError
     lines = []
     for path in paths:
         name = Path(path).name
         try:
             info = local.store.import_zip(Path(path), progress=lambda i, n, name=name: on_progress(name, i, n))
-        except Exception as e:  # noqa: BLE001 — fichier abîmé ou inattendu : dit, et les suivants sont importés
+        except Exception as e:  # noqa: BLE001 — damaged or unexpected file: reported, and the next ones are imported
             if not isinstance(e, (DictionaryImportError, OSError)):
                 log.warning("import de %s : %r", name, e)
             lines.append(tr("{file}: not imported ({error})").format(file=name, error=e))
@@ -31,7 +31,7 @@ def run_imports(local, paths: list[str], on_progress: Callable[[str, int, int], 
 
 
 def import_dialog(local, parent=None) -> Optional[str]:
-    """Choix des .zip puis import, fenêtre de progression à l'écran. Renvoie le compte rendu (None : annulé)."""
+    """Choice of the .zip files, then import, with a progress window on screen. Returns the report (None: cancelled)."""
     from PySide6.QtCore import QEventLoop, QObject, Qt, Signal
     from PySide6.QtWidgets import QFileDialog, QProgressDialog
 
@@ -40,14 +40,14 @@ def import_dialog(local, parent=None) -> Optional[str]:
     if not paths:
         return None
 
-    class Relay(QObject):   # du fil d'import vers l'interface
+    class Relay(QObject):   # from the import thread to the interface
         progress = Signal(str, int, int)
         done = Signal()
 
     relay = Relay()
     box = QProgressDialog(tr("Importing…"), "", 0, 0, parent)
     box.setWindowTitle(tr("Import Yomitan dictionaries"))
-    box.setCancelButton(None)   # un import à moitié fait est annulé de lui-même (transaction) : pas de bouton
+    box.setCancelButton(None)   # a half-done import cancels itself (transaction): no button
     box.setWindowModality(Qt.WindowModality.ApplicationModal)
     box.setMinimumDuration(0)
     box.setMinimumWidth(420)
@@ -65,10 +65,10 @@ def import_dialog(local, parent=None) -> Optional[str]:
     def work() -> None:
         try:
             result.extend(run_imports(local, paths, relay.progress.emit))
-        except Exception as e:  # noqa: BLE001 — base verrouillée, disque plein… : dit, jamais de plantage
+        except Exception as e:  # noqa: BLE001 — locked database, full disk…: reported, never a crash
             result.append(tr("Import failed: {error}").format(error=e))
         finally:
-            local.store.close()   # connexion de ce fil, qui s'arrête
+            local.store.close()   # connection of this thread, which ends
             relay.done.emit()
 
     box.show()

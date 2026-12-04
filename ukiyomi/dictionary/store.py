@@ -1,9 +1,9 @@
-"""Base SQLite des dictionnaires importés (fichiers .zip au format Yomitan).
+"""SQLite database of the imported dictionaries (.zip files in Yomitan's format).
 
-Un .zip de Yomitan contient index.json et des « banques » JSON : term_bank_*.json (mots), term_meta_bank_*.json
-(fréquences), kanji_bank_*.json, tag_bank_*.json. On les range dans une base du dossier des réglages, avec des
-index sur l'écriture et la lecture. Les définitions (souvent du « contenu structuré » volumineux) y sont
-compressées.
+A Yomitan .zip contains index.json and JSON "banks": term_bank_*.json (words), term_meta_bank_*.json
+(frequencies), kanji_bank_*.json, tag_bank_*.json. They are stored in a database of the settings folder, with
+indexes on the written form and the reading. The definitions (often bulky "structured content") are
+compressed there.
 """
 from __future__ import annotations
 
@@ -41,11 +41,11 @@ CREATE TABLE IF NOT EXISTS tags (
 """
 BANK = re.compile(r"^(term_bank|term_meta_bank|kanji_bank|tag_bank)_\d+\.json$")
 BATCH = 5000
-MAX_BANK_BYTES = 256 * 1024 * 1024   # taille décompressée maximale d'un fichier du .zip (Jitendex : quelques Mo)
+MAX_BANK_BYTES = 256 * 1024 * 1024   # largest uncompressed size of a file of the .zip (Jitendex: a few MB)
 
 
 class DictionaryImportError(ValueError):
-    """Le fichier n'est pas un dictionnaire Yomitan lisible (message en anglais, traduit par l'appelant)."""
+    """The file is not a readable Yomitan dictionary (message in English, translated by the caller)."""
 
 
 @dataclass
@@ -62,7 +62,7 @@ class DictionaryInfo:
 
     @property
     def kind(self) -> str:
-        """« terms », « frequency », « kanji » (ou « tags ») : contenu principal du dictionnaire."""
+        """"terms", "frequency", "kanji" (or "tags"): main content of the dictionary."""
         if self.terms:
             return "terms"
         if self.meta:
@@ -79,7 +79,7 @@ def unpack(blob: Optional[bytes]):
 
 
 class Store:
-    """Accès à la base : une connexion par fil d'exécution (la fiche et Anki cherchent en parallèle)."""
+    """Database access: one connection per thread (the card and Anki look up in parallel)."""
 
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
@@ -91,7 +91,7 @@ class Store:
         if conn is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             conn = sqlite3.connect(self.path, timeout=30, isolation_level=None)   # transactions explicites
-            conn.execute("PRAGMA journal_mode = WAL")   # la recherche continue pendant un import
+            conn.execute("PRAGMA journal_mode = WAL")   # lookups go on during an import
             conn.executescript(SCHEMA)
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             self._local.conn = conn
@@ -106,7 +106,7 @@ class Store:
             conn.close()
             self._local.conn = None
 
-    # ------------------------------------------------------------ liste des dictionnaires
+    # ------------------------------------------------------------ list of dictionaries
     def dictionaries(self, enabled_only: bool = False) -> list[DictionaryInfo]:
         if not self.exists():
             return []
@@ -135,7 +135,7 @@ class Store:
             found = conn.execute("SELECT 1 FROM dictionaries WHERE title = ?", (title,)).fetchone()
             _delete(conn, title)
         if found:
-            self.connect().execute("VACUUM")   # rend la place sur le disque
+            self.connect().execute("VACUUM")   # gives the disk space back
         return bool(found)
 
     def set_enabled(self, title: str, enabled: bool) -> None:
@@ -143,16 +143,16 @@ class Store:
             conn.execute("UPDATE dictionaries SET enabled = ? WHERE title = ?", (int(enabled), title))
 
     def reorder(self, titles: list[str]) -> None:
-        """Nouvel ordre de priorité (le premier : sens affichés d'abord, comme l'ordre des dictionnaires de
-        Yomitan)."""
+        """New priority order (the first: meanings shown first, like Yomitan's order of
+        dictionaries)."""
         with self._transaction() as conn:
             for i, title in enumerate(titles):
                 conn.execute("UPDATE dictionaries SET priority = ? WHERE title = ?", (i, title))
 
     # ------------------------------------------------------------ import
     def import_zip(self, path: Path, progress: Optional[Callable[[int, int], None]] = None) -> DictionaryInfo:
-        """Importe un .zip de Yomitan ; un dictionnaire de même titre déjà importé est remplacé (et garde sa
-        place dans l'ordre). `progress(fait, total)` : avancement, en fichiers du .zip."""
+        """Imports a Yomitan .zip; an already imported dictionary with the same title is replaced (and keeps its
+        place in the order). `progress(done, total)`: progress, in files of the .zip."""
         try:
             zf = zipfile.ZipFile(path)
         except (OSError, zipfile.BadZipFile) as e:
@@ -166,7 +166,7 @@ class Store:
             if not banks:
                 raise DictionaryImportError("No term, frequency or kanji data in this zip file")
             too_big = next((n for n in banks if zf.getinfo(n).file_size > MAX_BANK_BYTES), None)
-            if too_big:   # une banque de Yomitan fait quelques Mo : au-delà, fichier piégé ou abîmé (mémoire)
+            if too_big:   # a Yomitan bank is a few MB: beyond that, a booby-trapped or damaged file (memory)
                 raise DictionaryImportError(f"{too_big}: too large for a dictionary file")
             with self._transaction() as conn:
                 old = conn.execute("SELECT priority FROM dictionaries WHERE title = ?", (title,)).fetchone()
@@ -198,7 +198,7 @@ class Store:
 
     # ------------------------------------------------------------ recherche
     def find_terms(self, texts: Iterable[str]) -> list[tuple]:
-        """Entrées dont l'écriture ou la lecture vaut l'un des textes (dictionnaires actifs seulement) :
+        """Entries whose written form or reading equals one of the texts (enabled dictionaries only):
         (id, dict, expression, reading, definition_tags, rules, score, glossary, sequence, term_tags)."""
         texts = list(dict.fromkeys(t for t in texts if t))
         if not texts or not self.exists():
@@ -218,7 +218,7 @@ class Store:
         return out
 
     def find_meta(self, expressions: Iterable[str]) -> list[tuple]:
-        """(dict, expression, mode, data) des dictionnaires de fréquence actifs."""
+        """(dict, expression, mode, data) of the enabled frequency dictionaries."""
         exprs = list(dict.fromkeys(e for e in expressions if e))
         if not exprs or not self.exists():
             return []
@@ -282,15 +282,15 @@ def _text(value) -> str:
 
 
 def _insert(conn: sqlite3.Connection, did: int, kind: str, rows: list) -> tuple[str, int]:
-    """Range une banque ; renvoie (compteur à augmenter, nombre de lignes)."""
+    """Stores a bank; returns (counter to increase, number of rows)."""
     if kind == "term_bank":
         data = []
         for r in rows:
             if not isinstance(r, list) or len(r) < 6:
                 continue
-            if len(r) >= 8:     # format 3 : [écriture, lecture, étiquettes, règles, score, sens, séquence, étiquettes du mot]
+            if len(r) >= 8:     # format 3: [written form, reading, tags, rules, score, meanings, sequence, term tags]
                 expr, reading, dtags, rules, score, gloss, seq, ttags = r[:8]
-            else:               # format 1 : [écriture, lecture, étiquettes, règles, score, sens…]
+            else:               # format 1: [written form, reading, tags, rules, score, meanings…]
                 expr, reading, dtags, rules, score, gloss, seq, ttags = r[0], r[1], r[2], r[3], r[4], r[5:], None, ""
             expr = _text(expr)
             data.append((did, expr, _text(reading) or expr, _text(dtags), _text(rules),

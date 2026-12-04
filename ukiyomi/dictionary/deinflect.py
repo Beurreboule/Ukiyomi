@@ -1,9 +1,9 @@
-"""Désinflexion japonaise : d'une forme conjuguée (食べさせられなかった) aux formes du dictionnaire possibles.
+"""Japanese deinflection: from a conjugated form (食べさせられなかった) to the possible dictionary forms.
 
-Même moteur que celui de Yomitan (ext/js/language/language-transformer.js, GPL-3.0-or-later) et mêmes règles
-(ja_transforms.json, converties de japanese-transforms.js par tools/yomitan_transforms.py) : chaque règle
-remplace une fin de mot (ou un mot entier) et n'est essayée que si la forme obtenue jusque-là le permet
-(« conditions » : v1, v5, adj-i, -て…, codées en bits comme dans Yomitan).
+Same engine as Yomitan's (ext/js/language/language-transformer.js, GPL-3.0-or-later) and same rules
+(ja_transforms.json, converted from japanese-transforms.js by tools/yomitan_transforms.py): each rule
+replaces a word ending (or a whole word) and is only tried if the form reached so far allows it
+("conditions": v1, v5, adj-i, -て…, encoded as bits as in Yomitan).
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ RULES_FILE = Path(__file__).with_name("ja_transforms.json")
 
 @dataclass(frozen=True)
 class Rule:
-    kind: str            # « suffix », « prefix » ou « wholeWord »
+    kind: str            # "suffix", "prefix" or "wholeWord"
     inflected: str
     deinflected: str
     conditions_in: int
@@ -47,15 +47,15 @@ class Transform:
 
 @dataclass(frozen=True)
 class Candidate:
-    """Une forme possible du dictionnaire. `rules` : noms des transformations, de la forme du dictionnaire vers
-    le texte lu (食べさせられなかった : causative, passive, negative, -た), comme les affiche Yomitan."""
+    """A possible dictionary form. `rules`: names of the transformations, from the dictionary form to
+    the text read (食べさせられなかった: causative, passive, negative, -た), as Yomitan shows them."""
     text: str
     conditions: int
     rules: tuple[str, ...]
 
 
 def conditions_match(current: int, required: int) -> bool:
-    """Comme Yomitan : une forme sans condition (le texte lu tel quel) accepte toutes les règles."""
+    """As in Yomitan: a form without conditions (the text read as is) accepts every rule."""
     return current == 0 or (current & required) != 0
 
 
@@ -65,7 +65,7 @@ class Deinflector:
         self.dictionary_forms: dict[str, int] = {}
         pending = list(data["conditions"].items())
         index = 0
-        while pending:   # les conditions composées (v = v1|v5|…) une fois leurs parties connues
+        while pending:   # the compound conditions (v = v1|v5|…) once their parts are known
             waiting = []
             for name, cond in pending:
                 subs = cond.get("subConditions")
@@ -93,16 +93,16 @@ class Deinflector:
         return out
 
     def pos_flags(self, parts_of_speech) -> int:
-        """Conditions d'une entrée du dictionnaire d'après ses règles (« v1 », « v5 », « adj-i »…) ; 0 : aucune
-        (nom, adverbe…), qui n'accepte que le texte non transformé."""
+        """Conditions of a dictionary entry from its rules ("v1", "v5", "adj-i"…); 0: none
+        (noun, adverb…), which only accepts the untransformed text."""
         out = 0
         for p in parts_of_speech:
             out |= self.dictionary_forms.get(p, 0)
         return out
 
     def deinflect(self, text: str) -> list[Candidate]:
-        """Toutes les formes atteignables, le texte lui-même d'abord (ordre de Yomitan)."""
-        results = [(text, 0, ())]   # (texte, conditions, trace : (id de transformation, n° de règle, texte))
+        """All reachable forms, the text itself first (Yomitan's order)."""
+        results = [(text, 0, ())]   # (text, conditions, trace: (transformation id, rule number, text))
         i = 0
         while i < len(results):
             current, conds, trace = results[i]

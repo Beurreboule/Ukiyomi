@@ -1,9 +1,9 @@
-"""Sélection de texte au survol (touche maintenue, Alt par défaut) pour copier le texte lu par l'OCR.
+"""Text selection by hovering (key held, Alt by default) to copy the text read by the OCR.
 
-On maintient la touche au début du passage, on glisse la souris jusqu'à la fin (sans cliquer), on relâche :
-le texte est copié. La sélection suit l'ordre de lecture, d'une ligne à l'autre et d'un bloc à l'autre.
-Elle ne devient visible qu'une fois la souris passée sur un autre caractère : un raccourci comme Alt+A,
-pressé sur le mot affiché, n'est donc pas gêné par la sélection.
+Hold the key at the start of the passage, slide the mouse to its end (without clicking), release:
+the text is copied. The selection follows the reading order, from one line to the next and one block to the next.
+It only becomes visible once the mouse has moved over another character: so a shortcut like Alt+A,
+pressed on the displayed word, is not disturbed by the selection.
 """
 from __future__ import annotations
 
@@ -12,13 +12,13 @@ from typing import Optional
 
 from .model import Char, Hit, Page
 
-PREVIEW = 24   # caractères montrés dans le message « Copié : … »
+PREVIEW = 24   # characters shown in the "Copied: …" message
 
 
 @dataclass(frozen=True, order=True)
 class Pos:
-    block: int    # indice du bloc dans page.blocks (ordre de lecture)
-    offset: int   # indice du caractère dans block.chars
+    block: int    # index of the block in page.blocks (reading order)
+    offset: int   # index of the character in block.chars
 
 
 def pos_of(page: Page, hit: Optional[Hit]) -> Optional[Pos]:
@@ -35,12 +35,12 @@ class Selection:
     page: Page
     anchor: Pos
     end: Pos
-    active: bool = False       # la souris a quitté le premier caractère : sélection visible
-    cancelled: bool = False    # une autre touche a été pressée (Alt+Tab, Alt+A…) : rien à copier
+    active: bool = False       # the mouse has left the first character: selection visible
+    cancelled: bool = False    # another key was pressed (Alt+Tab, Alt+A…): nothing to copy
 
     def move(self, pos: Optional[Pos]) -> bool:
-        """Nouvelle position de la souris (None : entre deux lignes, la sélection ne bouge pas).
-        Renvoie vrai si la sélection vient de devenir visible."""
+        """New mouse position (None: between two lines, the selection does not move).
+        Returns true if the selection has just become visible."""
         if pos is not None:
             self.end = pos
         if not self.active and self.end != self.anchor:
@@ -53,7 +53,7 @@ class Selection:
         return (self.anchor, self.end) if self.anchor <= self.end else (self.end, self.anchor)
 
     def _pieces(self) -> list[list[Char]]:
-        """Caractères sélectionnés, bloc par bloc."""
+        """Selected characters, block by block."""
         first, last = self.bounds
         out = []
         for bi in range(first.block, last.block + 1):
@@ -64,12 +64,12 @@ class Selection:
         return out
 
     def chars(self) -> list[Char]:
-        """Caractères à surligner (sans les espaces ajoutées par la mise en page)."""
+        """Characters to highlight (without the spaces added by the layout)."""
         return [c for piece in self._pieces() for c in piece if not c.synthetic]
 
     def text(self) -> str:
-        """Texte copié : les lignes d'un bloc se suivent sans coupure (une phrase reste entière),
-        un bloc par ligne."""
+        """Copied text: the lines of a block follow each other without a break (a sentence stays whole),
+        one block per line."""
         return "\n".join("".join(c.text for c in piece).strip() for piece in self._pieces())
 
     @property

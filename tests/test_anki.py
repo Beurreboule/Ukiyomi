@@ -1,4 +1,4 @@
-"""Étape 6 : construction des cartes Anki (phrase de l'écran + champs Yomitan) et client AnkiConnect."""
+"""Step 6: building Anki cards (sentence from the screen + Yomitan fields) and AnkiConnect client."""
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -11,7 +11,7 @@ from ukiyomi.engines import RawLine, RawWord
 from ukiyomi.layout import build_page
 from ukiyomi.model import Box
 
-FORMAT = {  # format « Expression » de Yomitan (tel que renvoyé par /ankiCardFormats)
+FORMAT = {  # Yomitan's "Expression" format (as returned by /ankiCardFormats)
     "name": "Expression", "type": "term", "deck": "Japanese::Yomitan",
     "model": "Basic (optional reversed card)",
     "fields": {"Front": {"value": "{expression}"}, "Back": {"value": "{glossary-brief}"},
@@ -105,7 +105,7 @@ def test_adder_reports_duplicates_and_probe():
 # ------------------------------------------------------------------ faux serveur AnkiConnect
 class Handler(BaseHTTPRequestHandler):
     requests: list = []
-    old_version = False   # ancien AnkiConnect, sans canAddNotesWithErrorDetail
+    old_version = False   # old AnkiConnect, without canAddNotesWithErrorDetail
 
     def do_POST(self):  # noqa: N802
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -157,7 +157,7 @@ def test_ankiconnect_client_protocol(fake_ankiconnect):
     assert Handler.requests[1]["params"]["note"]["fields"]["Front"] == "食べる"
     with pytest.raises(AnkiError, match="unsupported"):
         client.invoke("deckNames")
-    with pytest.raises(AnkiError, match="Anki est fermé : ouvrez Anki"):   # fermé, même si l'attente expire
+    with pytest.raises(AnkiError, match="Anki est fermé : ouvrez Anki"):   # closed, even if the wait expires
         AnkiClient("http://127.0.0.1:9", timeout=0.5).invoke("version")
 
 
@@ -167,7 +167,7 @@ def test_closed_and_busy_programs_get_different_messages():
     from ukiyomi.yomitan import YomitanClient, YomitanError
     with pytest.raises(YomitanError, match="Le navigateur est fermé"):
         YomitanClient("http://127.0.0.1:9", timeout=0.3).term_entries("食べる")
-    server = socket.socket()                     # port ouvert qui ne répond jamais : programme occupé
+    server = socket.socket()                     # open port that never answers: busy program
     server.bind(("127.0.0.1", 0))
     server.listen()
     url = f"http://127.0.0.1:{server.getsockname()[1]}"
@@ -186,7 +186,7 @@ def test_card_shows_anki_button_and_status():
     entry = {"headwords": [{"term": "食べる", "reading": "たべる"}],
              "definitions": [{"dictionary": "Jitendex.org", "entries": ["to eat"]}]}
     assert ADD_LINK in card_html([entry], anki_button_shown=True)                       # bouton ＋
-    assert ADD_LINK not in card_html([entry])                                            # pas de bouton
+    assert ADD_LINK not in card_html([entry])                                            # no button
     present = card_html([entry], anki_status="present", anki_button_shown=True)
     assert "✓" in present and ADD_LINK not in present
     assert "Anki injoignable" in card_html([entry], anki_status="error", anki_message="Anki injoignable")
@@ -225,12 +225,12 @@ def test_open_button_only_when_the_word_is_already_in_anki():
         return ov.card
     assert OPEN_LINK in card(AnkiResult("present", source="Genki Decks", note_ids=[7]))
     assert OPEN_LINK in card(AnkiResult("added", note_ids=[8]))
-    assert OPEN_LINK in card(AnkiResult("duplicate", forceable=True, note_ids=[7]))   # ＋ puis ↗ dessous
+    assert OPEN_LINK in card(AnkiResult("duplicate", forceable=True, note_ids=[7]))   # ＋ then ↗ below
     assert OPEN_LINK not in card(AnkiResult("present"))                               # note introuvable
     assert OPEN_LINK not in card(AnkiResult("adding", note_ids=[7]))
     assert OPEN_LINK not in card(None)
     shown = card(AnkiResult("present", note_ids=[7]))
-    assert shown.index("✓") < shown.index(OPEN_LINK)                                   # sous le ✓
+    assert shown.index("✓") < shown.index(OPEN_LINK)                                   # below the ✓
 
 
 class SyncPool:
@@ -250,7 +250,7 @@ class OpenAdder:
 
 
 def make_app(adder, anki):
-    """App réduite à ce que le bouton ↗ utilise (pas de raccourcis, d'icône ni de capture)."""
+    """App reduced to what the ↗ button uses (no shortcuts, icon or capture)."""
     from ukiyomi.app import App, Bridge, Shown
     b = block_of("食べる")
     hit = type("Hit", (), {"char": b.chars[0], "block": b, "offset": 0})()
@@ -276,10 +276,10 @@ def test_open_button_shows_the_notes_in_anki_then_closes_the_overlay():
     assert ok.adder.opened == [[7, 8]] and ok.closed == [True]
     down = make_app(OpenAdder(error=AnkiError("Anki injoignable")), AnkiResult("present", note_ids=[7]))
     down._on_card_link(OPEN_LINK)
-    assert down.banners == ["Anki injoignable"] and not down.closed          # le calque reste ouvert
+    assert down.banners == ["Anki injoignable"] and not down.closed          # the overlay stays open
     gone = make_app(OpenAdder(cards=0), AnkiResult("present", note_ids=[7]))
     gone._on_card_link(OPEN_LINK)
-    assert gone.banners and gone.shown.anki is None and not gone.closed     # note supprimée : ＋ revient
+    assert gone.banners and gone.shown.anki is None and not gone.closed     # note deleted: ＋ comes back
     nothing = make_app(OpenAdder(), AnkiResult("present"))
     nothing._on_card_link(OPEN_LINK)
     assert nothing.adder.opened == []

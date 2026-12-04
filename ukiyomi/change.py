@@ -1,4 +1,4 @@
-"""Détection d'un écran modifié (texte qui défile, page tournée…) pour retirer un calque périmé."""
+"""Detection of a changed screen (scrolling text, page turned…) to remove an outdated overlay."""
 from __future__ import annotations
 
 import numpy as np
@@ -6,14 +6,14 @@ from PIL import Image
 
 
 class ChangeDetector:
-    """Compare les zones de texte de la capture d'origine à une nouvelle capture.
+    """Compares the text areas of the original capture with a new capture.
 
-    Le calque est jugé périmé quand les blocs dont l'image a changé représentent une part
-    suffisante de la surface de texte : une horloge ou un compteur de jeu qui bouge ne suffit
-    pas, mais une nouvelle réplique, un défilement ou un changement de page, si.
+    The overlay is considered outdated when the blocks whose image changed make up a large enough
+    share of the text surface: a clock or a game counter that changes is not enough, but a new line
+    of dialogue, a scroll or a page change is.
 
-    Seul le rectangle qui englobe le texte est surveillé (`crop`, en pixels de la capture) : c'est
-    lui qu'il suffit de recapturer, souvent bien plus petit que l'écran (boîte de dialogue d'un jeu).
+    Only the rectangle around the text is watched (`crop`, in capture pixels): it is all that needs
+    capturing again, often much smaller than the screen (a game's dialogue box).
     """
 
     def __init__(self, image: Image.Image, regions: list[tuple[float, float, float, float]],
@@ -36,7 +36,7 @@ class ChangeDetector:
 
     @staticmethod
     def _bounds(regions, size: tuple[int, int], scale: int) -> tuple[int, int, int, int]:
-        """Rectangle (gauche, haut, droite, bas) qui englobe les zones de texte, calé sur la réduction."""
+        """Rectangle (left, top, right, bottom) around the text areas, aligned on the reduction."""
         width, height = size
         if not regions:
             return 0, 0, width, height
@@ -48,7 +48,7 @@ class ChangeDetector:
 
     @property
     def crop_rect(self) -> tuple[int, int, int, int]:
-        """Zone surveillée en (gauche, haut, largeur, hauteur), dans la capture d'origine."""
+        """Watched area as (left, top, width, height), in the original capture."""
         l, t, r, b = self.crop
         return l, t, r - l, b - t
 
@@ -56,7 +56,7 @@ class ChangeDetector:
         return np.asarray(image.convert("L").reduce(self.scale), dtype=np.float32)
 
     def changed_fraction(self, image: Image.Image) -> float:
-        """`image` : nouvelle capture de la zone surveillée (`crop_rect`), ou de toute la zone d'origine."""
+        """`image`: new capture of the watched area (`crop_rect`), or of the whole original area."""
         if image.size == self.full_size and self.full_size != self.crop_rect[2:]:
             image = image.crop(self.crop)
         cur = self._reduce(image)
@@ -73,7 +73,7 @@ class ChangeDetector:
 
 
 def grid(size: tuple[int, int], columns: int = 8, rows: int = 8) -> list[tuple[float, float, float, float]]:
-    """Toute l'image en cases (pour surveiller une zone où aucun texte n'a encore été lu)."""
+    """The whole image in tiles (to watch an area where no text has been read yet)."""
     w, h = size
     return [(w * i / columns, h * j / rows, w * (i + 1) / columns, h * (j + 1) / rows)
             for j in range(rows) for i in range(columns)]
@@ -81,8 +81,8 @@ def grid(size: tuple[int, int], columns: int = 8, rows: int = 8) -> list[tuple[f
 
 def still(a: Image.Image, b: Image.Image, scale: int = 4, tile: int = 8, pixel_threshold: float = 12.0,
           max_fraction: float = 0.02) -> bool:
-    """Vrai si deux captures successives sont pareilles, à un détail près (flèche « suite » qui clignote…) :
-    au plus `max_fraction` des cases de `tile` × `scale` pixels ont changé."""
+    """True if two successive captures are the same, but for a detail (a blinking "next" arrow…):
+    at most `max_fraction` of the tiles of `tile` × `scale` pixels changed."""
     if a.size != b.size:
         return False
     ga = np.asarray(a.convert("L").reduce(scale), dtype=np.float32)
@@ -90,7 +90,7 @@ def still(a: Image.Image, b: Image.Image, scale: int = 4, tile: int = 8, pixel_t
     diff = np.abs(ga - gb)
     h, w = diff.shape
     th, tw = h // tile, w // tile
-    if not th or not tw:   # zone minuscule : une seule case
+    if not th or not tw:   # tiny area: a single tile
         return float(diff.mean()) <= pixel_threshold
     tiles = diff[:th * tile, :tw * tile].reshape(th, tile, tw, tile).mean(axis=(1, 3))
     return float((tiles > pixel_threshold).mean()) <= max_fraction

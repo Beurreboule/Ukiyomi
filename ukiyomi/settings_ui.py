@@ -1,6 +1,6 @@
-"""Fenêtre de réglages (ouverte depuis l'icône de la zone de notification, ou de la barre des menus sur Mac),
-en sept onglets : Lecture, Souris, Dictionnaire, Fiche, Raccourcis, Anki, Général. Dans chaque onglet, les réglages
-qui vont ensemble sont dans un même cadre (QGroupBox) ; celui de la souris sur le calque se coche dans son titre."""
+"""Settings window (opened from the notification-area icon, or the menu bar on Mac),
+in seven tabs: Reading, Mouse, Dictionary, Card, Shortcuts, Anki, General. In each tab, the settings
+that go together are in the same frame (QGroupBox); the mouse-on-overlay one is checked in its title."""
 from __future__ import annotations
 
 import copy
@@ -34,8 +34,8 @@ def region_text(region) -> str:
 
 
 class DeckTree(QTreeWidget):
-    """Paquets Anki à cocher, en arbre (« Japanese::Vocab » sous « Japanese »). Cocher un paquet compte ses
-    sous-paquets : ils sont cochés et grisés. Aucun paquet coché : toute la collection."""
+    """Anki decks to check, as a tree ("Japanese::Vocab" under "Japanese"). Checking a deck counts its
+    subdecks: they are checked and grayed out. No deck checked: the whole collection."""
 
     def __init__(self, decks: list[str], checked: list[str]) -> None:
         super().__init__()
@@ -49,7 +49,7 @@ class DeckTree(QTreeWidget):
         for name in checked:
             self._items[name].setCheckState(0, Qt.CheckState.Checked)
             parent = self._items[name].parent()
-            while parent is not None:      # paquet coché visible sans déplier tout l'arbre
+            while parent is not None:      # checked deck visible without unfolding the whole tree
                 parent.setExpanded(True)
                 parent = parent.parent()
 
@@ -80,7 +80,7 @@ class DeckTree(QTreeWidget):
         self._busy = False
 
     def checked_decks(self) -> list[str]:
-        """Paquets cochés, sans ceux déjà compris dans un paquet parent coché."""
+        """Checked decks, without those already included in a checked parent deck."""
         out = []
         for name, item in self._items.items():
             parent = item.parent()
@@ -98,8 +98,8 @@ def _hint(text: str) -> QLabel:
 
 
 class SettingsDialog(QDialog):
-    # Réglages modifiés par cette fenêtre : seuls ceux-là sont repris à sa validation (pas la zone fixe choisie,
-    # ni un mode changé depuis l'icône pendant qu'elle était ouverte)
+    # Settings changed by this window: only those are taken when it is confirmed (not the chosen fixed area,
+    # nor a mode changed from the icon while it was open)
     FIELDS = ("hotkey", "region_hotkey", "anki_hotkey", "shorter_hotkey", "longer_hotkey", "wheel_adjust",
               "anki_format", "anki_deck", "anki_check_duplicates", "anki_known_query", "kanji_always", "anki_audio",
               "main_dictionary", "backup_dictionary", "lookup_key", "select_key", "capture_mode", "around_size",
@@ -110,14 +110,14 @@ class SettingsDialog(QDialog):
     def __init__(self, settings: Settings, autostart: bool, anki_formats: Optional[list[str]] = None,
                  anki_decks: Optional[list[str]] = None, dictionaries: Optional[list[str]] = None,
                  parent=None, local=None) -> None:
-        """`local` : le dictionnaire intégré (LocalDictionary) dont l'onglet Dictionnaire gère la liste ; par
-        défaut, celui du dossier des réglages."""
+        """`local`: the built-in dictionary (LocalDictionary) whose list the Dictionary tab manages; by
+        default, the one in the settings folder."""
         super().__init__(parent)
         self.setWindowTitle(tr("Ukiyomi — Settings"))
         self.setMinimumWidth(620)
         self._s = copy.deepcopy(settings)
         self._local = local
-        self.dictionaries_changed = False   # import, retrait… : l'application relit la liste et oublie ses résultats
+        self.dictionaries_changed = False   # import, removal…: the application re-reads the list and forgets its results
         self.tabs = tabs = QTabWidget()
         tabs.addTab(self._reading_tab(settings), tr("Reading"))
         tabs.addTab(self._mouse_tab(settings), tr("Mouse"))
@@ -134,7 +134,7 @@ class SettingsDialog(QDialog):
         layout.addWidget(buttons)
         self._lookup_prev = settings.lookup_key
         self.lookup.currentIndexChanged.connect(self._on_lookup_changed)
-        self.mouse_layer.toggled.connect(self._sync_enabled)   # sans objet sans le calque souris
+        self.mouse_layer.toggled.connect(self._sync_enabled)   # irrelevant without the mouse layer
         self.close_click.toggled.connect(self._sync_enabled)
         self.mode.currentIndexChanged.connect(self._sync_enabled)
         self.anki_format.currentIndexChanged.connect(self._sync_enabled)
@@ -189,8 +189,8 @@ class SettingsDialog(QDialog):
         return self._page(self._group(tr("Area read"), area), self._group(tr("Look up and copy"), look))
 
     def _mouse_tab(self, settings: Settings) -> QWidget:
-        """Clic et molette sur le calque, puis la souris sur le calque (pour les jeux) et tout ce qui en dépend,
-        coché ou décoché d'un coup dans le titre de son cadre."""
+        """Click and wheel on the overlay, then the mouse on the overlay (for games) and everything that depends on it,
+        checked or unchecked at once in its frame's title."""
         self.close_click = QCheckBox(tr("A click outside the card closes the overlay"))
         self.close_click.setChecked(settings.close_on_click)
         self.scroll_close = QCheckBox(tr("Scrolling the page (trackpad, wheel) closes the overlay"))
@@ -201,7 +201,7 @@ class SettingsDialog(QDialog):
             self.wheel_adjust = QCheckBox(tr("Wheel on the word: up lengthens it, down shortens it"))
             self.wheel_adjust.setToolTip(tr("Without the mouse on the overlay, the wheel is only taken while a card "
                                             "is shown; the rest of the time, it scrolls the page as usual."))
-        else:                        # Mac : sous le défilement qui ferme le calque
+        else:                        # Mac: below the scrolling that closes the overlay
             self.wheel_adjust = QCheckBox(tr("On a highlighted word, the wheel changes its length"))
             self.wheel_adjust.setToolTip(tr("Rest the mouse a moment on the highlighted word or on its card: the "
                                             "wheel then changes the length of the word instead of closing the "
@@ -214,18 +214,18 @@ class SettingsDialog(QDialog):
             click_wheel.addRow(self.scroll_close)
         click_wheel.addRow(self.wheel_adjust)
 
-        # souris sur le calque : la case est dans le titre du cadre, qui grise tout ce qu'il contient
+        # mouse on the overlay: the checkbox is in the frame's title, which grays out everything it contains
         self.mouse_layer = QGroupBox(tr("Mouse on the overlay (for games)"))
         self.mouse_layer.setCheckable(True)
         self.mouse_layer.setChecked(settings.mouse_layer)
-        if hasattr(MouseLayer, "ask_permission"):   # Mac : event tap, autorisation demandée en cochant
+        if hasattr(MouseLayer, "ask_permission"):   # Mac: event tap, permission asked when checking
             self.mouse_layer.setToolTip(tr("For games. Needs the Accessibility permission for Ukiyomi, asked when "
                                            "you turn this on."))
         self.cursor_return = QComboBox()
         for k, label in CURSOR_RETURNS.items():
             self.cursor_return.addItem(tr(label), k)
         self.cursor_return.setCurrentIndex(list(CURSOR_RETURNS).index(settings.cursor_return))
-        # sortir du calque d'un seul geste (Windows et Mac)
+        # leave the overlay in a single gesture (Windows and Mac)
         self.layer_click = QCheckBox(tr("A click outside the card also goes to the game"))
         self.layer_click.setToolTip(tr("One click closes the overlay and clicks in the game, under Ukiyomi's "
                                        "pointer. Unchecked: the click only closes the overlay."))
@@ -242,7 +242,7 @@ class SettingsDialog(QDialog):
             layer.addRow(self.layer_wheel)
 
         groups = [self._group(tr("Click and wheel"), click_wheel)]
-        if MouseLayer is not None:   # système sans calque souris : ni l'option, ni ce qui en dépend
+        if MouseLayer is not None:   # system without mouse layer: neither the option nor what depends on it
             groups.append(self.mouse_layer)
         return self._page(*groups)
 
@@ -266,8 +266,8 @@ class SettingsDialog(QDialog):
         return self._page(self._group(tr("Startup"), start), self._group(tr("Interface"), lang))
 
     def _dictionary_tab(self, settings: Settings) -> QWidget:
-        """Source des mots (Yomitan / intégré) et, pour le dictionnaire intégré, les dictionnaires importés :
-        import, retrait, activation, ordre. Ces changements de liste s'appliquent tout de suite (pas à « OK »)."""
+        """Source of words (Yomitan / built-in) and, for the built-in dictionary, the imported dictionaries:
+        import, removal, activation, order. These list changes apply immediately (not on "OK")."""
         self.source = QComboBox()
         for k, label in DICTIONARY_SOURCES.items():
             self.source.addItem(tr(label), k)
@@ -316,7 +316,7 @@ class SettingsDialog(QDialog):
         self.dict_list.clear()
         try:
             infos = self.local().dictionaries()
-        except Exception as e:  # noqa: BLE001 — base illisible : on le dit, l'import peut la refaire
+        except Exception as e:  # noqa: BLE001 — unreadable database: say so, importing can rebuild it
             infos = []
             self.dict_status.setText(tr("The built-in dictionary cannot be read: {error}").format(error=e))
         kinds = {"terms": tr("words"), "frequency": tr("frequency"), "kanji": tr("kanji"), "tags": tr("tags")}
@@ -387,7 +387,7 @@ class SettingsDialog(QDialog):
         self._refresh_card_dictionaries()
 
     def _refresh_card_dictionaries(self) -> None:
-        """Onglet Fiche : les dictionnaires importés proposés pour les sens et la seconde langue."""
+        """Card tab: the imported dictionaries offered for meanings and the second language."""
         from .source import term_dictionary_names
         try:
             names = term_dictionary_names(self.local()) or []
@@ -409,7 +409,7 @@ class SettingsDialog(QDialog):
         names = list(dictionaries)
         for chosen in (settings.main_dictionary, settings.backup_dictionary):
             if chosen not in (AUTO_DICT, NO_DICT) and chosen not in names:
-                names.append(chosen)   # choisi plus tôt, absent de la liste (navigateur fermé…)
+                names.append(chosen)   # chosen earlier, missing from the list (browser closed…)
         for n in names:
             self.main_dict.addItem(n, n)
             self.backup_dict.addItem(n, n)
@@ -461,7 +461,7 @@ class SettingsDialog(QDialog):
         form.addRow(tr("Card: shorten the word:"), self.shorter_key)
         form.addRow(tr("Card: lengthen the word:"), self.longer_key)
         keys = dict(shift_k=key_label(f"shift+{K}"), ctrl_k=key_label(f"ctrl+{K}"), ctrl=key_label("ctrl"), k=K)
-        if ScrollWatcher is None:    # Windows (la molette sur le mot : onglet Souris)
+        if ScrollWatcher is None:    # Windows (the wheel on the word: Mouse tab)
             hint = tr("To change a shortcut: click in the field, then press the key combination you want. "
                       "Shorten / lengthen follow the lookup key (Reading tab): {shift_k} becomes {ctrl_k} "
                       "if you look up with {ctrl}, and {k} alone with simple hover; they are only taken while "
@@ -496,7 +496,7 @@ class SettingsDialog(QDialog):
             i = self.anki_deck.count() - 1
         self.anki_deck.setCurrentIndex(i)
         known = query_decks(settings.anki_known_query)
-        self._custom_query = settings.anki_known_query if known is None else None   # recherche tapée à la main
+        self._custom_query = settings.anki_known_query if known is None else None   # lookup typed by hand
         self.known_decks = DeckTree(anki_decks, known or [])
         self.known_decks.itemChanged.connect(self._on_known_changed)
         self.known_label = _hint("")
@@ -523,7 +523,7 @@ class SettingsDialog(QDialog):
     def _known_query(self) -> str:
         decks = self.known_decks.checked_decks()
         if self._custom_query is not None and not decks:
-            return self._custom_query          # recherche personnalisée d'avant : gardée tant qu'on ne coche rien
+            return self._custom_query          # previous custom lookup: kept as long as nothing is checked
         return decks_query(decks)
 
     def _on_known_changed(self, *_args) -> None:
@@ -536,14 +536,14 @@ class SettingsDialog(QDialog):
 
     @staticmethod
     def _group(title: str, form: QFormLayout) -> QGroupBox:
-        """Cadre titré autour de réglages qui vont ensemble."""
+        """Titled frame around settings that go together."""
         group = QGroupBox(title)
         group.setLayout(form)
         return group
 
     @staticmethod
     def _page(*groups: QWidget) -> QWidget:
-        """Un onglet : les cadres les uns sous les autres, l'espace restant en bas."""
+        """A tab: frames one below the other, the remaining space at the bottom."""
         page = QWidget()
         box = QVBoxLayout(page)
         for group in groups:
@@ -566,13 +566,13 @@ class SettingsDialog(QDialog):
 
     @staticmethod
     def _layer_passes() -> bool:
-        """Le calque souris de ce système sait laisser passer un clic ou la molette (Windows et Mac)."""
+        """This system's mouse layer can let a click or the wheel through (Windows and Mac)."""
         return MouseLayer is not None and hasattr(MouseLayer, "take_left")
 
     def _sync_enabled(self, *_args) -> None:
-        """Réglages sans objet grisés : taille hors du mode « autour de la souris », délai avec une touche, ce que
-        font la souris et la molette sur le calque sans calque souris, et « Faire défiler la page ferme le calque »
-        avec lui (Mac : son option sur la molette décide alors)."""
+        """Irrelevant settings grayed out: size outside the "around the mouse" mode, delay with a key, what
+        the mouse and wheel do on the overlay without the mouse layer, and "Scrolling the page closes the overlay"
+        with it (Mac: its wheel option then decides)."""
         self.around.setEnabled(self.mode.currentData() == "around")
         self.hover_delay.setEnabled(self.lookup.currentData() == "none")
         layer = self.mouse_layer.isChecked()
@@ -580,12 +580,12 @@ class SettingsDialog(QDialog):
         self.layer_click.setEnabled(layer and self.close_click.isChecked())
         self.layer_wheel.setEnabled(layer)
         self.scroll_close.setEnabled(not (layer and self._layer_passes()))
-        # audio : note Ukiyomi seulement (choisie, ou toujours avec le dictionnaire intégré)
+        # audio: Ukiyomi note only (chosen, or always with the built-in dictionary)
         self.anki_audio.setEnabled(self.anki_format.currentData() == "ukiyomi"
                                    or self.source.currentData() == "builtin")
 
     def _on_lookup_changed(self, _index: int) -> None:
-        """Touche de recherche changée : raccourcir / rallonger la suivent (modifiables ensuite)."""
+        """Lookup key changed: shorten / lengthen follow it (editable afterwards)."""
         self._sync_enabled()
         new = self.lookup.currentData()
         for edit in (self.shorter_key, self.longer_key):
@@ -598,7 +598,7 @@ class SettingsDialog(QDialog):
     def _accept(self) -> None:
         spec = self._spec
         read, region, anki = spec(self.read_key), spec(self.region_key), spec(self.anki_key)
-        # raccourcir / rallonger peuvent rester vides (désactivés) ; les autres sont obligatoires
+        # shorten / lengthen may stay empty (disabled); the others are required
         shorter = "" if self.shorter_key.keySequence().isEmpty() else spec(self.shorter_key)
         longer = "" if self.longer_key.keySequence().isEmpty() else spec(self.longer_key)
         if not all((read, region, anki)) or shorter is None or longer is None:

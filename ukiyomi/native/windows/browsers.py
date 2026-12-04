@@ -10,9 +10,9 @@ from typing import Optional
 from ... import bridge
 from ...bridge import HOST_NAME, manifest
 
-# navigateur -> (clé du registre sous HKEY_CURRENT_USER, famille du fichier de description)
+# browser -> (registry key under HKEY_CURRENT_USER, family of the manifest file)
 BROWSERS = {
-    "firefox": (r"Software\Mozilla\NativeMessagingHosts", "firefox"),   # aussi Zen (dérivés qui lisent la clé de Firefox)
+    "firefox": (r"Software\Mozilla\NativeMessagingHosts", "firefox"),   # also Zen (derivatives that read Firefox's key)
     "chrome": (r"Software\Google\Chrome\NativeMessagingHosts", "chrome"),
     "edge": (r"Software\Microsoft\Edge\NativeMessagingHosts", "chrome"),
     "brave": (r"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts", "chrome"),
@@ -21,18 +21,18 @@ BROWSERS = {
 
 
 def launcher_text(python: Path, arguments: str = "-u -m ukiyomi bridge") -> str:
-    """Fichier .bat lancé par le navigateur (depuis les sources : le Python d'Ukiyomi, en mode pont)."""
+    """.bat file launched by the browser (from source: Ukiyomi's Python, in bridge mode)."""
     return f'@echo off\r\n"{python}" {arguments}\r\n'
 
 
 def install_bridge(browsers=tuple(BROWSERS), folder: Optional[Path] = None, key_prefix: str = "",
                    python: Optional[Path] = None) -> list[str]:
-    """Installe le pont pour ces navigateurs (remplace une autre installation de yomitan-api). Renvoie la
-    liste des navigateurs enregistrés. `key_prefix` : pour les tests (clé de registre à part)."""
+    """Installs the bridge for these browsers (replaces another yomitan-api installation). Returns the
+    list of registered browsers. `key_prefix`: for tests (separate registry key)."""
     from ...runtime import FROZEN, bridge_command
     folder = folder or bridge.host_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    if FROZEN and python is None:            # application installée : le navigateur lance ukiyomi-bridge.exe
+    if FROZEN and python is None:            # installed application: the browser launches ukiyomi-bridge.exe
         launcher = bridge_command()[0]
     else:
         launcher = folder / "yomitan_bridge.bat"
@@ -50,7 +50,7 @@ def install_bridge(browsers=tuple(BROWSERS), folder: Optional[Path] = None, key_
 
 
 def bridge_registered(key_prefix: str = "") -> dict[str, Optional[Path]]:
-    """Navigateur -> fichier de description du pont enregistré (le nôtre ou celui de yomitan-api), ou None."""
+    """Browser -> manifest file of the registered bridge (ours or yomitan-api's), or None."""
     out: dict[str, Optional[Path]] = {}
     for browser, (key, _family) in BROWSERS.items():
         try:
@@ -63,8 +63,8 @@ def bridge_registered(key_prefix: str = "") -> dict[str, Optional[Path]]:
 
 
 def uninstall_bridge(folder: Optional[Path] = None, key_prefix: str = "") -> list[str]:
-    """Retire le pont d'Ukiyomi (désinstallation) : seulement les clés qui pointent vers ses propres fichiers,
-    pour ne pas casser une autre installation de yomitan-api. Renvoie les navigateurs concernés."""
+    """Removes Ukiyomi's bridge (uninstall): only the keys that point to its own files,
+    so as not to break another yomitan-api installation. Returns the browsers concerned."""
     folder = (folder or bridge.host_dir()).resolve()
     removed = []
     for browser, (key, _family) in BROWSERS.items():

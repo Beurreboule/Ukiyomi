@@ -1,4 +1,4 @@
-"""Diagnostic pour les signalements de bug : complet, mais sans rien de ce qu'on lit ni le nom d'utilisateur."""
+"""Diagnostic for bug reports: complete, but with nothing of what is read nor the user name."""
 import sys
 from pathlib import Path
 
@@ -14,7 +14,7 @@ def test_report_lists_the_installation_without_personal_data(monkeypatch, tmp_pa
     ocr = "OCR: OneOCR" if sys.platform == "win32" else "OCR: Live Text"
     for needed in ("Ukiyomi ", "Interface language:", ocr, "Yomitan: API", "Anki: AnkiConnect"):
         assert needed in text
-    assert str(Path.home()) not in text                                  # ni le nom d'utilisateur
+    assert str(Path.home()) not in text                                  # nor the user name
     out = tmp_path / "diagnostic.txt"
     assert diagnose.main(str(out)) == 0 and out.read_text(encoding="utf-8").startswith("Ukiyomi ")
 

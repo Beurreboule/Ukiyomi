@@ -1,5 +1,5 @@
-"""Dictionnaire intégré (mode hors ligne) : dictionnaires Yomitan (.zip) importés dans une base SQLite,
-recherchés sans navigateur. Python pur, sans code propre au système. Voir docs/offline.md."""
+"""Built-in dictionary (offline mode): Yomitan dictionaries (.zip) imported into an SQLite database,
+looked up without a browser. Pure Python, no system-specific code. See docs/offline.md."""
 from .local import LocalDictionary, LocalDictionaryError, default_path
 from .store import DictionaryImportError, DictionaryInfo
 

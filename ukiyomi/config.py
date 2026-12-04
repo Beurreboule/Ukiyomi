@@ -1,4 +1,4 @@
-"""Réglages de l'application (settings.json dans CONFIG_DIR : %APPDATA%\\Ukiyomi sous Windows)."""
+"""Application settings (settings.json in CONFIG_DIR: %APPDATA%\\Ukiyomi on Windows)."""
 from __future__ import annotations
 
 import json
@@ -13,14 +13,14 @@ from .i18n import N_
 from .native import CONFIG_DIR, LOG_DIR, physical_key
 from .platform_ui import IS_MAC, modifier_label
 from .yomitan import DEFAULT_URL
-LEGACY_CONFIG_DIRS = (Path.home() / ".config" / "ukiyomi",   # emplacement jusqu'au 18/11/2026
-                      Path.home() / ".config" / "ocr_jpn")   # dossier d'avant le nom Ukiyomi
+LEGACY_CONFIG_DIRS = (Path.home() / ".config" / "ukiyomi",   # location until 2026-11-18
+                      Path.home() / ".config" / "ocr_jpn")   # folder from before the name Ukiyomi
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
-OWN_FORMAT, LEGACY_FORMAT = "ukiyomi", "ocr_jpn"         # valeur de anki_format pour notre type de note
+OWN_FORMAT, LEGACY_FORMAT = "ukiyomi", "ocr_jpn"         # value of anki_format for our note type
 
 
 def migrate_config(new: Path = CONFIG_DIR, olds: tuple[Path, ...] = LEGACY_CONFIG_DIRS) -> bool:
-    """Premier lancement après un déménagement : reprend les réglages de l'ancien dossier (le plus récent)."""
+    """First start after a move: takes the settings from the old folder (the most recent one)."""
     if new.exists():
         return False
     for old in olds:
@@ -32,43 +32,43 @@ def migrate_config(new: Path = CONFIG_DIR, olds: tuple[Path, ...] = LEGACY_CONFI
                 shutil.copytree(old, new)
             return True
     return False
-# Textes affichés : en anglais ici, traduits à l'affichage avec tr() (voir i18n.py)
+# Texts shown: in English here, translated at display time with tr() (see i18n.py)
 CAPTURE_MODES = {
     "window": N_("Window under the mouse"),
     "around": N_("Around the mouse"),
     "screen": N_("Whole screen"),
     "region": N_("Fixed area"),
 }
-# Zone « autour de la souris » : part de l'écran (largeur et hauteur), centrée sur la souris
+# "Around the mouse" area: share of the screen (width and height), centered on the mouse
 AROUND_SIZES = {"small": (N_("Small (a third of the screen)"), 1 / 3),
                 "medium": (N_("Medium (half of the screen)"), 1 / 2),
                 "large": (N_("Large (two thirds of the screen)"), 2 / 3)}
-# Texte changé à l'écran (nouvelle réplique, page tournée…) pendant que le calque est affiché
+# Text changed on screen (new line of dialogue, page turned…) while the overlay is shown
 TEXT_CHANGES = {"close": N_("Close the overlay"), "reread": N_("Read the text again automatically"),
                 "nothing": N_("Do nothing")}
-HOVER_DELAYS = (0, 100, 200, 300, 500)   # simple survol : la souris doit s'arrêter ce temps (ms) avant la fiche
-# touches tenues avec la souris : « Maj », « Ctrl », « Alt » (Mac : « ⇧ Maj », « ⌘ Commande »…)
+HOVER_DELAYS = (0, 100, 200, 300, 500)   # plain hover: the mouse must stop this long (ms) before the card
+# keys held with the mouse: "Shift", "Ctrl", "Alt" (Mac: "⇧ Shift", "⌘ Command"…)
 LOOKUP_KEYS = {k: modifier_label(k) for k in ("shift", "ctrl", "alt")} | {"none": N_("None (simple hover)")}
 SELECT_KEYS = {k: modifier_label(k) for k in ("alt", "ctrl", "shift")} | {"none": N_("None (no selection)")}
-# Souris sur le calque : où réapparaît le vrai curseur quand le calque se ferme
+# Mouse on the overlay: where the real cursor reappears when the overlay closes
 CURSOR_RETURNS = {"initial": N_("Where it was before reading"), "pointer": N_("Where Ukiyomi's pointer is")}
-AUTO_DICT, NO_DICT = "", "none"     # dictionnaires de la fiche : choix automatique / aucun (ligne de secours)
-CARD_SCALES = (90, 100, 115, 130, 150)              # taille du texte de la fiche, en % de la taille d'origine
+AUTO_DICT, NO_DICT = "", "none"     # card dictionaries: automatic choice / none (backup line)
+CARD_SCALES = (90, 100, 115, 130, 150)              # text size of the card, in % of the original size
 CARD_THEMES = {"dark": N_("Dark"), "light": N_("Light")}
-# où chercher les mots : l'extension Yomitan du navigateur, ou les dictionnaires importés (hors ligne)
+# where to look words up: the browser's Yomitan extension, or the imported dictionaries (offline)
 DICTIONARY_SOURCES = {"yomitan": N_("Yomitan (browser)"), "builtin": N_("Built-in (offline)")}
-ALL_DECKS = "deck:*"                # mots déjà connus : toute la collection
+ALL_DECKS = "deck:*"                # already known words: the whole collection
 
 
-# raccourcir / rallonger : 1re et 3e touches de la rangée du milieu (A et D d'un clavier QWERTY)
+# shorten / lengthen: 1st and 3rd keys of the middle row (A and D on a QWERTY keyboard)
 SHORTER_KEY, LONGER_KEY = physical_key("a"), physical_key("d")
 
 
 def follow_lookup_key(spec: Optional[str], old: str, new: str) -> Optional[str]:
-    """Raccourci de la fiche qui suit la touche de recherche (on la tient déjà en survolant) : « shift+q »
-    devient « ctrl+q » quand on passe de Maj à Ctrl, et « q » tout seul en simple survol (aucune touche
-    tenue) ; en revenant du simple survol, « q » redevient « ctrl+q ». Un raccourci choisi autrement (autre
-    combinaison) ne change pas."""
+    """Card shortcut that follows the lookup key (it is already held while hovering): "shift+q"
+    becomes "ctrl+q" when going from Shift to Ctrl, and "q" alone in plain hover (no key
+    held); coming back from plain hover, "q" becomes "ctrl+q" again. A shortcut chosen otherwise (another
+    combination) does not change."""
     if not spec or old == new:
         return spec
     *mods, key = spec.split("+")
@@ -88,8 +88,8 @@ def _deck_term(deck: str) -> str:
 
 
 def decks_query(decks: list[str]) -> str:
-    """Recherche Anki des mots déjà connus à partir des paquets cochés (sous-paquets compris) ;
-    aucun paquet : toute la collection."""
+    """Anki search for already known words from the checked decks (subdecks included);
+    no deck: the whole collection."""
     return " OR ".join(_deck_term(d) for d in decks) if decks else ALL_DECKS
 
 
@@ -97,8 +97,8 @@ _DECK_TERM = re.compile(r'deck:([^\s"*()]+)|"deck:((?:[^"\\]|\\.)+)"|deck:"((?:[
 
 
 def query_decks(query: str) -> Optional[list[str]]:
-    """Paquets d'une recherche faite de « deck:… » reliés par OR ([] : toute la collection) ; None pour une
-    recherche plus complexe, tapée à la main (gardée telle quelle)."""
+    """Decks of a search made of "deck:…" joined by OR ([]: the whole collection); None for a
+    more complex search, typed by hand (kept as is)."""
     q = (query or "").strip()
     if q in ("", ALL_DECKS):
         return []
@@ -114,54 +114,54 @@ def query_decks(query: str) -> Optional[list[str]]:
 
 @dataclass
 class Settings:
-    hotkey: str = "alt+s"               # lire l'écran (et relire si le calque est déjà affiché)
-    region_hotkey: str = "alt+shift+s"  # choisir la zone fixe à lire
-    anki_hotkey: str = "alt+a"          # ajouter le mot affiché à Anki (actif seulement quand le calque est affiché)
-    # raccourcir / rallonger le mot de la fiche (actifs seulement quand une fiche est affichée ; vide : pas de
-    # raccourci). Par défaut, selon la place des touches sous la main gauche : Q / D en AZERTY, A / D en QWERTY ;
-    # seules en simple survol (défaut), avec la touche de recherche sinon (Maj+Q… : voir follow_lookup_key).
+    hotkey: str = "alt+s"               # read the screen (and read again if the overlay is already shown)
+    region_hotkey: str = "alt+shift+s"  # choose the fixed area to read
+    anki_hotkey: str = "alt+a"          # add the word shown to Anki (active only while the overlay is shown)
+    # shorten / lengthen the card's word (active only while a card is shown; empty: no
+    # shortcut). By default, by the place of the keys under the left hand: Q / D on AZERTY, A / D on QWERTY;
+    # alone in plain hover (default), otherwise with the lookup key (Shift+Q…: see follow_lookup_key).
     shorter_hotkey: str = field(default_factory=lambda: SHORTER_KEY)
     longer_hotkey: str = field(default_factory=lambda: LONGER_KEY)
-    # la molette sur le mot (fiche affichée) le rallonge / raccourcit ; Mac : option, désactivée par défaut
-    # (autorisation Accessibilité ; sinon défiler ferme le calque, même sur un mot)
+    # the wheel on the word (card shown) lengthens / shortens it; Mac: an option, off by default
+    # (Accessibility permission; otherwise scrolling closes the overlay, even on a word)
     wheel_adjust: bool = not IS_MAC
-    anki_format: str = "ukiyomi"        # « ukiyomi » (type de note minimaliste) ou nom d'un modèle de carte Yomitan
-    anki_deck: str = "Ukiyomi"          # paquet Anki, créé au besoin (vide = celui du 1er modèle de carte de Yomitan)
-    anki_check_duplicates: bool = True  # indiquer sur la fiche si le mot est déjà dans Anki
-    anki_audio: bool = False            # note Ukiyomi : prononciation du mot (JapanesePod101, Internet) dans Audio
-    anki_known_query: str = "deck:*"    # où chercher les mots déjà connus (recherche Anki ; « deck:Japanese* »…)
-    kanji_always: bool = False          # lectures des kanji toujours dépliées (sinon : clic sur un kanji du mot)
-    lookup_key: str = "none"            # touche à maintenir pour chercher : shift, ctrl, alt ou none (simple survol)
-    select_key: str = "alt"             # touche à maintenir en glissant pour sélectionner et copier le texte
-    close_key: str = "esc"              # fermer le calque
-    capture_mode: str = "window"        # window, around, screen ou region
-    region: Optional[list[int]] = None  # zone fixe [gauche, haut, largeur, hauteur] en pixels physiques
-    around_size: str = "medium"         # zone autour de la souris : small, medium ou large (voir AROUND_SIZES)
-    # pendant la lecture, la souris reste sur le calque (le logiciel dessous ne la voit plus) : pour les jeux,
-    # désactivé par défaut (Mac : autorisation Accessibilité, et défiler ferme le calque sans lui)
+    anki_format: str = "ukiyomi"        # "ukiyomi" (minimal note type) or name of a Yomitan card format
+    anki_deck: str = "Ukiyomi"          # Anki deck, created if needed (empty = that of Yomitan's 1st card format)
+    anki_check_duplicates: bool = True  # show on the card whether the word is already in Anki
+    anki_audio: bool = False            # Ukiyomi note: pronunciation of the word (JapanesePod101, internet) in Audio
+    anki_known_query: str = "deck:*"    # where to look for already known words (Anki search; "deck:Japanese*"…)
+    kanji_always: bool = False          # kanji readings always unfolded (otherwise: click on a kanji of the word)
+    lookup_key: str = "none"            # key to hold to look up: shift, ctrl, alt or none (plain hover)
+    select_key: str = "alt"             # key to hold while moving to select and copy text
+    close_key: str = "esc"              # close the overlay
+    capture_mode: str = "window"        # window, around, screen or region
+    region: Optional[list[int]] = None  # fixed area [left, top, width, height] in physical pixels
+    around_size: str = "medium"         # area around the mouse: small, medium or large (see AROUND_SIZES)
+    # while reading, the mouse stays on the overlay (the program underneath no longer sees it): for games,
+    # off by default (Mac: Accessibility permission, and scrolling closes the overlay without it)
     mouse_layer: bool = False
-    cursor_return: str = "initial"      # calque fermé : curseur à sa place d'avant (initial) ou sur le pointeur (pointer)
-    main_dictionary: str = ""           # dictionnaire des sens de la fiche (nom sans version ; vide : le 1er de Yomitan)
-    backup_dictionary: str = NO_DICT    # ligne de secours (« none » : aucune ; vide : un dictionnaire français)
-    close_on_click: bool = True         # un clic hors de la fiche ferme le calque
-    # Windows, souris sur le calque : ce clic va aussi au jeu, sous le pointeur ; la molette hors du mot surligné
-    # (ou de sa fiche) va au jeu et ferme le calque. Décochés : le clic ferme seulement, la molette ne fait rien.
+    cursor_return: str = "initial"      # overlay closed: cursor back where it was (initial) or on the pointer (pointer)
+    main_dictionary: str = ""           # dictionary of the card's meanings (name without version; empty: Yomitan's 1st)
+    backup_dictionary: str = NO_DICT    # backup line ("none": none; empty: a dictionary in the interface's language)
+    close_on_click: bool = True         # a click outside the card closes the overlay
+    # Windows, mouse on the overlay: this click also goes to the game, under the pointer; the wheel outside the
+    # highlighted word (or its card) goes to the game and closes the overlay. Unchecked: the click only closes, the wheel does nothing.
     layer_click_passes: bool = True
     layer_wheel_passes: bool = True
-    scroll_closes: bool = True          # Mac : faire défiler la page (trackpad, molette) ferme le calque
-    text_change: str = "close"          # texte changé à l'écran : close, reread ou nothing (voir TEXT_CHANGES)
-    hover_delay_ms: int = 200           # simple survol (sans touche) : arrêt de la souris avant la fiche
-    scan_length: int = 20               # caractères envoyés à Yomitan à partir du caractère survolé
+    scroll_closes: bool = True          # Mac: scrolling the page (trackpad, wheel) closes the overlay
+    text_change: str = "close"          # text changed on screen: close, reread or nothing (see TEXT_CHANGES)
+    hover_delay_ms: int = 200           # plain hover (no key): the mouse stops before the card
+    scan_length: int = 20               # characters sent for lookup from the hovered character
     engine: str = "oneocr"
-    exclude_from_capture: bool = True   # calque invisible pour les captures (dont les nôtres)
+    exclude_from_capture: bool = True   # overlay invisible to screen captures (ours included)
     yomitan_url: str = DEFAULT_URL
-    dictionary_source: str = "builtin"  # builtin (dictionnaires importés, hors ligne) ou yomitan (extension du navigateur)
-    language: str = "en"                # langue de l'interface (« en », « fr »… ; vide : celle du système)
-    setup_shown: bool = False           # vérification de l'installation déjà proposée au premier lancement
-    startup_notice: bool = True         # notification « Prêt » au démarrage (les erreurs sont toujours signalées)
-    card_scale: int = 100               # taille du texte de la fiche (%, voir CARD_SCALES)
-    card_theme: str = "dark"            # fiche sombre ou claire (voir CARD_THEMES)
-    card_audio: bool = False            # bouton ▶ sur la fiche : écouter le mot (JapanesePod101, au clic seulement)
+    dictionary_source: str = "builtin"  # builtin (imported dictionaries, offline) or yomitan (browser extension)
+    language: str = "en"                # interface language ("en", "fr"…; empty: the system's)
+    setup_shown: bool = False           # setup check already offered at first start
+    startup_notice: bool = True         # "Ready" notification at startup (errors are always reported)
+    card_scale: int = 100               # text size of the card (%, see CARD_SCALES)
+    card_theme: str = "dark"            # dark or light card (see CARD_THEMES)
+    card_audio: bool = False            # ▶ button on the card: listen to the word (JapanesePod101, on click only)
 
     @classmethod
     def load(cls, path: Path = SETTINGS_FILE) -> "Settings":
@@ -175,11 +175,11 @@ class Settings:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return s
-        if not isinstance(data, dict):   # fichier abîmé ou modifié à la main : réglages par défaut
+        if not isinstance(data, dict):   # damaged or hand-edited file: default settings
             return s
         names = {f.name for f in fields(cls)}
         for k, v in data.items():
-            # valeur du mauvais type (fichier modifié à la main…) : la valeur par défaut, plutôt qu'un plantage
+            # value of the wrong type (hand-edited file…): the default value, rather than a crash
             if k in names and (getattr(s, k) is None or type(v) is type(getattr(s, k))):
                 setattr(s, k, v)
         if s.region is not None and not (isinstance(s.region, list) and len(s.region) == 4
@@ -189,7 +189,7 @@ class Settings:
             s.capture_mode = "window"
         if s.around_size not in AROUND_SIZES:
             s.around_size = "medium"
-        if "text_change" not in data and data.get("close_when_text_changes") is False:   # ancien réglage
+        if "text_change" not in data and data.get("close_when_text_changes") is False:   # old setting
             s.text_change = "nothing"
         if s.text_change not in TEXT_CHANGES:
             s.text_change = "close"
@@ -198,9 +198,9 @@ class Settings:
         if s.lookup_key not in LOOKUP_KEYS:
             s.lookup_key = cls.lookup_key
         for name, key in (("shorter_hotkey", SHORTER_KEY), ("longer_hotkey", LONGER_KEY)):
-            if name not in data:     # défaut (la touche seule) : avec la touche de recherche choisie, s'il y en a une
+            if name not in data:     # default (the key alone): with the chosen lookup key, if there is one
                 setattr(s, name, follow_lookup_key(key, "none", s.lookup_key))
-            elif s.lookup_key == "none" and getattr(s, name) == "shift+" + key:   # ancien défaut, en simple survol
+            elif s.lookup_key == "none" and getattr(s, name) == "shift+" + key:   # old default, in plain hover
                 setattr(s, name, key)
         if s.card_scale not in CARD_SCALES:
             s.card_scale = 100
@@ -212,13 +212,13 @@ class Settings:
             s.cursor_return = "initial"
         if s.select_key not in SELECT_KEYS or (s.select_key == s.lookup_key and s.select_key != "none"):
             s.select_key = "alt" if s.lookup_key != "alt" else "none"
-        if not s.anki_format or s.anki_format == LEGACY_FORMAT:  # vide : ancien « premier modèle de Yomitan »
+        if not s.anki_format or s.anki_format == LEGACY_FORMAT:  # empty: the old "first Yomitan card format"
             s.anki_format = OWN_FORMAT
         return s
 
     def save(self, path: Path = SETTINGS_FILE) -> None:
-        """Écrit d'un bloc (fichier temporaire puis remplacement) : une coupure en pleine écriture ne laisse jamais
-        un fichier à moitié écrit, qui ferait repartir des réglages par défaut."""
+        """Written in one go (temporary file, then replacement): a power cut while writing never leaves
+        a half-written file, which would bring back the default settings."""
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(asdict(self), ensure_ascii=False, indent=2), encoding="utf-8")

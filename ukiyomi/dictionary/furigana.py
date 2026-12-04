@@ -1,5 +1,5 @@
-"""Furigana d'un mot à partir de son écriture et de sa lecture (食べる + たべる → 食[た]べる), comme le marqueur
-{furigana} de Yomitan : chaque groupe de kanji reçoit la partie de la lecture que laissent les kana du mot."""
+"""Furigana of a word from its written form and reading (食べる + たべる → 食[た]べる), like Yomitan's
+{furigana} marker: each group of kanji gets the part of the reading that the word's kana leave."""
 from __future__ import annotations
 
 import html
@@ -15,11 +15,11 @@ def _is_kana(c: str) -> bool:
 
 
 def segments(term: str, reading: str) -> list[tuple[str, str]]:
-    """[(texte, lecture)] : lecture vide pour les kana du mot. Si la lecture ne colle pas aux kana du mot, un seul
-    segment pour tout le mot."""
+    """[(text, reading)]: empty reading for the word's kana. If the reading does not fit the word's kana, a single
+    segment for the whole word."""
     if not term or not reading or _hira(term) == _hira(reading):
         return [(term, "")]
-    runs: list[list] = []   # [texte, est en kana]
+    runs: list[list] = []   # [text, is kana]
     for c in term:
         kana = _is_kana(c)
         if runs and runs[-1][1] == kana:
@@ -37,7 +37,7 @@ def segments(term: str, reading: str) -> list[tuple[str, str]]:
 
 
 def furigana_html(term: str, reading: str, plain: bool = False) -> str:
-    """HTML <ruby> (marqueur {furigana}) ou, avec `plain`, le format d'Anki « 食[た]べる » ({furigana-plain})."""
+    """HTML <ruby> ({furigana} marker) or, with `plain`, Anki's format "食[た]べる" ({furigana-plain})."""
     parts = []
     for i, (text, rd) in enumerate(segments(term, reading)):
         if not rd:

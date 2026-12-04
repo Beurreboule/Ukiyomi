@@ -1,8 +1,8 @@
-"""Diagnostic de l'installation, à joindre à un signalement de bug (en anglais, comme la ligne de commande).
-Rien de ce qu'on lit n'en sort : les caractères japonais de la fin du journal sont masqués, et les chemins de
-l'utilisateur sont abrégés en %APPDATA%, %LOCALAPPDATA%… ou ~ sur Mac (sans son nom).
+"""Installation diagnostic, to attach to a bug report (in English, like the command line).
+Nothing that was read leaves it: the Japanese characters at the end of the log are masked, and the user's
+paths are shortened to %APPDATA%, %LOCALAPPDATA%… or ~ on a Mac (without the user name).
 
-    python -m ukiyomi diagnose [--out FICHIER]      Ukiyomi.exe diagnose --out diagnostic.txt
+    python -m ukiyomi diagnose [--out FILE]      Ukiyomi.exe diagnose --out diagnostic.txt
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ LOG_LINES = 15
 
 
 def _short(path) -> str:
-    """Chemin sans le nom de l'utilisateur (%LOCALAPPDATA%\\Ukiyomi…)."""
+    """Path without the user name (%LOCALAPPDATA%\\Ukiyomi…)."""
     text = str(path)
     for var in ("LOCALAPPDATA", "APPDATA", "USERPROFILE"):
         value = os.environ.get(var)
@@ -30,7 +30,7 @@ def _short(path) -> str:
 
 
 def _redact(line: str) -> str:
-    """Ligne du journal sans texte japonais (mots ajoutés à Anki…) ni nom d'utilisateur."""
+    """Log line without Japanese text (words added to Anki…) or user name."""
     return _short(JAPANESE.sub("…", line))
 
 

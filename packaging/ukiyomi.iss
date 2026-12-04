@@ -1,10 +1,10 @@
-﻿; Installateur d'Ukiyomi (Inno Setup 6) : à partir du dossier dist\app\Ukiyomi construit par PyInstaller.
+﻿; Ukiyomi's installer (Inno Setup 6): from the dist\app\Ukiyomi folder built by PyInstaller.
 ;
-;     ISCC.exe /DAppVersion=1.0.0 packaging\ukiyomi.iss      (packaging\build.ps1 le fait)
+;     ISCC.exe /DAppVersion=1.0.0 packaging\ukiyomi.iss      (packaging\build.ps1 does it)
 ;
-; Installation pour l'utilisateur seul (sans droits d'administrateur) dans %LOCALAPPDATA%\Programs\Ukiyomi ;
-; raccourci du menu Démarrer avec l'identité des notifications d'Ukiyomi ; bureau et démarrage avec Windows
-; au choix. La désinstallation retire le pont Yomitan d'Ukiyomi mais garde les réglages (AppData\Roaming\Ukiyomi).
+; Installs for the current user only (no administrator rights) in %LOCALAPPDATA%\Programs\Ukiyomi;
+; Start menu shortcut carrying Ukiyomi's notification identity; desktop shortcut and start with Windows
+; optional. Uninstalling removes Ukiyomi's Yomitan bridge but keeps the settings (AppData\Roaming\Ukiyomi).
 
 #ifndef AppVersion
   #define AppVersion "1.0.0"
@@ -55,12 +55,12 @@ Source: "{#Root}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ign
 Source: "{#Root}\THIRD_PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-; même chemin et même identité que le raccourci qu'Ukiyomi écrit lui-même (notifications à son nom)
+; same path and identity as the shortcut Ukiyomi writes itself (notifications in its name)
 Name: "{userprograms}\Ukiyomi"; Filename: "{app}\Ukiyomi.exe"; WorkingDir: "{app}"; AppUserModelID: "Ukiyomi"
 Name: "{userdesktop}\Ukiyomi"; Filename: "{app}\Ukiyomi.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Registry]
-; même valeur que l'option « Lancer Ukiyomi à l'ouverture de session » des réglages
+; same value as the "Start Ukiyomi when signing in" option of the settings
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Ukiyomi"; \
   ValueData: """{app}\Ukiyomi.exe"""; Flags: uninsdeletevalue; Tasks: autostart
 
@@ -77,7 +77,7 @@ Type: files; Name: "{userprograms}\Ukiyomi.lnk"
 [Code]
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  { démarrage avec Windows activé plus tard depuis les réglages d'Ukiyomi : retiré aussi }
+  { start with Windows enabled later from Ukiyomi's settings: removed too }
   if CurUninstallStep = usUninstall then
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ukiyomi');
 end;

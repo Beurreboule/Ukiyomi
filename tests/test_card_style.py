@@ -1,4 +1,4 @@
-"""Taille du texte et thème de la fiche (réglages), démarrage silencieux."""
+"""Text size and theme of the card (settings), silent start."""
 import json
 import re
 
@@ -14,17 +14,17 @@ def test_text_size_scales_every_pixel_size_and_dark_theme_is_unchanged():
     card = card_html([ENTRY], anki_button_shown=True)
     assert styled_card(card) == card
     bigger = styled_card(card, 1.5)
-    assert "font-size: 33px" in bigger and "font-size: 22px" not in bigger        # mot : 22 px -> 33 px
+    assert "font-size: 33px" in bigger and "font-size: 22px" not in bigger        # word: 22 px -> 33 px
     assert bigger.count("px") == card.count("px")
 
 
 def test_light_theme_darkens_text_but_keeps_light_text_on_colored_badges():
     card = card_html([ENTRY], anki_button_shown=True)
     light = styled_card(card, theme="light")
-    assert "color: #FFFFFF" not in light and "color: #1A1A1A" in light            # mot en noir sur fond clair
-    assert "color:#FEFEFE" in light and "background-color:" in light              # badge : texte blanc gardé
+    assert "color: #FFFFFF" not in light and "color: #1A1A1A" in light            # word in black on a light background
+    assert "color:#FEFEFE" in light and "background-color:" in light              # badge: white text kept
     text_colors = {c.upper() for c in re.findall(r"(?<![\w-])color:\s*(#[0-9A-Fa-f]{6})", light)}
-    assert not text_colors & set(LIGHT_TEXT)                                       # plus aucune couleur « sombre »
+    assert not text_colors & set(LIGHT_TEXT)                                       # no "dark" color left
 
 
 def test_popup_follows_the_chosen_size_and_theme():
@@ -42,7 +42,7 @@ def test_popup_follows_the_chosen_size_and_theme():
 
 
 def ink_box(img, back):
-    """Rectangle (gauche, haut, droite, bas) des pixels du symbole : ni transparents, ni du fond du cadre."""
+    """Rectangle (left, top, right, bottom) of the symbol's pixels: neither transparent nor the frame's background."""
     xs, ys = [], []
     for y in range(img.height()):
         for x in range(img.width()):
@@ -54,23 +54,23 @@ def ink_box(img, back):
 
 
 def test_card_buttons_are_drawn_with_their_symbol_in_the_middle():
-    """Les symboles des polices (▶ ＋ ↗) tombaient trop haut dans leur cadre : les boutons sont dessinés."""
+    """Font symbols (▶ ＋ ↗) sat too high in their frame: the buttons are drawn."""
     from PySide6.QtGui import QColor
     from ukiyomi.overlay import ICON_BACK, card_icon
     for ratio in (1.0, 2.0):
         for name in ("add", "open", "play", "done", "busy"):
             img = card_icon(name, 22, ratio)
-            assert img.width() == img.height() == round(22 * ratio)          # net : un pixel d'image par pixel d'écran
+            assert img.width() == img.height() == round(22 * ratio)          # sharp: one image pixel per screen pixel
             back = ICON_BACK if name in ("add", "open", "play") else QColor(0, 0, 0)
             left, top, right, bottom = ink_box(img, back)
             side = img.width() - 1
-            assert abs(top - (side - bottom)) <= ratio                          # centré de haut en bas
-            if name != "play":                                                   # ▶ : un peu à droite, voulu
+            assert abs(top - (side - bottom)) <= ratio                          # centered from top to bottom
+            if name != "play":                                                   # ▶: slightly to the right, on purpose
                 assert abs(left - (side - right)) <= ratio
             else:
                 assert 0 <= left - (side - right) <= 3 * ratio
-    assert card_icon("add", 22, 1.0).pixelColor(11, 0) == ICON_BACK            # ▶ ＋ ↗ : dans un cadre
-    assert card_icon("done", 22, 1.0).pixelColor(11, 0).alpha() == 0           # ✓ … : sur le fond de la fiche
+    assert card_icon("add", 22, 1.0).pixelColor(11, 0) == ICON_BACK            # ▶ ＋ ↗: in a frame
+    assert card_icon("done", 22, 1.0).pixelColor(11, 0).alpha() == 0           # ✓ …: on the card's background
 
 
 def test_card_buttons_follow_the_text_size_and_are_not_copied():
@@ -83,7 +83,7 @@ def test_card_buttons_follow_the_text_size_and_are_not_copied():
     card = card_html([ENTRY], anki_button_shown=True, audio_link=True)
     assert "width='22' height='22'" in card and "width='29' height='29'" in styled_card(card, 1.3)
     popup = CardPopup(exclude_capture=False)
-    popup.icon_ratio = 2.0                                                       # fiche sur un écran Retina
+    popup.icon_ratio = 2.0                                                       # card on a Retina screen
     popup.set_style(1.3)
     popup.set_card(card)
     doc = popup.view.document()
@@ -92,7 +92,7 @@ def test_card_buttons_follow_the_text_size_and_are_not_copied():
         assert img.width() == 58                                                 # 29 px × 2
     popup.view.selectAll()
     text = popup.selected_text()
-    assert "to read" in text and "\ufffc" not in text                          # les boutons ne sont pas copiés
+    assert "to read" in text and "\ufffc" not in text                          # the buttons are not copied
 
 
 def test_wrong_size_or_theme_fall_back_and_silent_start_is_kept(tmp_path):

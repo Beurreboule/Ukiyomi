@@ -1,4 +1,4 @@
-"""Prononciation des mots (JapanesePod101) pour les cartes Anki de la note Ukiyomi."""
+"""Pronunciation of words (JapanesePod101) for Anki cards of the Ukiyomi note."""
 import base64
 import hashlib
 import io
@@ -19,7 +19,7 @@ def query(url):
 
 def test_word_is_asked_by_writing_and_reading_or_by_kana_alone():
     assert query(audio.jpod_url("猫", "ねこ")) == {"kanji": "猫", "kana": "ねこ"}
-    assert query(audio.jpod_url("コーヒー", "コーヒー")) == {"kana": "コーヒー"}     # tout en kana : lecture seule
+    assert query(audio.jpod_url("コーヒー", "コーヒー")) == {"kana": "コーヒー"}     # all in kana: reading only
     assert query(audio.jpod_url("凄い", "")) == {"kanji": "凄い", "kana": "凄い"}
     assert audio.jpod_url("猫", "ねこ").startswith(audio.JPOD_URL + "?")
 
@@ -56,14 +56,14 @@ def test_recording_is_returned_and_missing_or_unreachable_audio_gives_none(monke
     assert audio.fetch_word_audio("猫", "ねこ", opener=got) == mp3 and got.asked[0][1] == 6.0
     placeholder = b"The audio for this clip is currently not available"
     monkeypatch.setattr(audio, "JPOD_MISSING_MD5", hashlib.md5(placeholder).hexdigest())
-    assert audio.fetch_word_audio("猫", "いぬ", opener=opener_of(placeholder)) is None   # pas d'enregistrement
+    assert audio.fetch_word_audio("猫", "いぬ", opener=opener_of(placeholder)) is None   # no recording
     assert audio.fetch_word_audio("猫", "ねこ", opener=opener_of(error=urllib.error.URLError("offline"))) is None
     assert audio.fetch_word_audio("猫", "ねこ", opener=opener_of(error=TimeoutError())) is None
     assert audio.fetch_word_audio("猫", "ねこ", opener=opener_of(b"x" * (audio.MAX_BYTES + 1))) is None
     assert audio.fetch_word_audio("", "", opener=opener_of(mp3)) is None
 
 
-# ---------------------------------------------------------------- type de note
+# ---------------------------------------------------------------- note type
 def test_audio_field_is_only_in_the_note_type_when_audio_is_on():
     assert anki_model.AUDIO_FIELD not in anki_model.create_params()["inOrderFields"]
     assert "{{Audio}}" not in anki_model.create_params()["cardTemplates"][0]["Back"]
@@ -74,7 +74,7 @@ def test_audio_field_is_only_in_the_note_type_when_audio_is_on():
 
 
 class Collection(FakeAnki):
-    """Collection d'Anki qui a déjà la note Ukiyomi à jour, sans champ Audio."""
+    """Anki collection that already has the up-to-date Ukiyomi note, without an Audio field."""
 
     def __init__(self, refuse=False):
         super().__init__(models=["Ukiyomi"], css=anki_model.CSS)
@@ -107,10 +107,10 @@ def test_existing_note_type_gets_the_audio_field_once_with_time_to_answer_anki()
                           {"modelName": "Ukiyomi", "fieldName": "Audio", "index": len(anki_model.FIELDS)})]
     assert told == [1] and anki_model.AUDIO_FIELD_WAIT_S >= 60
     back = dict(anki.calls)["updateModelTemplates"]["model"]["templates"]["Recognition"]["Back"]
-    assert "{{Audio}}" in back                                    # modèle mis à jour même si la version était la bonne
-    assert anki_model.ensure_model(anki, audio=True) == "ok" and len(anki.slow) == 1   # déjà là : rien à faire
+    assert "{{Audio}}" in back                                    # template updated even if the version was right
+    assert anki_model.ensure_model(anki, audio=True) == "ok" and len(anki.slow) == 1   # already there: nothing to do
     off = Collection()
-    assert anki_model.ensure_model(off) == "ok" and not off.slow  # option coupée : structure inchangée
+    assert anki_model.ensure_model(off) == "ok" and not off.slow  # option off: structure unchanged
 
 
 def adder(anki, monkeypatch, recording=b"ID3 deki"):
@@ -134,7 +134,7 @@ def test_added_card_gets_the_pronunciation(monkeypatch):
     assert res.status == "added" and a.asked == [("出来る", "できる")]
     name = "ukiyomi_jpod_出来る_できる.mp3"
     assert anki.added[0]["fields"]["Audio"] == f"[sound:{name}]" and anki.media[name] == b"ID3 deki"
-    assert len(told) == 1 and "Audio" in told[0]                  # prévenu : Anki peut poser une question
+    assert len(told) == 1 and "Audio" in told[0]                  # warned: Anki may ask a question
 
 
 def test_no_recording_or_audio_off_adds_the_card_without_audio(monkeypatch):
@@ -146,7 +146,7 @@ def test_no_recording_or_audio_off_adds_the_card_without_audio(monkeypatch):
     b = adder(off, monkeypatch)
     b.audio = False
     assert b.add("出来ませんでした。", block_of("何も出来ませんでした。"), 2, 8).status == "added"
-    assert not b.asked and not off.slow                           # rien demandé à JapanesePod101 ni à Anki
+    assert not b.asked and not off.slow                           # nothing asked of JapanesePod101 or Anki
 
 
 def test_refused_audio_field_still_adds_the_card_and_says_so(monkeypatch):
@@ -155,10 +155,10 @@ def test_refused_audio_field_still_adds_the_card_and_says_so(monkeypatch):
     a.notice = told.append
     for _ in range(2):
         assert a.add("出来ませんでした。", block_of("何も出来ませんでした。"), 2, 8, force=True).status == "added"
-    assert len(anki.slow) == 1 and not a.asked                    # une seule question, pas d'audio téléchargé
-    assert len(told) == 2 and told[1] != told[0] and "Audio" in told[1]   # cartes sans audio : dit
+    assert len(anki.slow) == 1 and not a.asked                    # a single question, no audio downloaded
+    assert len(told) == 2 and told[1] != told[0] and "Audio" in told[1]   # cards without audio: said
     a.audio = False
-    a.audio = True                                                # option recochée : nouvel essai au prochain ajout
+    a.audio = True                                                # option checked again: new attempt at the next add
     a.add("出来ませんでした。", block_of("何も出来ませんでした。"), 2, 8, force=True)
     assert len(anki.slow) == 2
 
@@ -176,7 +176,7 @@ def test_duplicate_is_refused_before_downloading_anything(monkeypatch):
                     reason="interroge JapanesePod101 : UKIYOMI_LIVE_NET=1 pour le lancer")
 def test_live_japanesepod101_has_common_words_and_reports_missing_ones():
     mp3 = audio.fetch_word_audio("猫", "ねこ")
-    assert mp3[:3] == b"ID3" or (mp3[0] == 0xFF and mp3[1] & 0xE0 == 0xE0)    # en-tête ou trame MP3
+    assert mp3[:3] == b"ID3" or (mp3[0] == 0xFF and mp3[1] & 0xE0 == 0xE0)    # MP3 header or frame
     assert audio.fetch_word_audio("コーヒー", "コーヒー")
     assert audio.fetch_word_audio("猫", "いぬ") is None
 
@@ -190,9 +190,9 @@ def test_answers_are_remembered_but_not_a_silent_network(monkeypatch):
         return answers.pop(0)
     monkeypatch.setattr(audio, "download", download)
     monkeypatch.setattr(audio, "_cache", type(audio._cache)())
-    assert audio.word_audio("猫", "ねこ") == (audio.UNREACHABLE, None)    # pas de réseau : pas gardé…
-    assert audio.word_audio("猫", "ねこ") == (audio.FOUND, b"ID3 neko")   # … on réessaie au clic suivant
-    assert audio.word_audio("猫", "ねこ") == (audio.FOUND, b"ID3 neko")   # puis gardé : ▶ puis Alt+A
+    assert audio.word_audio("猫", "ねこ") == (audio.UNREACHABLE, None)    # no network: not kept…
+    assert audio.word_audio("猫", "ねこ") == (audio.FOUND, b"ID3 neko")   # … retried at the next click
+    assert audio.word_audio("猫", "ねこ") == (audio.FOUND, b"ID3 neko")   # then kept: ▶ then Alt+A
     assert len(calls) == 2
 
 
@@ -208,9 +208,9 @@ def test_card_shows_the_play_button_only_when_asked():
     from test_anki_model import ENTRY
     assert AUDIO_LINK not in card_html([ENTRY])
     html = card_html([ENTRY], audio_link=True, anki_button_shown=True)
-    side = html[html.index("<td align='right' valign='top'"):]   # colonne des boutons, en haut à droite
-    assert f"href='{AUDIO_LINK}'" in side and side.index(AUDIO_LINK) < side.index(ADD_LINK)   # ▶ à gauche de ＋
-    alone = card_html([ENTRY], audio_link=True)                 # sans Anki : ▶ seul dans la colonne
+    side = html[html.index("<td align='right' valign='top'"):]   # button column, top right
+    assert f"href='{AUDIO_LINK}'" in side and side.index(AUDIO_LINK) < side.index(ADD_LINK)   # ▶ left of ＋
+    alone = card_html([ENTRY], audio_link=True)                 # without Anki: ▶ alone in the column
     assert f"href='{AUDIO_LINK}'" in alone[alone.index("<td align='right' valign='top'"):]
 
 
@@ -234,7 +234,7 @@ def test_play_button_downloads_then_plays_or_says_why(monkeypatch):
     a.active, a.overlay = True, Banner()
     a.shown = shown = Shown(None, None, "出来る", [ENTRY])
     a._on_audio_ready(shown, audio.FOUND, "C:/tmp/x.mp3")
-    assert played and not a.overlay.texts                        # joué, sans message
+    assert played and not a.overlay.texts                        # played, without a message
     a._on_audio_ready(shown, audio.MISSING, "")
     a._on_audio_ready(shown, audio.UNREACHABLE, "")
     assert len(a.overlay.texts) == 2 and "JapanesePod101" in a.overlay.texts[0] + a.overlay.texts[1]
@@ -245,7 +245,7 @@ def test_audio_is_off_by_default_and_saved():
     from ukiyomi.config import Settings
     from ukiyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
-    assert not Settings().card_audio and not Settings().anki_audio   # rien n'est envoyé sur Internet sans le choisir
+    assert not Settings().card_audio and not Settings().anki_audio   # nothing is sent over the Internet without choosing it
     dlg = SettingsDialog(Settings(), autostart=False)
     assert not dlg.card_audio.isChecked() and not dlg.anki_audio.isChecked()
     dlg.card_audio.setChecked(True)

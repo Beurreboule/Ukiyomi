@@ -1,8 +1,8 @@
-"""Dictionnaire intégré : mêmes méthodes et mêmes réponses que YomitanClient, sans navigateur.
+"""Built-in dictionary: same methods and same answers as YomitanClient, without a browser.
 
-Recherche comme Yomitan (ext/js/language/translator.js) : pour chaque début du texte, du plus long au plus court,
-variantes d'écriture (hiragana / katakana, demi-chasse), désinflexion, puis recherche dans la base ; les entrées
-de même mot et même lecture sont regroupées, une « définition » par entrée de dictionnaire. Voir docs/offline.md.
+Lookup as in Yomitan (ext/js/language/translator.js): for each start of the text, from longest to shortest,
+writing variants (hiragana / katakana, half-width), deinflection, then lookup in the database; entries
+with the same word and reading are grouped, one "definition" per dictionary entry. See docs/offline.md.
 """
 from __future__ import annotations
 
@@ -18,11 +18,11 @@ from .furigana import furigana_html
 from .store import Store, unpack
 
 DB_NAME = "dictionaries.sqlite"
-MAX_RESULTS = 32          # comme Yomitan (« Maximum number of results »)
+MAX_RESULTS = 32          # as in Yomitan ("Maximum number of results")
 
 
 class LocalDictionaryError(YomitanError):
-    """Erreur du dictionnaire intégré (même classe de base : app.py et anki.py l'affichent pareil)."""
+    """Error of the built-in dictionary (same base class: app.py and anki.py show it the same way)."""
 
 
 def default_path() -> Path:
@@ -39,14 +39,14 @@ def katakana(text: str) -> str:
 
 
 def full_width(text: str) -> str:
-    """Katakana demi-chasse (ｶﾀｶﾅ) → pleine chasse (カタカナ), comme convertHalfWidthCharacters de Yomitan."""
+    """Half-width katakana (ｶﾀｶﾅ) → full-width (カタカナ), like Yomitan's convertHalfWidthCharacters."""
     if not any("｡" <= c <= "ﾟ" for c in text):
         return text
     return unicodedata.normalize("NFKC", text)
 
 
 def variants(text: str) -> dict[str, int]:
-    """Écritures à essayer et nombre de conversions pour y arriver (tri : le texte tel quel d'abord)."""
+    """Writings to try and the number of conversions to reach them (sorted: the text as is first)."""
     out: dict[str, int] = {text: 0}
     base = full_width(text)
     out.setdefault(base, 1)
@@ -60,22 +60,22 @@ def _split(value: str) -> list[str]:
 
 
 class LocalDictionary:
-    """Source de mots hors ligne. `path` : base SQLite (par défaut dans le dossier des réglages)."""
-    builtin = True   # pour distinguer les deux sources (voir source.builtin)
+    """Offline source of words. `path`: SQLite database (by default in the settings folder)."""
+    builtin = True   # to tell the two sources apart (see source.builtin)
 
     def __init__(self, path: Optional[Path] = None, deinflector: Optional[Deinflector] = None) -> None:
         self.store = Store(path or default_path())
         self.deinflector = deinflector or default_deinflector()
 
-    # ------------------------------------------------------------ état
+    # ------------------------------------------------------------ state
     def dictionaries(self, enabled_only: bool = False):
         return self.store.dictionaries(enabled_only)
 
     def listening(self) -> bool:
-        """Prêt dès qu'un dictionnaire de mots est importé (réponse immédiate, comme pour Yomitan)."""
+        """Ready as soon as a dictionary of words is imported (immediate answer, as for Yomitan)."""
         try:
             return any(d.terms for d in self.store.dictionaries(enabled_only=True))
-        except Exception:  # noqa: BLE001 — base illisible : pas prêt
+        except Exception:  # noqa: BLE001 — unreadable database: not ready
             return False
 
     def available(self) -> bool:
@@ -93,11 +93,11 @@ class LocalDictionary:
             return self._term_entries(text)
         except LocalDictionaryError:
             raise
-        except Exception as e:  # noqa: BLE001 — base abîmée, verrouillée… : message lisible sur la fiche
+        except Exception as e:  # noqa: BLE001 — damaged, locked database…: readable message on the card
             raise LocalDictionaryError(tr("The built-in dictionary failed: {error}").format(error=e)) from e
 
     def _term_entries(self, text: str) -> list[dict]:
-        # 1. formes candidates : (texte trouvé à l'écran, variante, forme désinfléchie, conditions, règles, conversions)
+        # 1. candidate forms: (text found on screen, variant, deinflected form, conditions, rules, conversions)
         candidates: list[tuple] = []
         for end in range(len(text), 0, -1):
             source = text[:end]
@@ -115,13 +115,13 @@ class LocalDictionary:
         dicts = {d.id: d for d in self.store.dictionaries(enabled_only=True)}
         order = {d_id: i for i, d_id in enumerate(dicts)}
 
-        # 2. pour chaque entrée du dictionnaire : la meilleure façon de l'atteindre (texte le plus long, le moins
-        # de conversions et de transformations), avec toutes les chaînes de transformations aussi bonnes
+        # 2. for each dictionary entry: the best way to reach it (longest text, fewest
+        # conversions and transformations), with all the equally good transformation chains
         best: dict[int, dict] = {}
         for source, variant, deinflected, conds, rules, steps in candidates:
             for row in by_text.get(deinflected, ()):
                 if not conditions_match(conds, self.deinflector.pos_flags(_split(row[5]))):
-                    continue   # forme conjuguée qui ne convient pas à ce mot (食べ → 食べる oui, → 食 non)
+                    continue   # conjugated form that does not suit this word (食べ → 食べる yes, → 食 no)
                 key = (len(source), -steps, -len(rules))
                 hit = best.get(row[0])
                 if hit is None or key > hit["key"]:
@@ -132,7 +132,7 @@ class LocalDictionary:
                     hit["chains"].append(rules)
                     hit["exact"] = hit["exact"] or deinflected == row[2]
 
-        # 3. regroupement par (mot, lecture), comme le mode « group » de Yomitan
+        # 3. grouping by (word, reading), like Yomitan's "group" mode
         groups: dict[tuple[str, str], dict] = {}
         for hit in sorted(best.values(), key=lambda h: (order.get(h["row"][1], 999), -(h["row"][6] or 0), h["row"][0])):
             row = hit["row"]
@@ -164,7 +164,7 @@ class LocalDictionary:
         frequencies = []
         for f_dict, value, display in freqs:
             if value is None or (value["reading"] and value["reading"] != reading):
-                continue   # fréquence donnée pour une autre lecture du même mot
+                continue   # frequency given for another reading of the same word
             info = dicts.get(f_dict)
             if info is None:
                 continue
@@ -172,9 +172,9 @@ class LocalDictionary:
                                 "dictionaryIndex": order.get(f_dict, 0), "dictionaryAlias": info.title,
                                 "hasReading": bool(value["reading"]), "frequency": value["frequency"],
                                 "displayValue": display, "displayValueParsed": display is None})
-        # ordre de Yomitan (réglages par défaut : sans tri par fréquence, qui n'est qu'affichée) : texte trouvé
-        # le plus long, moins de conversions, moins de transformations, mot écrit tel quel, ordre des
-        # dictionnaires, score du dictionnaire (Jitendex : les mots courants d'abord)
+        # Yomitan's order (default settings: no sorting by frequency, which is only shown): longest text
+        # found, fewer conversions, fewer transformations, word written as is, order of the
+        # dictionaries, dictionary score (Jitendex: common words first)
         sort = (-len(top["source"]), top["steps"], min(len(c) for c in chains),
                 0 if any(h["exact"] for h in hits) else 1,
                 min(order.get(h["row"][1], 999) for h in hits), -max(h["row"][6] or 0 for h in hits),
@@ -199,7 +199,7 @@ class LocalDictionary:
         }
 
     def _frequencies(self, terms: set[str], dicts: dict) -> dict[str, list]:
-        """Fréquences par mot : [(dictionnaire, {frequency, reading}, texte affiché)]."""
+        """Frequencies per word: [(dictionary, {frequency, reading}, text shown)]."""
         out: dict[str, list] = {}
         for f_dict, expr, mode, data in self.store.find_meta(terms):
             if mode != "freq":
@@ -226,12 +226,12 @@ class LocalDictionary:
 
     # ------------------------------------------------------------ Anki
     def anki_card_formats(self) -> list[dict]:
-        """Les modèles de carte de Yomitan n'existent pas sans Yomitan : seule la note Ukiyomi est proposée."""
+        """Yomitan's card formats do not exist without Yomitan: only the Ukiyomi note is offered."""
         return []
 
     def anki_fields(self, text: str, markers: list[str], kind: str = "term", max_entries: int = 1,
                     include_media: bool = False) -> dict:
-        """Seul {furigana} (avec {expression} et {reading}) est calculé ; les autres marqueurs restent vides."""
+        """Only {furigana} (with {expression} and {reading}) is computed; the other markers stay empty."""
         entries = self.term_entries(text) if kind == "term" else []
         fields = []
         for e in entries[:max_entries]:
@@ -244,8 +244,8 @@ class LocalDictionary:
 
 
 def _frequency(data) -> tuple[Optional[dict], Optional[str]]:
-    """Valeur d'une ligne de fréquence de Yomitan : nombre, texte, {value, displayValue} ou
-    {reading, frequency: …}. Renvoie ({frequency, reading}, texte affiché)."""
+    """Value of a Yomitan frequency row: number, text, {value, displayValue} or
+    {reading, frequency: …}. Returns ({frequency, reading}, text shown)."""
     reading = ""
     if isinstance(data, dict) and "frequency" in data:
         reading, data = str(data.get("reading") or ""), data["frequency"]

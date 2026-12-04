@@ -1,15 +1,15 @@
-"""Vérification de l'installation : états ✓ / ! / ✗, réparations, ouverture au premier lancement."""
+"""Installation check: ✓ / ! / ✗ states, repairs, opening at first launch."""
 import pytest
 
 import sys
 
 from ukiyomi.config import Settings
-from ukiyomi.native.windows import ocr as engines     # OCR de Windows : fichiers OneOCR, OCR de secours
+from ukiyomi.native.windows import ocr as engines     # Windows OCR: OneOCR files, fallback OCR
 from ukiyomi.setup_check import BAD, OK, WARN, SetupDialog, anki_row, keys_row, needs_setup, ocr_row, yomitan_row
 
 IS_WINDOWS = sys.platform == "win32"
 
-PREFIX = "Software\\ukiyomi_tests_setup\\"     # clés de registre à part : jamais celles des vrais navigateurs
+PREFIX = "Software\\ukiyomi_tests_setup\\"     # separate registry keys: never those of the real browsers
 
 
 class Client:
@@ -50,13 +50,13 @@ def no_ocr_files(tmp_path, monkeypatch):
 def test_ocr_files_missing_then_present(no_ocr_files, monkeypatch):
     monkeypatch.setattr(engines, "windows_ocr_available", lambda: True)
     row = ocr_row()
-    assert row.state == WARN and "reconnaissance de texte de Windows" in row.detail   # secours en service
+    assert row.state == WARN and "reconnaissance de texte de Windows" in row.detail   # fallback in use
     monkeypatch.setattr(engines, "windows_ocr_available", lambda: False)
     row = ocr_row()
     assert row.state == BAD and [label for label, _ in row.actions] == ["Copier les fichiers", "Obtenir l'Outil Capture"]
     monkeypatch.setattr(engines, "ensure_oneocr_files",
                         lambda: (_ for _ in ()).throw(engines.OcrError("Outil Capture introuvable")))
-    assert row.actions[0][1]() == "Outil Capture introuvable"          # l'explication s'affiche sous la ligne
+    assert row.actions[0][1]() == "Outil Capture introuvable"          # the explanation shows below the line
     no_ocr_files.mkdir()
     for f in engines.ONEOCR_FILES:
         (no_ocr_files / f).write_bytes(b"x")
@@ -71,9 +71,9 @@ def test_yomitan_states_and_bridge_installation(tmp_path, monkeypatch):
         assert yomitan_row(Client(True), PREFIX).state == OK
         row = yomitan_row(Client(False), PREFIX)
         assert row.state == BAD and row.actions[0][0] == "Installer le pont"
-        assert "Relancez le navigateur" in row.actions[0][1]()               # pont installé (clés de test)
+        assert "Relancez le navigateur" in row.actions[0][1]()               # bridge installed (test keys)
         row = yomitan_row(Client(False), PREFIX)
-        assert row.state == WARN and "Enable Yomitan API" in row.detail     # installé, navigateur fermé
+        assert row.state == WARN and "Enable Yomitan API" in row.detail     # installed, browser closed
     finally:
         import winreg
 
@@ -109,14 +109,14 @@ def test_keys_row_and_first_run_rule(no_ocr_files):
     row.actions[0][1]()
     assert opened == [1]
     if not IS_WINDOWS:
-        assert not needs_setup(Client(True), PREFIX)          # macOS : rien à installer pour l'OCR
+        assert not needs_setup(Client(True), PREFIX)          # macOS: nothing to install for the OCR
         return
     assert needs_setup(Client(True), PREFIX)                                 # fichiers OCR absents
     no_ocr_files.mkdir()
     for f in engines.ONEOCR_FILES:
         (no_ocr_files / f).write_bytes(b"x")
-    assert not needs_setup(Client(True), PREFIX)                             # tout est là
-    assert needs_setup(Client(False), PREFIX)                                # ni API, ni pont installé
+    assert not needs_setup(Client(True), PREFIX)                             # everything is there
+    assert needs_setup(Client(False), PREFIX)                                # neither API nor bridge installed
 
 
 def test_dialog_shows_rows_and_runs_repairs(qtbot=None):

@@ -1,4 +1,4 @@
-"""Client minimal de l'API locale de Yomitan (composant yomitan-api, port 19633)."""
+"""Minimal client of Yomitan's local API (yomitan-api component, port 19633)."""
 from __future__ import annotations
 
 import json
@@ -19,12 +19,12 @@ class YomitanError(RuntimeError):
 
 
 def listening(url: str, timeout: float = 0.15) -> bool:
-    """Vrai si un programme écoute à cette adresse (Anki, l'API de Yomitan…). La réponse est rapide dans les
-    deux cas, alors qu'une requête vers un programme fermé fait attendre ~2 s sous Windows, qui réessaie
-    avant d'abandonner. Un port local ouvert répond en ~1 ms."""
+    """True if a program is listening at this address (Anki, Yomitan's API…). The answer is fast in both
+    cases, whereas a request to a closed program waits ~2 s on Windows, which retries
+    before giving up. An open local port answers in ~1 ms."""
     try:
         parts = urllib.parse.urlsplit(url)
-        if not parts.hostname:                   # pas une adresse : surtout pas le port 80 de ce PC par défaut
+        if not parts.hostname:                   # not an address: above all not port 80 of this PC by default
             return False
         socket.create_connection((parts.hostname, parts.port or 80), timeout=timeout).close()
         return True
@@ -33,8 +33,8 @@ def listening(url: str, timeout: float = 0.15) -> bool:
 
 
 def busy(e: BaseException, url: str) -> bool:
-    """Vrai si le programme est ouvert mais trop lent à répondre ; faux s'il est fermé. (Sous Windows, un port
-    fermé n'est refusé qu'au bout de ~2 s : l'attente peut expirer avant, d'où la vérification du port.)"""
+    """True if the program is open but too slow to answer; false if it is closed. (On Windows, a closed port
+    is only refused after ~2 s: the wait can expire before that, hence the port check.)"""
     expired = isinstance(e, (TimeoutError, socket.timeout)) or isinstance(getattr(e, "reason", None),
                                                                            (TimeoutError, socket.timeout))
     return expired and listening(url)
@@ -62,11 +62,11 @@ class YomitanClient:
             raise YomitanError(tr("Yomitan's API answered with an error ({error}).").format(error=e.code)) from e
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
             raise YomitanError(connection_message(e, self.url)) from e
-        except ValueError as e:   # réponse tronquée ou qui n'est pas du JSON
+        except ValueError as e:   # truncated response or not JSON
             raise YomitanError(tr("Yomitan's API sent an unreadable answer: {error}").format(error=e)) from e
 
     def listening(self) -> bool:
-        """Vrai si l'API de Yomitan écoute (navigateur ouvert), sans attendre si elle est fermée."""
+        """True if Yomitan's API is listening (browser open), without waiting if it is closed."""
         return listening(self.url)
 
     def available(self) -> bool:
@@ -81,25 +81,25 @@ class YomitanClient:
         return res.get("dictionaryEntries", []) if isinstance(res, dict) else []
 
     def kanji_entries(self, character: str) -> list[dict]:
-        """Entrées du dictionnaire de kanji de Yomitan (KANJIDIC : sens, on'yomi, kun'yomi…)."""
+        """Entries of Yomitan's kanji dictionary (KANJIDIC: meanings, on'yomi, kun'yomi…)."""
         res = self._post("kanjiEntries", {"character": character})
         return res if isinstance(res, list) else []
 
     def anki_card_formats(self) -> list[dict]:
-        """Modèles de carte Anki configurés dans Yomitan (paquet, type de note, champs avec marqueurs)."""
+        """Anki card templates configured in Yomitan (deck, note type, fields with markers)."""
         res = self._post("ankiCardFormats")
         return res if isinstance(res, list) else []
 
     def anki_fields(self, text: str, markers: list[str], kind: str = "term", max_entries: int = 1,
                     include_media: bool = False) -> dict:
-        """Valeurs des marqueurs ({expression}, {glossary}…) calculées par Yomitan pour le texte donné."""
+        """Values of the markers ({expression}, {glossary}…) computed by Yomitan for the given text."""
         res = self._post("ankiFields", {"text": text, "type": kind, "markers": markers,
                                         "maxEntries": max_entries, "includeMedia": include_media})
         return res if isinstance(res, dict) else {}
 
 
 def flatten(node: Any) -> str:
-    """Texte brut d'un contenu structuré Yomitan (sans les lectures en furigana des exemples)."""
+    """Plain text of a Yomitan structured content (without the furigana readings of the examples)."""
     if node is None:
         return ""
     if isinstance(node, str):
@@ -128,25 +128,25 @@ def flatten(node: Any) -> str:
 
 @dataclass
 class Example:
-    jp_html: str   # phrase japonaise (HTML échappé), mot-clé entouré de <span class='kw'>
+    jp_html: str   # Japanese sentence (escaped HTML), keyword wrapped in <span class='kw'>
     en: str        # traduction
 
 
 @dataclass
 class Sense:
-    tags: list[str] = field(default_factory=list)      # ex. « 1-dan », « transitive »
+    tags: list[str] = field(default_factory=list)      # e.g. "1-dan", "transitive"
     glosses: list[str] = field(default_factory=list)   # traductions
     examples: list[Example] = field(default_factory=list)
-    codes: list[str] = field(default_factory=list)     # codes JMdict des étiquettes (ex. « v1 », « uk »)
+    codes: list[str] = field(default_factory=list)     # JMdict codes of the tags (e.g. "v1", "uk")
 
     @property
     def usually_kana(self) -> bool:
-        """JMdict « uk » : mot habituellement écrit en kana seuls."""
+        """JMdict "uk": word usually written in kana alone."""
         return "uk" in self.codes
 
 
 def _example_jp_html(node: Any) -> str:
-    """Phrase d'exemple en HTML : sans furigana, mot-clé mis en évidence."""
+    """Example sentence in HTML: without furigana, keyword highlighted."""
     import html as _html
     if node is None:
         return ""
@@ -189,7 +189,7 @@ def _find_examples(node: Any, out: list[Example]) -> None:
     _find_examples(node.get("content"), out)
 
 
-# parties du contenu structuré inutiles pour une fiche courte (exemples, renvois, sources…)
+# parts of the structured content useless for a short card (examples, cross-references, sources…)
 _SKIP = {"extra-info", "example-sentence", "attribution", "attribution-footnote", "forms",
          "xref", "xref-content", "xref-glossary", "references", "antonyms", "notes", "info-gloss"}
 
@@ -210,7 +210,7 @@ class _Ctx:
 
 
 def _list_items(node: Any) -> list[str]:
-    """Textes des <li> d'une liste de traductions (ou le texte entier s'il n'y a pas de liste)."""
+    """Texts of the <li> of a list of translations (or the whole text if there is no list)."""
     items: list[str] = []
 
     def walk(n: Any) -> None:
@@ -242,7 +242,7 @@ def _walk(node: Any, ctx: _Ctx) -> None:
     if kind == "glossary":
         (ctx.sense or ctx.new_sense()).glosses.extend(_list_items(node))
         return
-    if kind in ("extra-info", "example-sentence"):  # on n'y garde que les phrases d'exemple
+    if kind in ("extra-info", "example-sentence"):  # only the example sentences are kept there
         found: list[Example] = []
         _find_examples(node, found)
         if found and ctx.sense is not None:
@@ -264,7 +264,7 @@ def _walk(node: Any, ctx: _Ctx) -> None:
             ctx.sense.tags.append(label)
             ctx.sense.codes.append(code)
         else:
-            if ctx.tags_closed:  # nouveau groupe d'étiquettes (autre catégorie grammaticale)
+            if ctx.tags_closed:  # new group of tags (another part of speech)
                 ctx.entry_tags, ctx.entry_codes, ctx.tags_closed = [], [], False
             ctx.entry_tags.append(label)
             ctx.entry_codes.append(code)
@@ -273,7 +273,7 @@ def _walk(node: Any, ctx: _Ctx) -> None:
 
 
 def extract_senses(entries: list[Any]) -> list[Sense]:
-    """Sens d'une définition Yomitan : étiquettes + traductions, sans les exemples."""
+    """Meanings of a Yomitan definition: tags + translations, without the examples."""
     senses: list[Sense] = []
     for e in entries:
         if isinstance(e, str):
@@ -293,7 +293,7 @@ def extract_senses(entries: list[Any]) -> list[Sense]:
 
 
 def frequency_rank(entry: dict) -> tuple[Optional[int], str]:
-    """Meilleur rang de fréquence (le plus petit) et nom du dictionnaire de fréquence (ex. BCCWJ)."""
+    """Best frequency rank (the smallest) and name of the frequency dictionary (e.g. BCCWJ)."""
     best: tuple[Optional[int], str] = (None, "")
     for f in entry.get("frequencies") or []:
         if f.get("headwordIndex", 0) != 0:
@@ -305,13 +305,13 @@ def frequency_rank(entry: dict) -> tuple[Optional[int], str]:
 
 
 def word_tags(entry: dict) -> list[str]:
-    """Étiquettes du mot lui-même (ex. « news3k », « ichi »)."""
+    """Tags of the word itself (e.g. "news3k", "ichi")."""
     hw = (entry.get("headwords") or [{}])[0]
     return [t.get("name", "") for t in hw.get("tags", []) if t.get("name")]
 
 
 def inflection_rules(entry: dict) -> list[str]:
-    """Transformations appliquées pour retrouver la forme du dictionnaire (ex. causative, passive, past)."""
+    """Transformations applied to find the dictionary form (e.g. causative, passive, past)."""
     for cand in entry.get("inflectionRuleChainCandidates") or []:
         rules = [r.get("name", "") for r in cand.get("inflectionRules", []) if r.get("name")]
         if rules:

@@ -1,4 +1,4 @@
-"""Ukiyomi depuis ses sources ou en application installée (Ukiyomi.exe) : fichiers et commandes de lancement."""
+"""Ukiyomi from source or as an installed application (Ukiyomi.exe): files and launch commands."""
 import json
 import sys
 from pathlib import Path
@@ -42,7 +42,7 @@ def test_installed_bridge_manifest_points_to_the_bridge_executable(tmp_path, mon
         browsers.install_bridge(("firefox",), folder=tmp_path / "host", key_prefix=prefix)
         manifest = json.loads((tmp_path / "host" / "yomitan_api_firefox.json").read_text(encoding="utf-8"))
         assert manifest["path"] == str(tmp_path / "ukiyomi-bridge.exe")
-        assert not (tmp_path / "host" / "yomitan_bridge.bat").exists()        # pas de .bat ni de Python
+        assert not (tmp_path / "host" / "yomitan_bridge.bat").exists()        # no .bat or Python
     finally:
         import winreg as w
         for key in (prefix + browsers.BROWSERS["firefox"][0] + "\\" + bridge.HOST_NAME,):
@@ -63,13 +63,13 @@ def test_packaging_recipe_lists_the_files_the_app_reads():
 
 def test_installer_recipe_keeps_the_app_identity_and_removes_only_its_bridge():
     iss = (Path(__file__).resolve().parent.parent / "packaging" / "ukiyomi.iss").read_text(encoding="utf-8-sig")
-    assert 'AppUserModelID: "Ukiyomi"' in iss and "{userprograms}\\Ukiyomi" in iss    # notifications à son nom
-    assert "PrivilegesRequired=lowest" in iss                                        # sans droits d'administrateur
+    assert 'AppUserModelID: "Ukiyomi"' in iss and "{userprograms}\\Ukiyomi" in iss    # notifications in its name
+    assert "PrivilegesRequired=lowest" in iss                                        # without administrator rights
     assert 'Parameters: "--uninstall"' in iss and "ukiyomi-bridge.exe" in iss
-    assert 'ValueName: "Ukiyomi"' in iss                                              # même clé que les réglages
+    assert 'ValueName: "Ukiyomi"' in iss                                              # same key as the settings
     bridge_main = (Path(__file__).resolve().parent.parent / "packaging" / "bridge_main.py").read_text(encoding="utf-8")
     assert '"--uninstall"' in bridge_main and "uninstall_bridge()" in bridge_main
     spec = (Path(__file__).resolve().parent.parent / "packaging" / "ukiyomi.spec").read_text(encoding="utf-8")
-    # native/ est chargé à la demande : PyInstaller ne le voit pas tout seul, dans aucun des deux programmes
+    # native/ is loaded on demand: PyInstaller does not see it by itself, in either program
     assert 'collect_submodules("ukiyomi.native.windows")' in spec and '"ukiyomi.native.windows.browsers"' in spec
-    assert '"ukiyomi.native.windows.system"' in spec                                 # le pont lit config.LOG_DIR
+    assert '"ukiyomi.native.windows.system"' in spec                                 # the bridge reads config.LOG_DIR

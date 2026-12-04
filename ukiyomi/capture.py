@@ -1,4 +1,4 @@
-"""Capture d'écran (écran entier ou zone), en pixels physiques."""
+"""Screen capture (whole screen or area), in physical pixels."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -8,19 +8,19 @@ from PIL import Image
 
 
 def open_mss():
-    """Capture d'écran en pixels physiques, à la manière de mss (`monitors`, `grab()`) : mss lui-même sous
-    Windows, une version qui garde la netteté des écrans Retina sur Mac (voir native.open_capture)."""
+    """Screen capture in physical pixels, in the manner of mss (`monitors`, `grab()`): mss itself on
+    Windows, a version that keeps the sharpness of Retina screens on a Mac (see native.open_capture)."""
     from .native import open_capture
     return open_capture()
 
 
-Rect = tuple[int, int, int, int]  # (gauche, haut, largeur, hauteur) en pixels physiques
-MIN_WINDOW = (120, 60)           # en dessous, une « fenêtre » n'est sans doute pas ce qu'on veut lire
+Rect = tuple[int, int, int, int]  # (left, top, width, height) in physical pixels
+MIN_WINDOW = (120, 60)           # below that, a "window" is probably not what the user wants to read
 
 
 def around_rect(point: tuple[int, int], fraction: float, monitor: Rect) -> Rect:
-    """Zone centrée sur la souris, d'une fraction de l'écran en largeur et en hauteur ; poussée vers l'intérieur
-    près d'un bord (même taille), jamais hors de l'écran."""
+    """Area centered on the mouse, a fraction of the screen in width and height; pushed inwards
+    near an edge (same size), never off the screen."""
     ml, mt, mw, mh = monitor
     w, h = max(int(mw * fraction), 1), max(int(mh * fraction), 1)
     l = min(max(point[0] - w // 2, ml), ml + mw - w)
@@ -30,8 +30,8 @@ def around_rect(point: tuple[int, int], fraction: float, monitor: Rect) -> Rect:
 
 def choose_capture_rect(mode: str, monitor: Rect, window: Optional[Rect], region: Optional[Rect],
                         around: Optional[Rect] = None) -> Rect:
-    """Zone à lire selon le mode : zone fixe, fenêtre sous la souris (limitée à l'écran), zone autour de la
-    souris (`around`, voir around_rect) ou écran entier."""
+    """Area to read for the mode: fixed area, window under the mouse (limited to the screen), area around the
+    mouse (`around`, see around_rect) or whole screen."""
     if mode == "region" and region and region[2] > 0 and region[3] > 0:
         return tuple(int(v) for v in region)
     if mode == "around" and around:
@@ -48,12 +48,12 @@ def choose_capture_rect(mode: str, monitor: Rect, window: Optional[Rect], region
 @dataclass
 class Capture:
     image: Image.Image
-    left: int  # position de l'image sur le bureau virtuel
+    left: int  # position of the image on the virtual desktop
     top: int
 
 
 def capture_screen(monitor: int = 1, region: Optional[tuple[int, int, int, int]] = None) -> Capture:
-    """Capture l'écran n° `monitor` (1 = principal) ou la zone (gauche, haut, largeur, hauteur)."""
+    """Captures screen number `monitor` (1 = main) or the area (left, top, width, height)."""
     from .native import make_dpi_aware
     make_dpi_aware()
     with open_mss() as sct:

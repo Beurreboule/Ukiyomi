@@ -1,5 +1,5 @@
-"""Mode hors ligne branché dans Ukiyomi : réglage « Source du dictionnaire », choix de la source, Anki avec le
-dictionnaire intégré, vérification de l'installation, onglet Dictionnaire des réglages."""
+"""Offline mode wired into Ukiyomi: "Dictionary source" setting, choice of the source, Anki with the
+built-in dictionary, installation check, Dictionary tab of the settings."""
 from __future__ import annotations
 
 import pytest
@@ -28,7 +28,7 @@ def local(tmp_path):
 
 def test_setting_defaults_to_the_built_in_dictionary_and_survives_a_bad_value(tmp_path):
     path = tmp_path / "settings.json"
-    assert Settings().dictionary_source == "builtin"                  # par défaut : hors ligne, sans navigateur
+    assert Settings().dictionary_source == "builtin"                  # by default: offline, without a browser
     Settings(dictionary_source="yomitan").save(path)
     assert Settings.load(path).dictionary_source == "yomitan"
     path.write_text('{"dictionary_source": "autre"}', encoding="utf-8")
@@ -44,14 +44,14 @@ def test_make_source_follows_the_setting(tmp_path):
 
 
 def test_imported_dictionary_names_for_the_card_settings(local):
-    assert term_dictionary_names(local) == ["Jitendex.org", "JMdict (French)"]   # sans version, mots seulement
+    assert term_dictionary_names(local) == ["Jitendex.org", "JMdict (French)"]   # without version, words only
     local.store.set_enabled("JMdict (French)", False)
     assert term_dictionary_names(local) == ["Jitendex.org"]
 
 
 def test_anki_card_with_the_builtin_dictionary(local):
     anki = FakeAnki()
-    adder = AnkiAdder(local, anki, format_name="Expression")   # modèle Yomitan choisi avant : sans objet hors ligne
+    adder = AnkiAdder(local, anki, format_name="Expression")   # Yomitan template chosen before: irrelevant offline
     assert adder.own_model and adder.formats(refresh=True) == []
     adder.dictionaries = ("", "JMdict (French)")
     b = block_of("食べさせられなかった。")
@@ -81,7 +81,7 @@ def test_setup_check_shows_imported_dictionaries(local, tmp_path):
     assert imported == [1]
     empty = LocalDictionary(tmp_path / "vide.sqlite")
     row = dictionary_row(empty, lambda: None)
-    assert row.state == BAD and len(row.actions) == 2   # importer, trouver des dictionnaires
+    assert row.state == BAD and len(row.actions) == 2   # import, find dictionaries
 
 
 def test_setup_rows_and_first_run_in_offline_mode(local, tmp_path, monkeypatch):
@@ -101,7 +101,7 @@ def test_settings_dictionary_tab_manages_the_list(local, monkeypatch):
     from ukiyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     dlg = SettingsDialog(Settings(dictionary_source="yomitan"), autostart=False, local=local)
-    assert not dlg.builtin_box.isEnabled()                       # mode Yomitan : liste grisée
+    assert not dlg.builtin_box.isEnabled()                       # Yomitan mode: list grayed out
     dlg.source.setCurrentIndex(dlg.source.findData("builtin"))
     assert dlg.builtin_box.isEnabled()
     titles = [dlg.dict_list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(dlg.dict_list.count())]
@@ -110,14 +110,14 @@ def test_settings_dictionary_tab_manages_the_list(local, monkeypatch):
     dlg._move_dictionary(-1)                                      # JMdict (French) monte
     assert [d.title for d in local.dictionaries()][:2] == ["JMdict (French)", "Jitendex.org [2026-01-01]"]
     assert dlg.dict_list.currentRow() == 0
-    dlg.dict_list.item(0).setCheckState(Qt.CheckState.Unchecked)  # désactivé
+    dlg.dict_list.item(0).setCheckState(Qt.CheckState.Unchecked)  # disabled
     assert not local.dictionaries()[0].enabled
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
     dlg.dict_list.setCurrentRow(2)
-    dlg._remove_dictionary()                                      # BCCWJ retiré
+    dlg._remove_dictionary()                                      # BCCWJ removed
     assert [d.title for d in local.dictionaries()] == ["JMdict (French)", "Jitendex.org [2026-01-01]", "KANJIDIC"]
     assert dlg.dictionaries_changed
-    assert dlg.main_dict.findData("Jitendex.org") >= 0          # onglet Fiche : dictionnaires importés proposés
+    assert dlg.main_dict.findData("Jitendex.org") >= 0          # Card tab: imported dictionaries offered
     dlg._accept()
     s, _ = dlg.result_settings()
     assert s.dictionary_source == "builtin"

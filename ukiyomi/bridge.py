@@ -1,15 +1,15 @@
-"""Pont entre l'extension Yomitan du navigateur et l'API locale de Yomitan (http://127.0.0.1:19633).
+"""Bridge between the Yomitan extension of the browser and Yomitan's local API (http://127.0.0.1:19633).
 
-Le navigateur lance ce programme (« native messaging ») quand Yomitan a l'option « Enable Yomitan API » :
-il dialogue avec l'extension par son entrée / sa sortie standard (messages JSON précédés de leur longueur sur
-4 octets) et ouvre l'API HTTP qu'Ukiyomi interroge. Même protocole que le projet yomitan-api, réécrit ici
-pour qu'Ukiyomi puisse l'installer lui-même, sans Python ni script à part.
+The browser starts this program ("native messaging") when Yomitan has the "Enable Yomitan API" option:
+it talks with the extension through its standard input / output (JSON messages preceded by their length on
+4 bytes) and opens the HTTP API that Ukiyomi queries. Same protocol as the yomitan-api project, rewritten here
+so that Ukiyomi can install it by itself, without Python or a separate script.
 
-    python -m ukiyomi bridge                  (lancé par le navigateur, jamais à la main)
+    python -m ukiyomi bridge                  (started by the browser, never by hand)
 
-L'enregistrement auprès des navigateurs dépend du système : native/<système>/browsers.py (Windows : un fichier
-de description par famille, Firefox et ses dérivés comme Zen ; Chrome, Edge, Brave, Chromium, et une clé de
-registre par navigateur). Ici : le pont lui-même et le contenu commun du fichier de description (manifest).
+The registration with browsers depends on the system: native/<system>/browsers.py (Windows: one description
+file per family, Firefox and its forks such as Zen; Chrome, Edge, Brave, Chromium, and one registry key per
+browser). Here: the bridge itself and the shared content of the description file (manifest).
 """
 from __future__ import annotations
 
@@ -27,25 +27,25 @@ import urllib.request
 from pathlib import Path
 from typing import BinaryIO, Optional
 
-HOST_NAME = "yomitan_api"          # nom que l'extension Yomitan demande au navigateur
+HOST_NAME = "yomitan_api"          # name the Yomitan extension asks the browser for
 ADDR, PORT = "127.0.0.1", 19633
-PROTOCOL_VERSION = 1               # réponse à « serverVersion » (comme yomitan-api)
-FIREFOX_IDS = ["{6b733b82-9261-47ee-a595-2dda294a4d08}"]                    # Yomitan sur addons.mozilla.org
-CHROME_ORIGINS = ["chrome-extension://likgccmbimhjbgkjambclfkhldnlhbnn/"]   # Yomitan sur le Chrome Web Store
-STARTUP_WAIT_S = 5.0   # port encore pris par le pont d'avant (navigateur relancé) : attente maximale
-QUIT_ACTION = "ukiyomiBridgeQuit"   # demandé par un nouveau pont à celui d'avant, qui libère le port
-QUIT_HEADER = "X-Ukiyomi-Bridge"    # en-tête exigé pour cette demande (voir do_POST)
-LOCAL_HOSTS = ("127.0.0.1", "localhost")   # en-tête Host accepté : le pont n'est adressé que de ce PC
-# requêtes acceptées : programmes de ce PC (aucune origine) et extensions du navigateur ; pas les pages web
+PROTOCOL_VERSION = 1               # answer to "serverVersion" (as yomitan-api)
+FIREFOX_IDS = ["{6b733b82-9261-47ee-a595-2dda294a4d08}"]                    # Yomitan on addons.mozilla.org
+CHROME_ORIGINS = ["chrome-extension://likgccmbimhjbgkjambclfkhldnlhbnn/"]   # Yomitan on the Chrome Web Store
+STARTUP_WAIT_S = 5.0   # port still taken by the previous bridge (browser restarted): longest wait
+QUIT_ACTION = "ukiyomiBridgeQuit"   # asked by a new bridge to the previous one, which frees the port
+QUIT_HEADER = "X-Ukiyomi-Bridge"    # header required for this request (see do_POST)
+LOCAL_HOSTS = ("127.0.0.1", "localhost")   # accepted Host header: the bridge is addressed from this PC only
+# accepted requests: programs of this PC (no origin) and browser extensions; not web pages
 EXTENSION_ORIGINS = ("chrome-extension://", "moz-extension://", "safari-web-extension://")
-MAX_BODY = 1_000_000                # une recherche tient en quelques centaines d'octets
+MAX_BODY = 1_000_000                # a lookup fits in a few hundred bytes
 
 log = logging.getLogger("ukiyomi.bridge")
 
 
-# ---------------------------------------------------------------- dialogue avec l'extension
+# ---------------------------------------------------------------- talking with the extension
 class Extension:
-    """Messages échangés avec l'extension par l'entrée / la sortie standard (un à la fois)."""
+    """Messages exchanged with the extension through standard input / output (one at a time)."""
 
     def __init__(self, inp: BinaryIO, out: BinaryIO) -> None:
         self.inp, self.out = inp, out
@@ -54,7 +54,7 @@ class Extension:
     def read(self) -> Optional[dict]:
         raw = self.inp.read(4)
         if len(raw) < 4:
-            return None                      # navigateur fermé
+            return None                      # browser closed
         size = struct.unpack("@I", raw)[0]
         return json.loads(self.inp.read(size).decode("utf-8"))
 
@@ -64,18 +64,18 @@ class Extension:
         self.out.flush()
 
     def ask(self, message: dict) -> Optional[dict]:
-        """Réponse de l'extension, ou None si le navigateur a fermé le dialogue."""
+        """The extension's answer, or None if the browser closed the channel."""
         with self.lock:
             try:
                 self.write(message)
                 return self.read()
-            except (OSError, ValueError):   # tuyau fermé, message tronqué
+            except (OSError, ValueError):   # pipe closed, truncated message
                 return None
 
 
 def make_handler(extension: Extension, stop):
     class Handler(http.server.BaseHTTPRequestHandler):
-        def log_message(self, *args) -> None:   # pas de sortie console (elle sert au dialogue)
+        def log_message(self, *args) -> None:   # no console output (it is the channel to the browser)
             pass
 
         def _reply(self, status: int, data) -> None:
@@ -91,10 +91,10 @@ def make_handler(extension: Extension, stop):
             self.wfile.write(body)
 
         def _from_this_pc(self) -> bool:
-            """Requête d'un programme de ce PC (Ukiyomi, un script, une extension), pas d'une page web : un
-            navigateur joint l'origine de la page à chacune de ses requêtes POST, et une page qui fait pointer
-            son propre nom vers 127.0.0.1 (« DNS rebinding ») le garde dans l'en-tête Host. Une page web ne
-            peut donc ni lire les dictionnaires de Yomitan par ce pont, ni savoir qu'il existe."""
+            """Request from a program of this PC (Ukiyomi, a script, an extension), not from a web page: a
+            browser attaches the page's origin to each of its POST requests, and a page that points
+            its own name to 127.0.0.1 ("DNS rebinding") keeps it in the Host header. So a web page
+            can neither read Yomitan's dictionaries through this bridge nor know that it exists."""
             origin = self.headers.get("Origin")
             if origin is not None and not origin.startswith(EXTENSION_ORIGINS):
                 return False
@@ -121,8 +121,8 @@ def make_handler(extension: Extension, stop):
                 self._reply(200, {"version": PROTOCOL_VERSION})
                 return
             if action == QUIT_ACTION:
-                # seulement à la demande d'un autre pont : une page web ne peut pas ajouter cet en-tête sans
-                # l'autorisation préalable du serveur (refusée), elle ne peut donc pas couper le pont
+                # only when asked by another bridge: a web page cannot add this header without
+                # the server's prior permission (refused), so it cannot stop the bridge
                 if self.headers.get(QUIT_HEADER) != "quit":
                     self._reply(403, {})
                     return
@@ -133,7 +133,7 @@ def make_handler(extension: Extension, stop):
                 self._reply(400, {})
                 return
             answer = extension.ask({"action": action, "params": urllib.parse.parse_qs(url.query), "body": body})
-            if answer is None:                   # navigateur fermé pendant la requête
+            if answer is None:                   # browser closed during the request
                 self._reply(503, {"error": "browser closed"})
                 stop()
                 return
@@ -148,19 +148,19 @@ def make_handler(extension: Extension, stop):
 
 
 def ask_previous_to_quit(port: int) -> None:
-    """Navigateur relancé : le pont d'avant tient peut-être encore le port ; on lui demande de le libérer
-    (sans rien tuer : le numéro d'un ancien processus a pu être repris par un autre programme)."""
+    """Browser restarted: the previous bridge may still hold the port; it is asked to free it
+    (without killing anything: the number of an old process may have been reused by another program)."""
     try:
         req = urllib.request.Request(f"http://{ADDR}:{port}/{QUIT_ACTION}", data=b"", method="POST",
                                      headers={QUIT_HEADER: "quit"})
         urllib.request.urlopen(req, timeout=1.0).close()
     except OSError:
-        pass                                  # pas de pont d'avant, ou un autre programme : on attend
+        pass                                  # no previous bridge, or another program: wait
 
 
 class ExclusiveServer(http.server.HTTPServer):
-    """Serveur qui a le port pour lui seul. (Sous Windows, la réutilisation d'adresse, active par défaut,
-    laisserait deux ponts écouter le même port.)
+    """Server that has the port to itself. (On Windows, address reuse, on by default,
+    would let two bridges listen on the same port.)
     On macOS and Linux, address reuse never lets two servers listen on one port; it is needed there so that a
     new bridge can take the port as soon as the old one leaves it (not a minute later, TIME_WAIT)."""
     allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
@@ -175,7 +175,7 @@ class ExclusiveServer(http.server.HTTPServer):
 
 
 def serve(inp: BinaryIO, out: BinaryIO, port: int = PORT) -> int:
-    """Relaie l'API HTTP vers l'extension jusqu'à la fermeture du navigateur."""
+    """Relays the HTTP API to the extension until the browser closes."""
     deadline = time.monotonic() + STARTUP_WAIT_S
     asked = False
     while True:
@@ -213,12 +213,12 @@ def main() -> int:
         pass
     try:
         return serve(sys.stdin.buffer, sys.stdout.buffer, int(os.environ.get("UKIYOMI_BRIDGE_PORT") or PORT))
-    except Exception:  # noqa: BLE001 — rien ne doit aller sur la sortie standard
+    except Exception:  # noqa: BLE001 — nothing may go to standard output
         log.exception("pont Yomitan arrêté")
         return 1
 
 
-# ---------------------------------------------------------------- description du pont (commune)
+# ---------------------------------------------------------------- description of the bridge (shared)
 def host_dir() -> Path:
     from .config import LOG_DIR
     return LOG_DIR.parent / "yomitan_bridge"

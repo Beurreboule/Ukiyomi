@@ -1,4 +1,4 @@
-"""Lectures des kanji du mot : découpage de la lecture, lectures principales, section de la fiche, clic."""
+"""Readings of the word's kanji: splitting the reading, main readings, card section, click."""
 from ukiyomi.card import KANJI_LINK, card_html
 from ukiyomi.kanji import kanji_chars, main_readings, section_html, sound_variants, split_reading
 
@@ -7,7 +7,7 @@ def k(ch, on, kun, defs=("x",)):
     return {"character": ch, "onyomi": list(on), "kunyomi": list(kun), "definitions": list(defs)}
 
 
-KANJIDIC = {e["character"]: e for e in [  # extraits de KANJIDIC (via Yomitan)
+KANJIDIC = {e["character"]: e for e in [  # excerpts from KANJIDIC (through Yomitan)
     k("食", ["ショク", "ジキ"], ["く.う", "く.らう", "た.べる", "は.む"], ["eat", "food"]),
     k("物", ["ブツ", "モツ"], ["もの", "もの-"], ["thing", "object", "matter"]),
     k("学", ["ガク"], ["まな.ぶ"], ["study"]),
@@ -32,29 +32,29 @@ def used(term, reading):
 
 
 def test_split_reading_between_kanji():
-    assert used("食べる", "たべる") == {"食": "た.べる"}            # okurigana : la bonne lecture kun
+    assert used("食べる", "たべる") == {"食": "た.べる"}            # okurigana: the right kun reading
     assert used("食べ物", "たべもの") == {"食": "た.べる", "物": "もの"}
-    assert used("学校", "がっこう") == {"学": "ガク", "校": "コウ"}  # consonne doublée
-    assert used("人々", "ひとびと") == {"人": "ひと"}                # 々 sonorisé
-    assert used("出来る", "できる") == {"出": "で.る", "来": "き"}  # pas « き.たす »
+    assert used("学校", "がっこう") == {"学": "ガク", "校": "コウ"}  # doubled consonant
+    assert used("人々", "ひとびと") == {"人": "ひと"}                # voiced 々
+    assert used("出来る", "できる") == {"出": "で.る", "来": "き"}  # not "き.たす"
     assert used("一緒", "いっしょ") == {"一": "イチ", "緒": "ショ"}
     assert used("一ヶ月", "いっかげつ") == {"一": "イチ", "月": "ゲツ"}
     assert used("取り扱い", "とりあつかい") == {"取": "と.り", "扱": "あつか.い"}
     whole = split_reading("今年", "ことし", KANJIDIC)
-    assert whole.used == {} and whole.whole == [("今年", "ことし")]   # lecture propre au mot entier
+    assert whole.used == {} and whole.whole == [("今年", "ことし")]   # reading specific to the whole word
     assert "がっ" in sound_variants("がく") and "びと" in sound_variants("ひと")
 
 
 def test_main_readings_one_kun_per_stem_and_keep_the_used_one():
     assert [r.text for r in main_readings(KANJIDIC["生"])] == ["セイ", "ショウ", "い.きる", "う.まれる", "お.う"]
     tori = split_reading("取り扱い", "とりあつかい", KANJIDIC).used["取"]
-    assert [r.text for r in main_readings(KANJIDIC["取"], tori)] == ["シュ", "と.る", "とり"]   # pas de doublon
+    assert [r.text for r in main_readings(KANJIDIC["取"], tori)] == ["シュ", "と.る", "とり"]   # no duplicate
     assert kanji_chars("人々の取り扱い") == ["人", "取", "扱"]
 
 
 def test_section_highlights_the_reading_of_the_word():
     html = section_html("食べ物", "たべもの", KANJIDIC)
-    assert "<span class='kuse'>た<span class='kok'>べる</span></span>" in html   # lecture du mot, en bleu
+    assert "<span class='kuse'>た<span class='kok'>べる</span></span>" in html   # the word's reading, in blue
     assert "<span class='kuse'>もの</span>" in html and "eat, food" in html
     assert "reading of the whole word" in section_html("今年", "ことし", KANJIDIC)
     assert section_html("ありがとう", "ありがとう", KANJIDIC) == ""
@@ -66,13 +66,13 @@ ENTRY = {"headwords": [{"term": "食べ物", "reading": "たべもの"}],
 
 def test_card_kanji_are_links_and_section_opens_under_the_header():
     closed = card_html([ENTRY], kanji_links=True)
-    assert closed.count(KANJI_LINK) == 2 and "kuse" not in closed          # 食 et 物, pas べ
+    assert closed.count(KANJI_LINK) == 2 and "kuse" not in closed          # 食 and 物, not べ
     assert KANJI_LINK not in card_html([ENTRY])
     opened = card_html([ENTRY], kanji_links=True, kanji={c: KANJIDIC[c] for c in "食物"})
-    assert opened.index("kuse") < opened.index("food</div>")                # avant les sens anglais
+    assert opened.index("kuse") < opened.index("food</div>")                # before the English meanings
 
 
-# ------------------------------------------------------------------ clic dans l'application
+# ------------------------------------------------------------------ click in the application
 class FakeYomitan:
     def __init__(self):
         self.asked = []
@@ -120,6 +120,6 @@ def test_click_on_a_kanji_opens_then_closes_the_readings():
     app._on_card_link(KANJI_LINK)
     assert app.yomitan.asked == ["食", "物"] and "kuse" in app.overlay.card
     app._on_card_link(KANJI_LINK)
-    assert "kuse" not in app.overlay.card                                   # second clic : replié
+    assert "kuse" not in app.overlay.card                                   # second click: folded
     app._on_card_link(KANJI_LINK)
-    assert app.yomitan.asked == ["食", "物"] and "kuse" in app.overlay.card  # cache : aucune nouvelle requête
+    assert app.yomitan.asked == ["食", "物"] and "kuse" in app.overlay.card  # cache: no new request

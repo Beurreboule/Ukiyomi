@@ -1,9 +1,9 @@
-"""Prononciation des mots : enregistrements de JapanesePod101, la source audio par défaut de Yomitan, téléchargés
-par Ukiyomi lui-même (avec ou sans Yomitan), pour le bouton ▶ de la fiche et le champ Audio des cartes Anki.
+"""Pronunciation of words: recordings from JapanesePod101, Yomitan's default audio source, downloaded
+by Ukiyomi itself (with or without Yomitan), for the card's ▶ button and the Audio field of Anki cards.
 
-Internet est nécessaire, et le mot (écriture et lecture) est envoyé à JapanesePod101, seulement quand on clique
-sur ▶ ou qu'on ajoute une carte avec l'option audio. Un mot sans enregistrement y renvoie toujours le même petit
-message « audio non disponible » : on le reconnaît à son empreinte (le mot n'a alors pas d'audio, comme dans
+The internet is needed, and the word (written form and reading) is sent to JapanesePod101, only when ▶ is
+clicked or a card is added with the audio option. A word without a recording always gets the same short
+"audio not available" message there: it is recognized by its fingerprint (the word then has no audio, as in
 Yomitan).
 """
 from __future__ import annotations
@@ -25,18 +25,18 @@ from .textutil import is_kana
 log = logging.getLogger(__name__)
 
 JPOD_URL = "https://assets.languagepod101.com/dictionary/japanese/audiomp3.php"
-# empreinte (MD5) du message « The audio for this clip is currently not available » de JapanesePod101
+# fingerprint (MD5) of JapanesePod101's "The audio for this clip is currently not available" message
 JPOD_MISSING_MD5 = "7e2c2f954ef6051373ba916f000168dc"
 SOURCE_NAME = "JapanesePod101"
-MAX_BYTES = 2_000_000   # un mot dure une ou deux secondes : au-delà, ce n'est pas un enregistrement de mot
-CACHE_SIZE = 200        # mots gardés en mémoire (quelques Ko chacun) : ▶ puis Alt+A ne téléchargent qu'une fois
+MAX_BYTES = 2_000_000   # a word lasts one or two seconds: longer, it is not a word recording
+CACHE_SIZE = 200        # words kept in memory (a few KB each): ▶ then Alt+A download only once
 
 FOUND, MISSING, UNREACHABLE = "found", "missing", "unreachable"
 
 
 def jpod_url(term: str, reading: str) -> str:
-    """Adresse de l'enregistrement : écriture et lecture (食べる / たべる) ; un mot tout en kana (テレビ) n'est
-    cherché que par sa lecture, comme le fait Yomitan."""
+    """Address of the recording: written form and reading (食べる / たべる); a word all in kana (テレビ) is
+    looked up by its reading only, as Yomitan does."""
     if term and all(is_kana(c) for c in term):
         params = {"kana": term}
     else:
@@ -45,7 +45,7 @@ def jpod_url(term: str, reading: str) -> str:
 
 
 def media_filename(term: str, reading: str) -> str:
-    """Nom du fichier dans la collection d'Anki (le même mot garde le même fichier)."""
+    """File name in Anki's collection (the same word keeps the same file)."""
     def safe(text: str) -> str:
         return re.sub(r'[\\/:*?"<>|\s\[\]]+', "", text)[:40]
     parts = [safe(term)] + ([safe(reading)] if reading and reading != term else [])
@@ -53,7 +53,7 @@ def media_filename(term: str, reading: str) -> str:
 
 
 def download(term: str, reading: str, timeout: float = 6.0, opener=None) -> tuple[str, Optional[bytes]]:
-    """(FOUND, MP3), (MISSING, None) si JapanesePod101 n'a pas ce mot, ou (UNREACHABLE, None) s'il ne répond pas."""
+    """(FOUND, MP3), (MISSING, None) if JapanesePod101 does not have this word, or (UNREACHABLE, None) if it does not answer."""
     if not term:
         return MISSING, None
     req = urllib.request.Request(jpod_url(term, reading), headers={"User-Agent": "Ukiyomi"})
@@ -69,8 +69,8 @@ def download(term: str, reading: str, timeout: float = 6.0, opener=None) -> tupl
 
 
 def fetch_word_audio(term: str, reading: str, timeout: float = 6.0, opener=None) -> Optional[bytes]:
-    """L'enregistrement du mot (MP3), ou None s'il n'y en a pas ou que JapanesePod101 ne répond pas : l'audio
-    n'empêche jamais d'ajouter la carte."""
+    """The word's recording (MP3), or None if there is none or JapanesePod101 does not answer: audio
+    never prevents adding the card."""
     return download(term, reading, timeout, opener)[1]
 
 
@@ -79,8 +79,8 @@ _cache_lock = threading.Lock()
 
 
 def word_audio(term: str, reading: str, timeout: float = 6.0) -> tuple[str, Optional[bytes]]:
-    """Comme download(), en gardant les réponses sûres (trouvé, absent) : un mot écouté puis ajouté à Anki n'est
-    demandé qu'une fois. « Ne répond pas » n'est pas gardé : on réessaie au clic suivant."""
+    """Like download(), keeping the sure answers (found, missing): a word heard then added to Anki is
+    requested only once. "Does not answer" is not kept: tried again at the next click."""
     key = (term, reading or term)
     with _cache_lock:
         if key in _cache:
@@ -96,7 +96,7 @@ def word_audio(term: str, reading: str, timeout: float = 6.0) -> tuple[str, Opti
 
 
 def audio_file(term: str, reading: str, data: bytes, folder: Optional[Path] = None) -> Path:
-    """Fichier MP3 temporaire à faire jouer par le système (dossier temporaire d'Ukiyomi, réutilisé)."""
+    """Temporary MP3 file for the system to play (Ukiyomi's temporary folder, reused)."""
     folder = folder or Path(tempfile.gettempdir()) / "ukiyomi_audio"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / media_filename(term, reading)

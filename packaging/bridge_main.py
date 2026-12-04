@@ -1,6 +1,6 @@
-"""Point d'entrée d'ukiyomi-bridge.exe : pont de l'API Yomitan, lancé par le navigateur.
+"""Entry point of ukiyomi-bridge.exe: Yomitan API bridge, launched by the browser.
 
-    ukiyomi-bridge.exe --uninstall    (lancé par le désinstallateur : retire les clés du pont d'Ukiyomi)
+    ukiyomi-bridge.exe --uninstall    (launched by the uninstaller: removes Ukiyomi's bridge keys)
 """
 import sys
 

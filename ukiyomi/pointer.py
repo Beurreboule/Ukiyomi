@@ -1,9 +1,9 @@
-"""Le pointeur d'Ukiyomi quand la souris est « sur le calque » : ce que le crochet du système retient (mouvements,
-clics, molette) et où va le pointeur virtuel. Partagé par les calques souris de Windows (crochet bas niveau) et du
-Mac (event tap de Quartz), sans rien du système : testable partout.
+"""Ukiyomi's pointer when the mouse is "on the overlay": what the system hook holds back (movements,
+clicks, wheel) and where the virtual pointer goes. Shared by the mouse layers of Windows (low-level hook) and
+Mac (Quartz event tap), with nothing system-specific: testable everywhere.
 
-Les évènements y portent les codes des messages souris de Windows (WM_MOUSEMOVE…), vocabulaire commun : le Mac
-traduit les siens avant de les passer à PointerState.handle().
+Events there carry the codes of Windows' mouse messages (WM_MOUSEMOVE…), a common vocabulary: the Mac
+translates its own before passing them to PointerState.handle().
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOUSEHWHEEL = 0x0200, 0x020A, 0x020E
 BUTTON_MSGS = {0x0201: ("left", True), 0x0202: ("left", False), 0x0204: ("right", True),
                0x0205: ("right", False), 0x0207: ("middle", True), 0x0208: ("middle", False),
                0x020B: ("x", True), 0x020C: ("x", False)}
-Rect = tuple[int, int, int, int]   # gauche, haut, largeur, hauteur en pixels physiques
+Rect = tuple[int, int, int, int]   # left, top, width, height in physical pixels
 Point = tuple[int, int]
 Edge = Callable[[Point, int, int], bool]
 
@@ -24,26 +24,26 @@ def _sign(v: float) -> int:
 
 
 class PointerState:
-    """Décisions du crochet, sans Windows (testable) : ce qui est retenu et où va le pointeur virtuel."""
+    """The hook's decisions, without Windows (testable): what is held and where the virtual pointer goes."""
 
     def __init__(self) -> None:
-        self.engaged = False       # le crochet retient la souris
-        self.draining = False      # calque fermé : on retient encore le relâchement des boutons appuyés dessus
+        self.engaged = False       # the hook holds the mouse
+        self.draining = False      # overlay closed: the release of buttons pressed on it is still held
         self.x = self.y = 0.0
         self.bounds: Rect = (0, 0, 1, 1)
-        self.gain = 1.0            # pixels par unité brute de la souris (au bord de l'écran)
-        self.held: set[str] = set()                                  # boutons appuyés sur le calque
-        self.events: collections.deque = collections.deque(maxlen=64)  # (« down »/« up », bouton, x, y)
-        # Sortie naturelle : un clic hors de la fiche, ou la molette hors du mot, termine le calque et va au logiciel
-        # dessous, là où est le pointeur. Désactivé par défaut. Mac : `pass_wheel` reste coupé ici, la molette y est
-        # décidée par geste dans le crochet (native/macos/mouse_layer.py).
+        self.gain = 1.0            # pixels per raw mouse unit (at the screen edge)
+        self.held: set[str] = set()                                  # buttons pressed on the overlay
+        self.events: collections.deque = collections.deque(maxlen=64)  # ("down"/"up", button, x, y)
+        # Natural exit: a click outside the card, or the wheel outside the word, ends the overlay and goes to the software
+        # underneath, where the pointer is. Disabled by default. Mac: `pass_wheel` stays off here, the wheel is
+        # decided by gesture in the hook there (native/macos/mouse_layer.py).
         self.pass_clicks = False
         self.pass_wheel = False
-        self.keep: list[Rect] = []    # zones où les clics restent à Ukiyomi (la fiche)
-        self.wheel_zone = False       # ici, la molette sert au mot (rallonger, raccourcir)
-        self.left = False             # calque terminé par un clic ou un cran de molette laissé passer
-        # clic de sortie à rejouer sous le pointeur (message, mouseData) : Windows enverrait l'original là où le
-        # vrai curseur était figé, il est donc retenu puis renvoyé une fois le curseur déplacé
+        self.keep: list[Rect] = []    # areas where clicks stay with Ukiyomi (the card)
+        self.wheel_zone = False       # here, the wheel acts on the word (lengthen, shorten)
+        self.left = False             # overlay ended by a click or a wheel notch that was let through
+        # exit click to replay under the pointer (message, mouseData): Windows would send the original where the
+        # real cursor was frozen, so it is held then sent again once the cursor has moved
         self.replay: Optional[tuple[int, int]] = None
 
     def engage(self, start: Point, bounds: Rect, gain: float = 1.0) -> None:
@@ -52,7 +52,7 @@ class PointerState:
         self.events.clear()
         self.bounds, self.gain = bounds, gain
         l, t, w, h = bounds
-        if not (l <= start[0] < l + w and t <= start[1] < t + h):   # souris sur un autre écran : au milieu
+        if not (l <= start[0] < l + w and t <= start[1] < t + h):   # mouse on another screen: in the middle
             start = (l + w // 2, t + h // 2)
         self.x, self.y = float(start[0]), float(start[1])
 
@@ -61,7 +61,7 @@ class PointerState:
         self._clamp()
 
     def release(self) -> None:
-        """Fin du calque : tout repasse, sauf le relâchement des boutons appuyés pendant le calque."""
+        """End of the overlay: everything goes through again, except the release of buttons pressed during the overlay."""
         self.events.clear()
         if self.held and self.engaged:
             self.draining = True
@@ -78,10 +78,10 @@ class PointerState:
 
     def handle(self, msg: int, pt: Point, data: int = 0, real: Optional[Point] = None,
                raw: Optional[tuple[int, int, bool]] = None, edge: Optional[Edge] = None) -> bool:
-        """Un évènement souris vu par le crochet ; vrai s'il faut le retenir.
-        `pt` : où Windows mettrait le curseur ; `real` : où il est (figé) ; `raw` : mouvement brut
-        (dx, dy, absolu) reçu depuis le dernier mouvement ; `edge(point, sx, sy)` : vrai si le curseur ne
-        peut pas aller plus loin dans cette direction (bord de l'écran ou zone imposée par le jeu)."""
+        """A mouse event seen by the hook; true if it must be held.
+        `pt`: where Windows would put the cursor; `real`: where it is (frozen); `raw`: raw movement
+        (dx, dy, absolute) received since the last movement; `edge(point, sx, sy)`: true if the cursor
+        cannot go further in that direction (screen edge or area imposed by the game)."""
         if not self.engaged:
             return False
         if msg == WM_MOUSEMOVE:
@@ -94,7 +94,7 @@ class PointerState:
                 return False
             if self.pass_wheel and not self.held and (msg == WM_MOUSEHWHEEL or not self.wheel_zone):
                 return self.leave()
-            if msg == WM_MOUSEWHEEL:   # molette verticale : signalée (+120 par cran vers le haut)
+            if msg == WM_MOUSEWHEEL:   # vertical wheel: reported (+120 per notch upwards)
                 delta = (data >> 16) & 0xFFFF
                 self.events.append(("wheel", delta - 0x10000 if delta >= 0x8000 else delta, *self.pos))
             return True
@@ -119,7 +119,7 @@ class PointerState:
                     self.engaged = self.draining = False
                 return True
         else:
-            return False   # relâchement d'un appui commencé avant Alt+S : il revient au logiciel dessous
+            return False   # release of a press started before Alt+S: it goes back to the software underneath
         self.events.append(("down" if down else "up", button, *self.pos))
         return True
 
@@ -128,22 +128,22 @@ class PointerState:
         return any(l <= x < l + w and t <= y < t + h for l, t, w, h in self.keep)
 
     def leave(self) -> bool:
-        """Le calque se termine sur cet évènement, qui va au logiciel dessous (un clic : via `replay`). Mac : aussi
-        appelé par le crochet pour un geste de molette hors du mot (décidé par geste, voir native/macos)."""
+        """The overlay ends on this event, which goes to the software underneath (a click: through `replay`). Mac: also
+        called by the hook for a wheel gesture outside the word (decided by gesture, see native/macos)."""
         self.engaged = self.draining = False
         self.left = True
         self.events.clear()
         return False
 
     def _move(self, pt: Point, real: Point, raw, edge: Optional[Edge]) -> None:
-        if raw is not None and raw[2]:   # périphérique absolu (tablette, bureau à distance) : position directe
+        if raw is not None and raw[2]:   # absolute device (tablet, remote desktop): direct position
             self.x, self.y = float(pt[0]), float(pt[1])
             self._clamp()
             return
         dx, dy = pt[0] - real[0], pt[1] - real[1]
         rx, ry = (raw[0], raw[1]) if raw is not None else (0, 0)
-        # curseur figé contre le bord de l'écran : Windows ne compte plus le mouvement vers ce bord,
-        # on prend alors le mouvement brut de la souris (à la vitesse réglée dans Windows)
+        # cursor frozen against the screen edge: Windows no longer counts the movement towards that edge,
+        # so the raw mouse movement is used instead (at the speed set in Windows)
         if dx == 0 and rx and edge is not None and edge(real, _sign(rx), 0):
             dx = rx * self.gain
         if dy == 0 and ry and edge is not None and edge(real, 0, _sign(ry)):

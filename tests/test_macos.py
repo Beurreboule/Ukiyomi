@@ -857,8 +857,8 @@ def test_mac_mouse_layer_thread_starts_and_stops_without_touching_the_mouse():
 
 
 def test_with_the_mouse_layer_off_the_word_scrolling_is_held_when_its_wheel_option_is_off(monkeypatch):
-    """« La molette hors du mot va au jeu » unchecked: the wheel stays with Ukiyomi (as on Windows), even with
-    « Faire défiler la page ferme le calque »: it no longer goes through where the real cursor stood frozen."""
+    """"The wheel outside the word goes to the game" unchecked: the wheel stays with Ukiyomi (as on Windows), even with
+    "Scrolling the page closes the overlay": it no longer goes through where the real cursor stood frozen."""
     import Quartz
     done = no_real_mouse(monkeypatch)
     layer, _, _ = held_layer()
@@ -881,7 +881,7 @@ def no_real_mouse(monkeypatch):
 
 
 def test_mac_layer_has_the_settings_of_the_windows_one():
-    """Réglages › Souris shows « clic hors de la fiche » and « molette hors du mot » when the layer has them."""
+    """Settings › Mouse shows "click outside the card" and "wheel outside the word" when the layer has them."""
     from ukiyomi.native.macos.mouse_layer import MouseLayer
     layer, _, _ = held_layer()
     assert hasattr(MouseLayer, "take_left")
@@ -977,7 +977,7 @@ def test_with_the_mouse_layer_its_wheel_option_decides_and_the_cursor_stays_when
                            "pos": (7, 8), "pointer_needed": False, "set_bounds": lambda self, b: None,
                            "set_keep": lambda self, rects: None, "take_left": lambda self: False})()
     app.layer = layer
-    for scroll_closes in (True, False):                          # « Faire défiler la page… » changes nothing here
+    for scroll_closes in (True, False):                          # "Scrolling the page…" changes nothing here
         app.s.scroll_closes = scroll_closes
         for passes in (True, False):
             app.s.layer_wheel_passes = passes
@@ -990,7 +990,7 @@ def test_with_the_mouse_layer_its_wheel_option_decides_and_the_cursor_stays_when
     app.beat_timer = type("T", (), {"stop": lambda self: None})()
     app._scroll_closing = True                                   # closed by scrolling: no jump
     app._release_layer()
-    app._scroll_closing = False                                  # Échap, click: back where it was (setting)
+    app._scroll_closing = False                                  # Esc, click: back where it was (setting)
     app._release_layer()
     assert released == [(7, 8), None]
 

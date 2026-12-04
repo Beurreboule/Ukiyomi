@@ -1,9 +1,9 @@
-"""Lectures des kanji du mot affiché (KANJIDIC via Yomitan), avec la lecture utilisée dans ce mot.
+"""Readings of the kanji of the word shown (KANJIDIC through the dictionary), with the reading used in this word.
 
-Le découpage de la lecture du mot entre ses kanji (食べ物 たべもの → 食 た, 物 もの) se fait en essayant
-les lectures on / kun de chaque kanji, avec les sons qui changent dans les mots composés : sonorisation
-(人々 ひとびと), consonne doublée (学校 がっこう). Une lecture propre au mot entier (今年 ことし) n'est pas
-découpée : elle est signalée telle quelle.
+Splitting the word's reading between its kanji (食べ物 たべもの → 食 た, 物 もの) is done by trying
+the on / kun readings of each kanji, with the sound changes of compound words: voicing
+(人々 ひとびと), doubled consonant (学校 がっこう). A reading specific to the whole word (今年 ことし) is not
+split: it is shown as such.
 """
 from __future__ import annotations
 
@@ -13,11 +13,11 @@ from typing import Optional
 
 from .textutil import is_kanji
 
-MAX_ON = 3        # lectures on affichées par kanji
-MAX_KUN = 3       # lectures kun affichées par kanji (une par radical)
+MAX_ON = 3        # on readings shown per kanji
+MAX_KUN = 3       # kun readings shown per kanji (one per stem)
 MAX_MEANINGS = 3
 REPEAT = "々"
-NOT_OWN = "々ヵヶ"   # marques et petits ヶ : pas des kanji à expliquer
+NOT_OWN = "々ヵヶ"   # marks and small ヶ: not kanji to explain
 
 _VOICED = dict(zip("かきくけこさしすせそたちつてとはひふへほ", "がぎぐげござじずぜぞだぢづでどばびぶべぼ"))
 _SEMI = dict(zip("はひふへほ", "ぱぴぷぺぽ"))
@@ -34,9 +34,9 @@ def is_kana_char(c: str) -> bool:
 
 @dataclass
 class Reading:
-    text: str        # tel que dans KANJIDIC : « ショク » ou « た.べる »
-    kind: str        # « on » ou « kun »
-    base: str        # en hiragana, sans okurigana : しょく, た
+    text: str        # as in KANJIDIC: "ショク" or "た.べる"
+    kind: str        # "on" or "kun"
+    base: str        # in hiragana, without okurigana: しょく, た
 
     @property
     def okurigana(self) -> str:
@@ -47,12 +47,12 @@ class Reading:
         return self.text.replace(".", "")
 
     def same(self, other: Optional["Reading"]) -> bool:
-        """Même lecture, quel que soit le découpage de l'okurigana (と.り et とり)."""
+        """Same reading, whatever the split of the okurigana (と.り and とり)."""
         return other is not None and self.kind == other.kind and self.full == other.full
 
 
 def readings_of(entry: dict) -> list[Reading]:
-    """Lectures utilisables d'une entrée KANJIDIC (les formes d'affixe « -び », « なま- » sont écartées)."""
+    """Usable readings of a KANJIDIC entry (affix forms "-び", "なま-" are left out)."""
     out = [Reading(r, "on", to_hiragana(r)) for r in entry.get("onyomi") or [] if r]
     for r in entry.get("kunyomi") or []:
         if r and not r.startswith("-") and not r.endswith("-"):
@@ -61,7 +61,7 @@ def readings_of(entry: dict) -> list[Reading]:
 
 
 def sound_variants(base: str) -> list[str]:
-    """La lecture et ses formes dans un mot composé (sonorisation, consonne doublée)."""
+    """The reading and its forms in a compound word (voicing, doubled consonant)."""
     found = [base]
     if base and base[0] in _VOICED:
         found.append(_VOICED[base[0]] + base[1:])
@@ -76,7 +76,7 @@ def sound_variants(base: str) -> list[str]:
 
 
 def _split_run(chars: str, seg: str, entries: dict[str, dict], after: str) -> Optional[list[Optional[Reading]]]:
-    """Découpe la lecture `seg` d'une suite de kanji, un morceau par kanji (None : impossible)."""
+    """Splits the reading `seg` of a run of kanji, one piece per kanji (None: impossible)."""
     if not chars:
         return [] if not seg else None
     ch = chars[0]
@@ -84,10 +84,10 @@ def _split_run(chars: str, seg: str, entries: dict[str, dict], after: str) -> Op
     if ch in "ヵヶ":  # 一ヶ月 いっかげつ, 三ヶ所 さんかしょ
         options = [Reading("か", "on", "か"), Reading("こ", "on", "こ")]
     if ch == REPEAT:
-        return None  # traité par l'appelant (même lecture que le kanji précédent)
+        return None  # handled by the caller (same reading as the previous kanji)
     last = len(chars) == 1
-    # okurigana du mot (食べる → « べる ») : la lecture kun qui l'annonce passe d'abord, puis les lectures
-    # sans okurigana (来 « き » dans 出来る plutôt que « き.たす »)
+    # okurigana of the word (食べる → "べる"): the kun reading that announces it comes first, then the readings
+    # without okurigana (来 "き" in 出来る rather than "き.たす")
     def rank(r: Reading) -> tuple[int, int]:
         if last and r.okurigana and after.startswith(r.okurigana):
             return 0, -len(r.base)
@@ -99,7 +99,7 @@ def _split_run(chars: str, seg: str, entries: dict[str, dict], after: str) -> Op
                 rest_chars = chars[1:]
                 rest_seg = seg[len(v):]
                 repeat = []
-                while rest_chars[:1] == REPEAT:  # 々 : la lecture du kanji précédent, souvent sonorisée
+                while rest_chars[:1] == REPEAT:  # 々: the reading of the previous kanji, often voiced
                     hit = next((w for w in sound_variants(r.base) if w and rest_seg.startswith(w)), None)
                     if hit is None:
                         break
@@ -113,12 +113,12 @@ def _split_run(chars: str, seg: str, entries: dict[str, dict], after: str) -> Op
 
 @dataclass
 class Split:
-    used: dict[str, Reading]                 # kanji -> lecture utilisée dans ce mot
-    whole: list[tuple[str, str]]             # suites de kanji lues d'un bloc : (今年, ことし)
+    used: dict[str, Reading]                 # kanji -> reading used in this word
+    whole: list[tuple[str, str]]             # runs of kanji read as a whole: (今年, ことし)
 
 
 def split_reading(term: str, reading: str, entries: dict[str, dict]) -> Split:
-    """Attribue à chaque kanji de `term` la lecture qu'il a dans ce mot."""
+    """Gives each kanji of `term` the reading it has in this word."""
     reading = to_hiragana(reading or "")
     runs: list[tuple[bool, str]] = []
     for c in term:
@@ -165,7 +165,7 @@ def split_reading(term: str, reading: str, entries: dict[str, dict]) -> Split:
 
 
 def main_readings(entry: dict, used: Optional[Reading] = None) -> list[Reading]:
-    """Principales lectures : quelques on, puis une kun par radical ; celle du mot est toujours gardée."""
+    """Main readings: a few on, then one kun per stem; the word's reading is always kept."""
     on: list[Reading] = []
     kun: list[Reading] = []
     for r in readings_of(entry):
@@ -182,7 +182,7 @@ def main_readings(entry: dict, used: Optional[Reading] = None) -> list[Reading]:
     return out
 
 
-# ---------------------------------------------------------------- HTML (fiche)
+# ---------------------------------------------------------------- HTML (card)
 CSS = """
 .kc { font-size: 20px; color: #FFFFFF; }
 .kon { font-size: 13.5px; color: #C9C9C9; }
@@ -202,7 +202,7 @@ def _reading_html(r: Reading, used: bool) -> str:
 
 
 def is_own_kanji(c: str) -> bool:
-    """Kanji qui a ses propres lectures (ni 々, ni le ヶ de 一ヶ月)."""
+    """Kanji that has its own readings (neither 々 nor the ヶ of 一ヶ月)."""
     return is_kanji(c) and c not in NOT_OWN
 
 
@@ -211,7 +211,7 @@ def kanji_chars(term: str) -> list[str]:
 
 
 def section_html(term: str, reading: str, entries: dict[str, dict]) -> str:
-    """Une ligne par kanji : caractère, lectures (celle du mot en bleu, comme la lecture du mot), sens."""
+    """One line per kanji: character, readings (the word's in blue, like the word's reading), meanings."""
     chars = [c for c in kanji_chars(term) if entries.get(c)]
     if not chars:
         return ""

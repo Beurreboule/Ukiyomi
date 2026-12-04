@@ -1,4 +1,4 @@
-"""Tests de l'étape 5 : zone lue, réglages, raccourcis saisis, démarrage avec Windows."""
+"""Step 5 tests: area read, settings, typed shortcuts, start with Windows."""
 import json
 import sys
 
@@ -9,7 +9,7 @@ from ukiyomi.config import Settings, migrate_config
 from ukiyomi.native import qt_to_spec
 
 IS_WINDOWS = sys.platform == "win32"
-if IS_WINDOWS:   # démarrage avec Windows : clé de registre « Run »
+if IS_WINDOWS:   # start with Windows: "Run" registry key
     import winreg
 
     from ukiyomi.native.windows.system import autostart_command, autostart_enabled, refresh_autostart, set_autostart
@@ -20,12 +20,12 @@ MONITOR = (0, 0, 2560, 1440)
 def test_choose_capture_rect():
     assert choose_capture_rect("screen", MONITOR, (100, 100, 800, 600), None) == MONITOR
     assert choose_capture_rect("window", MONITOR, (100, 100, 800, 600), None) == (100, 100, 800, 600)
-    # fenêtre agrandie qui déborde de l'écran (ombres) : limitée à l'écran
+    # maximized window spilling over the screen (shadows): limited to the screen
     assert choose_capture_rect("window", MONITOR, (-8, -8, 2576, 1456), None) == MONITOR
     assert choose_capture_rect("window", MONITOR, (10, 10, 50, 30), None) == MONITOR   # trop petite
     assert choose_capture_rect("window", MONITOR, None, None) == MONITOR                # bureau
     assert choose_capture_rect("region", MONITOR, None, (100, 1000, 1500, 300)) == (100, 1000, 1500, 300)
-    assert choose_capture_rect("region", MONITOR, None, None) == MONITOR                 # pas encore choisie
+    assert choose_capture_rect("region", MONITOR, None, None) == MONITOR                 # not chosen yet
 
 
 def test_settings_roundtrip_and_sanitizing(tmp_path):
@@ -35,7 +35,7 @@ def test_settings_roundtrip_and_sanitizing(tmp_path):
     assert Settings.load(path) == s
     path.write_text(json.dumps({"capture_mode": "nimporte", "lookup_key": "hyper", "inconnu": 1}), encoding="utf-8")
     loaded = Settings.load(path)
-    assert loaded.capture_mode == "window" and loaded.lookup_key == "none"           # défaut : simple survol
+    assert loaded.capture_mode == "window" and loaded.lookup_key == "none"           # default: simple hover
     assert Settings.load(tmp_path / "absent.json") == Settings()
 
 
@@ -88,8 +88,8 @@ def test_settings_of_the_old_ocr_jpn_folder_are_taken_over(tmp_path):
                                        encoding="utf-8")
     assert migrate_config(new, (tmp_path / "absent", old)) and not old.exists()
     s = Settings.load(new / "settings.json")
-    assert (s.anki_format, s.anki_deck) == ("ukiyomi", "Japanese::Vocab")  # ancien nom de notre type de note
-    assert not migrate_config(new, (old,))                                # une seule fois
+    assert (s.anki_format, s.anki_deck) == ("ukiyomi", "Japanese::Vocab")  # old name of our note type
+    assert not migrate_config(new, (old,))                                # only once
 
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement")
@@ -106,7 +106,7 @@ def test_settings_move_from_dot_config_to_the_usual_windows_folders(tmp_path):
     (dot / "raccourci_menu.json").write_text("{}", encoding="utf-8")
     assert migrate_config(new, (dot, older))
     assert Settings.load(new / "settings.json").anki_deck == "Recent" and (new / "raccourci_menu.json").exists()
-    assert not dot.exists() and older.exists()                           # le plus récent seulement
+    assert not dot.exists() and older.exists()                           # the most recent only
 
 
 def test_new_user_defaults_are_neutral():
@@ -118,7 +118,7 @@ def test_new_user_defaults_are_neutral():
 def test_autostart_follows_the_project_and_drops_the_old_name():
     key = r"Software\ukiyomi_tests"
     try:
-        assert not refresh_autostart(key, "Ukiyomi_test", ("OCR_jpn_test",))   # désactivé : rien à faire
+        assert not refresh_autostart(key, "Ukiyomi_test", ("OCR_jpn_test",))   # disabled: nothing to do
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
             winreg.SetValueEx(k, "OCR_jpn_test", 0, winreg.REG_SZ, r'"C:\ancien\pythonw.exe" -m ocr_jpn run')
         assert refresh_autostart(key, "Ukiyomi_test", ("OCR_jpn_test",))
@@ -152,9 +152,9 @@ def test_settings_survive_wrong_values_and_are_written_in_one_go(tmp_path):
     path.write_text(json.dumps({"language": 3, "mouse_layer": "oui", "scan_length": True, "region": [1, 2, "x", 4],
                                 "anki_deck": "Japanese::Vocab", "hover_delay_ms": 300}), encoding="utf-8")
     s = Settings.load(path)
-    assert (s.language, s.mouse_layer, s.scan_length, s.region) == ("en", False, 20, None)   # défauts
-    assert (s.anki_deck, s.hover_delay_ms) == ("Japanese::Vocab", 300)                     # le reste est gardé
+    assert (s.language, s.mouse_layer, s.scan_length, s.region) == ("en", False, 20, None)   # defaults
+    assert (s.anki_deck, s.hover_delay_ms) == ("Japanese::Vocab", 300)                     # the rest is kept
     s.region = [10, 20, 300, 200]
     s.save(path)
     assert Settings.load(path).region == [10, 20, 300, 200]
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["settings.json"]                 # pas de fichier temporaire
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["settings.json"]                 # no temporary file

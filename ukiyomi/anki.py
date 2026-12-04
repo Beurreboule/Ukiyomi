@@ -1,7 +1,7 @@
-"""Ajout de cartes Anki (via AnkiConnect) selon les modèles de carte configurés dans Yomitan.
+"""Adding Anki cards (through AnkiConnect), with the card formats set up in Yomitan.
 
-Yomitan remplit les marqueurs du mot ({expression}, {furigana}, {glossary}…) ; la phrase vient de l'écran
-({sentence}, {cloze-prefix}, {cloze-body}, {cloze-suffix}), car Yomitan ne voit pas le texte lu par l'OCR.
+Yomitan fills in the word's markers ({expression}, {furigana}, {glossary}…); the sentence comes from the screen
+({sentence}, {cloze-prefix}, {cloze-body}, {cloze-suffix}), since Yomitan does not see the text read by OCR.
 """
 from __future__ import annotations
 
@@ -22,10 +22,10 @@ from .yomitan import YomitanClient, YomitanError, busy, listening
 ANKI_URL = "http://127.0.0.1:8765"
 MARKER = re.compile(r"\{([A-Za-z0-9_-]+)\}")
 SENTENCE_MARKERS = {"sentence", "cloze-prefix", "cloze-body", "cloze-suffix"}
-SENTENCE_END = set("。！？!?")   # un retour à la ligne ne coupe jamais la phrase
+SENTENCE_END = set("。！？!?")   # a line break never ends the sentence
 CLOSERS = set("」』）)】〕")
-MAX_SIDE = 50                  # caractères gardés au plus de part et d'autre du mot
-SENTENCE_REACH = MAX_SIDE + 10  # on lit un peu plus loin : début de phrase (puce, « 姉: ») et « … » si elle continue
+MAX_SIDE = 50                  # characters kept at most on each side of the word
+SENTENCE_REACH = MAX_SIDE + 10  # read a little further: start of a sentence (bullet, "姉: ") and "…" if it goes on
 DEFAULT_TAGS = ["ukiyomi"]
 
 log = logging.getLogger(__name__)
@@ -40,14 +40,14 @@ class AnkiClient:
         self.url, self.timeout = url, timeout
 
     def listening(self) -> bool:
-        """Vrai si AnkiConnect écoute (Anki ouvert), sans attendre si Anki est fermé."""
+        """True if AnkiConnect is listening (Anki open), without waiting when Anki is closed."""
         return listening(self.url)
 
     def invoke(self, action: str, **params):
         return self.invoke_slow(action, self.timeout, **params)
 
     def invoke_slow(self, action: str, timeout: float, **params):
-        """Comme invoke(), avec un autre délai : pour une action où Anki peut poser une question à l'utilisateur."""
+        """Like invoke(), with another timeout: for an action where Anki may ask the user a question."""
         data = json.dumps({"action": action, "version": 6, "params": params}, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(self.url, data=data, method="POST")
         try:
@@ -58,7 +58,7 @@ class AnkiClient:
                 raise AnkiError(
                     tr("Anki does not answer in time: a window open in Anki may be blocking it.")) from e
             raise AnkiError(tr("Anki is closed: open Anki (with the AnkiConnect add-on) to add cards.")) from e
-        except ValueError as e:   # réponse tronquée ou qui n'est pas du JSON
+        except ValueError as e:   # truncated answer, or not JSON
             raise AnkiError(tr("Anki: {error}").format(error=e)) from e
         if not isinstance(reply, dict):
             raise AnkiError(tr("Anki: {error}").format(error=reply))
@@ -67,8 +67,8 @@ class AnkiClient:
         return reply.get("result")
 
     def can_add(self, note: dict) -> bool:
-        """Vrai si la note peut être ajoutée, faux si c'est un doublon ; AnkiError pour toute autre raison
-        (paquet introuvable, type de note inconnu…), qui ne doit pas passer pour un doublon."""
+        """True if the note can be added, False if it is a duplicate; AnkiError for any other reason
+        (deck not found, unknown note type…), which must not pass for a duplicate."""
         try:
             detail = (self.invoke("canAddNotesWithErrorDetail", notes=[note]) or [{}])[0]
         except AnkiError as e:
@@ -92,18 +92,18 @@ class AnkiClient:
         self.invoke("storeMediaFile", filename=filename, data=b64)
 
     def browse(self, note_ids: list[int]) -> int:
-        """Ouvre le navigateur d'Anki sur ces notes et sélectionne la première carte ; renvoie le nombre de cartes."""
+        """Opens Anki's browser on these notes and selects the first card; returns the number of cards."""
         cards = self.invoke("guiBrowse", query="nid:" + ",".join(str(int(i)) for i in note_ids)) or []
         if cards:
             try:
                 self.invoke("guiSelectCard", card=cards[0])
             except AnkiError:
-                pass  # ancienne version d'AnkiConnect : la recherche suffit
+                pass  # old AnkiConnect version: the search is enough
         return len(cards)
 
 
 def search_text(text: str) -> str:
-    """Échappe un texte pour une recherche Anki entre guillemets."""
+    """Escapes a text for a quoted Anki search."""
     return re.sub(r'([\\"*_])', r"\\\1", text)
 
 
@@ -113,8 +113,8 @@ _ONE_DECK = [re.compile(r'^\s*deck:([^\s"*()]+)\s*$'),      # deck:Japanese::Voc
 
 
 def scope_deck(query: str) -> Optional[str]:
-    """Paquet unique d'une recherche « deck:Japanese::Vocab » (sous-paquets compris) ; None pour toute la
-    collection (« deck:* ») ou une recherche plus complexe."""
+    """Single deck of a "deck:Japanese::Vocab" search (subdecks included); None for the whole
+    collection ("deck:*") or a more complex search."""
     for pattern in _ONE_DECK:
         m = pattern.match(query or "")
         if m:
@@ -142,7 +142,7 @@ SPEAKER = re.compile(r"^\s*[^\s、。:：「」『』]{1,8}\s*[:：]\s*")
 
 
 def _hard_breaks(block: Block) -> set[int]:
-    """Débuts de ligne qui commencent une nouvelle entrée (puce, numéro « 1. ») : jamais dans la même phrase."""
+    """Line starts that begin a new item (bullet, number "1."): never in the same sentence."""
     breaks = set()
     for start in block.line_starts:
         head = "".join(c.text for c in block.chars[start:start + 3])
@@ -152,7 +152,7 @@ def _hard_breaks(block: Block) -> set[int]:
 
 
 def _trim(prefix: str, suffix: str) -> tuple[str, str]:
-    """Raccourcit une phrase trop longue à la virgule (、) la plus proche du mot."""
+    """Shortens a sentence that is too long at the comma (、) closest to the word."""
     if len(prefix) > MAX_SIDE:
         cuts = [i for i, ch in enumerate(prefix) if ch in "、，," and len(prefix) - i - 1 <= MAX_SIDE]
         prefix = "…" + (prefix[cuts[0] + 1:] if cuts else prefix[-MAX_SIDE:])
@@ -163,11 +163,11 @@ def _trim(prefix: str, suffix: str) -> tuple[str, str]:
 
 
 def sentence_parts(block: Block, offset: int, length: int) -> tuple[str, str, str]:
-    """Phrase de l'écran autour du mot : (avant, mot, après).
+    """Sentence of the screen around the word: (before, word, after).
 
-    Coupée aux fins de phrase (。！？), aux puces et numéros de liste, aux renvois 【…】, jamais aux retours à
-    la ligne ; le nom du locuteur en tête (« 姉: ») est retiré et une phrase de plus de MAX_SIDE caractères
-    d'un côté du mot est raccourcie. Pour une phrase répartie sur plusieurs blocs, passer le bloc élargi par
+    Cut at sentence ends (。！？), list bullets and numbers, references 【…】, never at line breaks; the speaker's
+    name at the start ("姉: ") is removed, and a sentence longer than MAX_SIDE characters on one side of the word
+    is shortened. For a sentence spread over several blocks, pass the enlarged block from
     layout.sentence_context()."""
     chars = [c.text for c in block.chars]
     breaks = _hard_breaks(block)
@@ -175,7 +175,7 @@ def sentence_parts(block: Block, offset: int, length: int) -> tuple[str, str, st
     while (start > 0 and start not in breaks and chars[start - 1] not in SENTENCE_END
            and chars[start - 1] != "】" and offset - start < SENTENCE_REACH):
         start -= 1
-    while start < offset and chars[start] in CLOSERS:   # « 」 » qui ferme la phrase précédente
+    while start < offset and chars[start] in CLOSERS:   # "」" closing the previous sentence
         start += 1
     end = offset + length
     while end < len(chars) and end not in breaks and chars[end] != "【" and end - offset < SENTENCE_REACH:
@@ -206,21 +206,21 @@ def build_note(fmt: dict, values: dict, tags: Optional[list[str]] = None, allow_
 
 @dataclass
 class AnkiResult:
-    status: str        # "added", "duplicate", "present", "absent" ou "error"
+    status: str        # "added", "duplicate", "present", "absent" or "error"
     message: str = ""
     deck: str = ""
-    source: str = ""          # type de note où le mot a été trouvé (ex. « Genki Decks »)
-    forceable: bool = False   # doublon signalé par l'index : un nouvel appui ajoute quand même
-    note_ids: list[int] = field(default_factory=list)  # notes Anki qui contiennent déjà le mot (bouton « ouvrir »)
+    source: str = ""          # note type where the word was found (e.g. "Genki Decks")
+    forceable: bool = False   # duplicate reported by the index: pressing again adds it anyway
+    note_ids: list[int] = field(default_factory=list)  # Anki notes that already contain the word ("open" button)
 
 
-# ---------------------------------------------------------------- mots déjà présents dans Anki
-# Types de note qui ne sont pas du vocabulaire (kanji isolés, kana, grammaire) : ignorés par l'index.
+# ---------------------------------------------------------------- words already in Anki
+# Note types that are not vocabulary (single kanji, kana, grammar): ignored by the index.
 SKIP_MODELS = re.compile(r"hiragana|katakana|rtk|primitive|grammar|grammaire|grammary|cloze|\bkana\b|kanji$", re.I)
 MAX_WORD_LEN = 16
-MAX_FIELD_TEXT = 40     # un champ « mot » est court ; au-delà c'est une définition, une phrase…
+MAX_FIELD_TEXT = 40     # a "word" field is short; longer, it is a definition, a sentence…
 _SPLIT = re.compile(r"[、,，/／;；・\n|]|\s{2,}")
-# Rôle d'un champ d'après son nom (exclusions d'abord) : lecture, mot, ou rien
+# Role of a field from its name (exclusions first): reading, word, or nothing
 _EXCLUDE_FIELD = re.compile(r"sent|example|exemple|phrase|meaning|sens|eng|def|back|verso|note|audio|sound|son\b|"
                             r"pitch|image|img|reverse|focus|production|uid|sort|type|url|png|gif|fran|anglais|gloss",
                             re.I)
@@ -230,7 +230,7 @@ _WORD_FIELD = re.compile(r"word|mot|expression|front|recto|vocab|kanji|japan|jap
 
 
 def field_role(name: str) -> Optional[str]:
-    """« reading », « word » ou None (champ ignoré)."""
+    """"reading", "word" or None (field ignored)."""
     if _EXCLUDE_FIELD.search(name):
         return None
     if _READING_FIELD.search(name):
@@ -241,14 +241,14 @@ def field_role(name: str) -> Optional[str]:
 
 
 def _field_text(value: str) -> str:
-    v = re.sub(r"<(rt|rp)>.*?</\1>", "", value or "", flags=re.S)  # furigana <ruby> : on garde la base
+    v = re.sub(r"<(rt|rp)>.*?</\1>", "", value or "", flags=re.S)  # <ruby> furigana: keep the base
     v = html.unescape(re.sub(r"<[^>]+>", " ", v))
     v = re.sub(r"\[sound:[^\]]*\]", "", v)
-    return re.sub(r"\s*\[[^\]]*\]", "", v)                        # furigana au format Anki 厳[きび]しい
+    return re.sub(r"\s*\[[^\]]*\]", "", v)                        # furigana in Anki's format 厳[きび]しい
 
 
 def field_words(value: str) -> list[str]:
-    """Mots japonais d'un champ Anki : sans HTML, sans furigana « 厳[きび]しい », sans parenthèses, listes éclatées."""
+    """Japanese words of an Anki field: no HTML, no "厳[きび]しい" furigana, no parentheses, lists split."""
     from .textutil import is_japanese
     v = _field_text(value)
     if len(v.strip()) > MAX_FIELD_TEXT:
@@ -265,25 +265,25 @@ def field_words(value: str) -> list[str]:
 
 
 class KnownWords:
-    """Index des mots déjà présents dans la collection Anki, quel que soit le type de note."""
+    """Index of the words already in the Anki collection, whatever the note type."""
 
     def __init__(self, anki: "AnkiClient", query: str = "deck:*") -> None:
         self.anki, self.query = anki, query
-        self.words: dict[str, str] = {}      # écriture du mot -> type de note où il apparaît
-        self.readings: dict[str, str] = {}   # lecture (kana) -> type de note
-        self.word_ids: dict[str, list[int]] = {}     # écriture -> notes qui la contiennent
+        self.words: dict[str, str] = {}      # written form -> note type it appears in
+        self.readings: dict[str, str] = {}   # reading (kana) -> note type
+        self.word_ids: dict[str, list[int]] = {}     # written form -> notes that contain it
         self.reading_ids: dict[str, list[int]] = {}  # lecture -> notes
         self.notes = 0
         self.loaded = False
         self.last_try = 0.0
-        self.last_full = 0.0                 # heure de la dernière relecture complète
-        self.seen: set[int] = set()          # notes déjà lues (relecture partielle : seulement les nouvelles)
+        self.last_full = 0.0                 # time of the last full read
+        self.seen: set[int] = set()          # notes already read (partial read: only the new ones)
         self._roles: dict[tuple[str, str], Optional[str]] = {}
 
-    FULL_EVERY_S = 3600.0   # relecture partielle entre deux relectures complètes (notes modifiées ou supprimées)
+    FULL_EVERY_S = 3600.0   # partial read between two full reads (changed or deleted notes)
 
     def refresh(self) -> int:
-        """Relit toute la collection (findNotes + notesInfo) ; renvoie le nombre de mots indexés."""
+        """Reads the whole collection (findNotes + notesInfo); returns the number of indexed words."""
         import time
         self.last_try = time.monotonic()
         ids = [int(i) for i in self.anki.invoke("findNotes", query=self.query) or []]
@@ -299,9 +299,9 @@ class KnownWords:
         return len(words)
 
     def update(self) -> int:
-        """Relecture partielle : seulement les notes apparues depuis (findNotes, puis notesInfo des nouvelles).
-        Anki ne relit plus toute la collection à chaque fois ; une relecture complète reste faite si l'index
-        manque ou date de plus d'une heure (notes modifiées ou supprimées entre-temps)."""
+        """Partial read: only the notes added since (findNotes, then notesInfo of the new ones).
+        Anki no longer reads the whole collection every time; a full read is still done if the index
+        is missing or older than an hour (notes changed or deleted in the meantime)."""
         import time
         if not self.loaded or time.monotonic() - self.last_full > self.FULL_EVERY_S:
             return self.refresh()
@@ -326,7 +326,7 @@ class KnownWords:
                 fields = sorted((note.get("fields") or {}).items(), key=lambda kv: kv[1].get("order", 0))
                 chosen = [(n, f) for n, f in fields
                           if roles.setdefault((model, n), field_role(n)) is not None]
-                if not chosen and fields:  # aucun nom reconnu : le premier champ (champ de tri habituel)
+                if not chosen and fields:  # no known name: the first field (the usual sort field)
                     roles[(model, fields[0][0])] = "word"
                     chosen = fields[:1]
                 for name, f in chosen:
@@ -347,8 +347,8 @@ class KnownWords:
                 _remember(self.reading_ids, reading, note_id)
 
     def match(self, term: str, reading: str = "", usually_kana: bool = False) -> Optional[tuple[str, list[int]]]:
-        """(type de note, notes) qui contiennent déjà ce mot, ou None. Une lecture seule ne suffit que pour
-        un mot écrit en kana ou habituellement écrit en kana (sinon かみ trouverait aussi bien 紙 que 神)."""
+        """(note type, notes) that already contain this word, or None. A reading alone is enough only for
+        a word written in kana or usually written in kana (otherwise かみ would match 紙 as well as 神)."""
         from .textutil import is_kana
         if term in self.words:
             return self.words[term], list(self.word_ids.get(term, []))
@@ -363,12 +363,12 @@ class KnownWords:
         return None
 
     def find(self, term: str, reading: str = "", usually_kana: bool = False) -> Optional[str]:
-        """Type de note qui contient déjà ce mot, ou None (voir `match`)."""
+        """Note type that already contains this word, or None (see `match`)."""
         found = self.match(term, reading, usually_kana)
         return found[0] if found else None
 
 
-MAX_NOTE_IDS = 20   # notes gardées par mot (le bouton « ouvrir » les montre toutes dans le navigateur d'Anki)
+MAX_NOTE_IDS = 20   # notes kept per word (the "open" button shows them all in Anki's browser)
 
 
 def _remember(index: dict[str, list[int]], key: str, note_id: int) -> None:
@@ -378,15 +378,15 @@ def _remember(index: dict[str, list[int]], key: str, note_id: int) -> None:
 
 
 def _esc(text: str) -> str:
-    """Échappe <, > et & (les apostrophes restent lisibles dans le HTML stocké par Anki)."""
+    """Escapes <, > and & (apostrophes stay readable in the HTML Anki stores)."""
     return html.escape(text, quote=False)
 
 
-OCR_FORMAT = "ukiyomi"            # notre type de note minimaliste (voir anki_model.py)
+OCR_FORMAT = "ukiyomi"            # our minimal note type (see anki_model.py)
 FALLBACK_DECK = "Ukiyomi"
 
 
-# ---------------------------------------------------------------- champs du type de note Ukiyomi
+# ---------------------------------------------------------------- fields of the Ukiyomi note type
 def meaning_html(senses, max_senses: int = 3, max_glosses: int = 3) -> str:
     rows = []
     for s in senses[:max_senses]:
@@ -409,7 +409,7 @@ def second_text(senses, limit: int = 3) -> str:
 
 
 def kanji_html(kanji: list[dict], max_meanings: int = 3) -> str:
-    """Une tuile par kanji : caractère, sens (KANJIDIC), lectures on / kun."""
+    """One tile per kanji: character, meanings (KANJIDIC), on / kun readings."""
     tiles = []
     for k in kanji:
         ch = k.get("character", "")
@@ -424,8 +424,8 @@ def kanji_html(kanji: list[dict], max_meanings: int = 3) -> str:
 
 def ocr_fields(entry: dict, furigana: str, sentence: tuple[str, str, str], kanji: list[dict],
                jlpt_level: Optional[int], dictionaries: tuple[str, str] = ("", "")) -> dict[str, str]:
-    """Champs d'une note Ukiyomi à partir de l'entrée Yomitan affichée et de la phrase lue à l'écran.
-    `dictionaries` : (principal, secours) choisis dans les réglages, comme sur la fiche."""
+    """Fields of an Ukiyomi note from the Yomitan entry shown and the sentence read on screen.
+    `dictionaries`: (main, backup) chosen in the settings, as on the card."""
     from .card import first_example, split_dictionaries
     from .yomitan import frequency_rank
     hw = (entry.get("headwords") or [{}])[0]
@@ -436,7 +436,7 @@ def ocr_fields(entry: dict, furigana: str, sentence: tuple[str, str, str], kanji
     prefix, body, suffix = sentence
     ex = first_example(main)
     rank, freq_dict = frequency_rank(entry)
-    # tout texte venu d'un dictionnaire importé ou de l'écran est échappé : Anki affiche les champs en HTML
+    # all text from an imported dictionary or from the screen is escaped: Anki shows fields as HTML
     return {
         "Word": _esc(term),
         "Reading": _esc(reading) if reading != term else "",
@@ -454,7 +454,7 @@ def ocr_fields(entry: dict, furigana: str, sentence: tuple[str, str, str], kanji
 
 
 class AnkiAdder:
-    """Construit et ajoute la carte du mot affiché : type de note Ukiyomi (par défaut) ou modèle de Yomitan."""
+    """Builds and adds the card of the word shown: Ukiyomi note type (default) or a Yomitan card format."""
 
     def __init__(self, yomitan: YomitanClient, anki: Optional[AnkiClient] = None,
                  format_name: str = OCR_FORMAT, deck: str = "", known_query: str = "deck:*") -> None:
@@ -462,19 +462,19 @@ class AnkiAdder:
         self.anki = anki or AnkiClient()
         self.format_name = format_name
         self.deck = deck
-        self.dictionaries: tuple[str, str] = ("", "")   # dictionnaires de la fiche (réglages)
+        self.dictionaries: tuple[str, str] = ("", "")   # card dictionaries (settings)
         self.known = KnownWords(self.anki, known_query)
         self._formats: Optional[list[dict]] = None
         self._model_ready = False
         self._decks_ready: set[str] = set()
-        self.second_field = "Meaning2"   # champ de la seconde langue du type de note (ancien nom : MeaningFR)
-        self._model_names: Optional[tuple[float, list[str]]] = None   # (heure, types de note d'Anki)
+        self.second_field = "Meaning2"   # second-language field of the note type (old name: MeaningFR)
+        self._model_names: Optional[tuple[float, list[str]]] = None   # (time, Anki note types)
         from .anki_model import MODEL_NAME
-        self.model_name = MODEL_NAME  # nom du type de note dans Anki (ancien nom tant qu'il n'est pas renommé)
-        self._audio = False           # prononciation (JapanesePod101) dans le champ Audio de la note Ukiyomi
-        self._audio_refused = False   # Anki n'a pas ajouté le champ Audio (question refusée) : pas de nouvel essai
+        self.model_name = MODEL_NAME  # name of the note type in Anki (the old name until it is renamed)
+        self._audio = False           # pronunciation (JapanesePod101) in the Audio field of the Ukiyomi note
+        self._audio_refused = False   # Anki did not add the Audio field (question declined): no new attempt
         self.has_audio_field = False
-        # message pour l'utilisateur pendant un ajout (appelé depuis le fil d'Anki) : Anki pose une question…
+        # message for the user during an addition (called from Anki's thread): Anki asks a question…
         self.notice: Optional[Callable[[str], None]] = None
 
     @property
@@ -484,15 +484,15 @@ class AnkiAdder:
     @audio.setter
     def audio(self, on: bool) -> None:
         if on and not self._audio:
-            self._model_ready = False        # le champ Audio sera ajouté (ou vérifié) au prochain ajout
+            self._model_ready = False        # the Audio field will be added (or checked) at the next addition
             self._audio_refused = False
         self._audio = bool(on)
 
-    MODEL_NAMES_TTL = 300.0   # liste des types de note gardée 5 min (sinon redemandée à chaque mot survolé)
+    MODEL_NAMES_TTL = 300.0   # list of note types kept 5 min (otherwise asked again for each hovered word)
 
     def _find_model(self, names: Optional[list[str]] = None, cached: bool = False) -> list[str]:
-        """Met à jour self.model_name d'après les types de note d'Anki ; renvoie leur liste. Avec `cached`, la
-        liste lue il y a moins de 5 minutes sert encore."""
+        """Updates self.model_name from Anki's note types; returns their list. With `cached`, the
+        list read less than 5 minutes ago is reused."""
         import time
         from .anki_model import model_name
         if names is None and cached and self._model_names is not None \
@@ -504,21 +504,21 @@ class AnkiAdder:
         self.model_name = model_name(names)
         return list(names)
 
-    # -------------------------------------------------------- mots déjà présents (tous types de note)
+    # -------------------------------------------------------- words already there (any note type)
     def refresh_known(self, force: bool = False, partial: bool = False) -> Optional[int]:
-        """(Re)construit l'index des mots connus ; sans `force`, seulement s'il manque (nouvel essai après 60 s).
-        `partial` : seulement les notes apparues depuis la dernière lecture (voir KnownWords.update)."""
+        """(Re)builds the index of known words; without `force`, only if it is missing (new attempt after 60 s).
+        `partial`: only the notes added since the last read (see KnownWords.update)."""
         import time
         if not force and (self.known.loaded or time.monotonic() - self.known.last_try < 60):
             return None
         try:
             return self.known.update() if partial else self.known.refresh()
-        except Exception:  # noqa: BLE001 — Anki fermé, réponse inattendue… : l'index reste facultatif
+        except Exception:  # noqa: BLE001 — Anki closed, unexpected answer…: the index stays optional
             return None
 
     @staticmethod
     def word_of(entries: Optional[list[dict]]) -> tuple[str, str, bool]:
-        """(mot, lecture, habituellement en kana) de la première entrée Yomitan."""
+        """(word, reading, usually in kana) of the first Yomitan entry."""
         if not entries:
             return "", "", False
         from .card import split_dictionaries
@@ -527,17 +527,17 @@ class AnkiAdder:
         return hw.get("term", ""), hw.get("reading", ""), bool(main and main[0].usually_kana)
 
     def known_match(self, term: str, reading: str = "", usually_kana: bool = False) -> Optional[tuple[str, list[int]]]:
-        """(type de note, notes) si le mot est déjà dans les paquets surveillés (réglage « mots déjà connus »)."""
+        """(note type, notes) if the word is already in the watched decks ("already known words" setting)."""
         self.refresh_known()
         return self.known.match(term, reading, usually_kana) if self.known.loaded and term else None
 
     @property
     def duplicate_deck(self) -> Optional[str]:
-        """Paquet où chercher les doublons : celui des mots déjà connus s'il n'y en a qu'un (sinon la collection)."""
+        """Deck to search for duplicates: the one of the known words if there is only one (otherwise the collection)."""
         return scope_deck(self.known.query)
 
     def note_options(self) -> dict:
-        """Options d'ajout : pas de doublon, cherché dans le même paquet que les mots déjà connus."""
+        """Adding options: no duplicate, searched in the same deck as the known words."""
         deck = self.duplicate_deck
         if not deck:
             return {"allowDuplicate": False, "duplicateScope": "collection"}
@@ -545,7 +545,7 @@ class AnkiAdder:
                 "duplicateScopeOptions": {"deckName": deck, "checkChildren": True, "checkAllModels": False}}
 
     def find_note_ids(self, model: str, field_name: str, value: str) -> list[int]:
-        """Notes d'un type donné dont un champ vaut exactement `value` (pour le bouton « ouvrir dans Anki »)."""
+        """Notes of a given type with a field equal to `value` (for the "open in Anki" button)."""
         if not value or not field_name:
             return []
         query = f'"note:{search_text(model)}" "{search_text(field_name)}:{search_text(value)}"'
@@ -553,21 +553,21 @@ class AnkiAdder:
             query += f' "deck:{search_text(self.duplicate_deck)}"'
         try:
             return [int(i) for i in (self.anki.invoke("findNotes", query=query) or [])][:MAX_NOTE_IDS]
-        except Exception:  # noqa: BLE001 — Anki fermé, faux client des tests… : pas de bouton, rien de plus
+        except Exception:  # noqa: BLE001 — Anki closed, fake test client…: no button, nothing more
             return []
 
     def open_in_anki(self, note_ids: list[int]) -> int:
-        """Montre ces notes dans le navigateur d'Anki ; renvoie le nombre de cartes trouvées (0 : note supprimée)."""
+        """Shows these notes in Anki's browser; returns the number of cards found (0: note deleted)."""
         return self.anki.browse(note_ids)
 
     @property
     def own_model(self) -> bool:
-        """Type de note Ukiyomi : choisi dans les réglages, ou toujours avec le dictionnaire intégré (les
-        modèles de carte de Yomitan n'existent pas sans Yomitan)."""
+        """Ukiyomi note type: chosen in the settings, or always with the built-in dictionary (Yomitan's
+        card formats do not exist without Yomitan)."""
         return self.format_name == OCR_FORMAT or bool(getattr(self.yomitan, "builtin", False))
 
     def forget_formats(self) -> None:
-        """Source du dictionnaire changée : modèles de carte à relire."""
+        """Dictionary source changed: card formats to read again."""
         self._formats = None
 
     def formats(self, refresh: bool = False) -> list[dict]:
@@ -591,7 +591,7 @@ class AnkiAdder:
 
     def _ocr_note(self, fields: dict[str, str]) -> dict:
         from .anki_model import SECOND_FIELD
-        if self.second_field != SECOND_FIELD and SECOND_FIELD in fields:   # ancien nom « MeaningFR »
+        if self.second_field != SECOND_FIELD and SECOND_FIELD in fields:   # old name "MeaningFR"
             fields = {(self.second_field if k == SECOND_FIELD else k): v for k, v in fields.items()}
         return {"deckName": self.target_deck(), "modelName": self.model_name, "fields": fields,
                 "tags": list(DEFAULT_TAGS), "options": self.note_options()}
@@ -606,7 +606,7 @@ class AnkiAdder:
             except AnkiError as e:
                 if not audio:
                     raise
-                # question d'Anki refusée ou restée sans réponse : la note reste telle quelle, sans audio
+                # Anki's question declined or left unanswered: the note stays as it is, without audio
                 log.warning("champ Audio non ajouté au type de note : %s", e)
                 self._audio_refused = True
                 self._tell(tr("Anki did not add the Audio field to the Ukiyomi note type: cards are added without "
@@ -615,14 +615,14 @@ class AnkiAdder:
             have = self.anki.invoke("modelFieldNames", modelName=self.model_name) or []
             self.second_field = second_field(have)
             self.has_audio_field = AUDIO_FIELD in have
-            self._model_names = None   # le type de note vient peut-être d'être créé : liste à relire
+            self._model_names = None   # the note type may have just been created: list to read again
             self._model_ready = True
 
     def _tell(self, text: str) -> None:
         if self.notice is not None:
             try:
                 self.notice(text)
-            except Exception:  # noqa: BLE001 — un message manqué n'empêche pas l'ajout
+            except Exception:  # noqa: BLE001 — a missed message does not prevent the add
                 pass
 
     def _before_audio_field(self) -> None:
@@ -630,15 +630,15 @@ class AnkiAdder:
                       "confirm it (a full sync follows): answer in the Anki window."))
 
     def add_word_audio(self, fields: dict[str, str]) -> None:
-        """Prononciation du mot (JapanesePod101) dans le champ Audio, si le type de note l'a ; rien si le mot n'a pas
-        d'enregistrement ou si Internet ne répond pas."""
+        """Pronunciation of the word (JapanesePod101) in the Audio field, if the note type has it; nothing if the word has
+        no recording or if the internet does not answer."""
         if not (self.audio and self.has_audio_field):
             return
         from .anki_model import AUDIO_FIELD
         from .audio import media_filename, word_audio
         term = fields.get("Word", "")
         reading = fields.get("Reading", "") or term
-        data = word_audio(term, reading)[1]   # déjà écouté avec ▶ : pas de second téléchargement
+        data = word_audio(term, reading)[1]   # already heard with ▶: no second download
         if data is None:
             return
         name = media_filename(term, reading)
@@ -646,8 +646,8 @@ class AnkiAdder:
         fields[AUDIO_FIELD] = f"[sound:{name}]"
 
     def probe(self, term: str, reading: str, usually_kana: bool = False) -> AnkiResult:
-        """Le mot est-il déjà dans Anki ? D'abord l'index de toute la collection (tous types de note),
-        puis le contrôle de doublon d'Anki sur le premier champ du type de note utilisé."""
+        """Is the word already in Anki? First the index of the whole collection (all note types),
+        then Anki's duplicate check on the first field of the note type used."""
         found = self.known_match(term, reading, usually_kana)
         if found:
             return AnkiResult("present", source=found[0], note_ids=found[1])
@@ -667,7 +667,7 @@ class AnkiAdder:
             first = next(iter(fields.values()), "")
             template = first.get("value", "") if isinstance(first, dict) else str(first)
             if set(MARKER.findall(template)) - {"expression", "reading"}:
-                return AnkiResult("absent")  # premier champ trop complexe pour un contrôle rapide
+                return AnkiResult("absent")  # first field too complex for a quick check
             values = {"expression": term, "reading": reading}
             note = build_note({**fmt, "fields": {k: (template if i == 0 else "") for i, k in enumerate(fields)}}, values)
             note["options"] = self.note_options()
@@ -678,14 +678,14 @@ class AnkiAdder:
             return AnkiResult("error", str(e))
 
     def _first_field_ids(self, note: dict) -> list[int]:
-        """Notes qui ont déjà le même premier champ que `note` (le doublon qu'Anki a refusé)."""
+        """Notes that already have the same first field as `note` (the duplicate Anki refused)."""
         name, value = next(iter((note.get("fields") or {}).items()), ("", ""))
         return self.find_note_ids(note.get("modelName", ""), name, value)
 
     def add(self, lookup_text: str, block: Block, offset: int, length: int,
             entries: Optional[list[dict]] = None, force: bool = False) -> AnkiResult:
-        """Ajoute la carte. Sans `force`, refuse un mot déjà présent dans la collection (résultat « duplicate »
-        avec forceable=True : un second appel avec force=True l'ajoute quand même)."""
+        """Adds the card. Without `force`, refuses a word already in the collection (result "duplicate"
+        with forceable=True: a second call with force=True adds it anyway)."""
         term, reading, uk = self.word_of(entries)
         if not force:
             found = self.known_match(term, reading, uk)
@@ -707,7 +707,7 @@ class AnkiAdder:
             res = self.yomitan.anki_fields(lookup_text, asked, include_media=media) if asked else {"fields": [{}]}
             values = dict((res.get("fields") or [{}])[0])
             prefix, body, suffix = sentence_parts(block, offset, length)
-            # texte lu à l'écran, échappé comme Yomitan le fait pour ses propres marqueurs
+            # text read on screen, escaped as Yomitan does for its own markers
             values.update({"cloze-prefix": _esc(prefix), "cloze-body": _esc(body), "cloze-suffix": _esc(suffix),
                            "sentence": _esc(prefix + body + suffix)})
             for m in (res.get("audioMedia") or []) + (res.get("dictionaryMedia") or []):
@@ -747,12 +747,12 @@ class AnkiAdder:
         try:
             self.ensure_model()
             note = self._ocr_note(self.build_own_fields(lookup_text, block, offset, length, entries))
-            if note["deckName"] not in self._decks_ready:   # paquet « Ukiyomi » d'un nouvel utilisateur : créé
-                self.anki.invoke("createDeck", deck=note["deckName"])   # (sans effet s'il existe déjà)
+            if note["deckName"] not in self._decks_ready:   # "Ukiyomi" deck of a new user: created
+                self.anki.invoke("createDeck", deck=note["deckName"])   # (no effect if it already exists)
                 self._decks_ready.add(note["deckName"])
             if not self.anki.can_add(note):
                 return AnkiResult("duplicate", deck=note["deckName"], note_ids=self._first_field_ids(note))
-            self.add_word_audio(note["fields"])   # seulement pour une carte qui va vraiment être ajoutée
+            self.add_word_audio(note["fields"])   # only for a card that will really be added
             nid = self.anki.add_note(note)
             return AnkiResult("added", deck=note["deckName"], note_ids=[nid] if nid else [])
         except (AnkiError, YomitanError) as e:
