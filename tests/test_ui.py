@@ -232,5 +232,31 @@ def test_card_popup_measures_unfolded_card():
     unfolded = card_html([entry], kanji_links=True, kanji={c: KANJI_PLACEHOLDER for c in "食事"})
     popup.set_card(folded, unfolded=unfolded)
     assert popup.room > popup.height() + 30          # deux lignes de kanji en plus
+    # marge de sécurité : plus haut que la fiche dépliée mesurée (vrais kanji aux sens plus longs)
+    popup.set_card(unfolded)
+    assert popup.room == 0
+    popup.set_card(folded, unfolded=unfolded)
+    assert popup.room >= popup.height() * 1.15 or popup.room >= popup.height() + 40
     popup.set_card(folded)
     assert popup.room == 0
+
+
+def test_popup_stays_out_of_the_taskbar():
+    """Barre des tâches en bas : la place sous le mot se compte sans elle, la fiche ne passe pas dessous."""
+    from PySide6.QtCore import QRectF
+    from PySide6.QtWidgets import QApplication
+
+    from ukiyomi.overlay import Overlay
+    QApplication.instance() or QApplication([])
+    ov = Overlay(exclude_capture=False)
+    ov.resize(1000, 800)
+    ov._usable = QRectF(0, 0, 1000, 752)              # barre des tâches de 48 px
+    ov.popup.set_card("<div>x</div>")
+    ov.popup.resize(300, 200)
+    ov.popup.room = 220
+    ov._rect = lambda chars: QRectF(100, 500, 60, 30)  # mot à 530 : 538 + 220 > 752 - 4, mais < 800
+    ov.span, ov.vertical = [object()], False
+    r = ov.popup_rect()
+    assert r.bottom() <= 500                          # au-dessus du mot, pas sous la barre des tâches
+    ov._usable = None
+    assert ov.popup_rect().top() == 538               # écran entier : la fiche tiendrait dessous

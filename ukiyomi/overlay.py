@@ -25,6 +25,9 @@ from .native import exclude_from_capture, keep_passive
 POPUP_WIDTH = 420
 POPUP_PAD = 10
 POPUP_GAP = 8
+# place à prévoir sous le mot pour la fiche dépliée (section des kanji) : hauteur mesurée × ROOM_FACTOR
+# + ROOM_EXTRA pixels (× taille du texte), pour les kanji aux lectures ou aux sens plus longs que prévu
+ROOM_FACTOR, ROOM_EXTRA = 1.15, 40
 SPAN_FILL = QColor(255, 196, 0, 70)
 SPAN_EDGE = QColor(255, 170, 0, 230)
 SELECT_FILL = QColor(80, 160, 255, 70)     # sélection à copier (Alt) : bleu, la recherche (Maj) reste jaune
@@ -127,7 +130,7 @@ def place_popup(anchor: QRectF, size: QSizeF, area: QRectF, vertical: bool, room
     else:
         x = anchor.left()
         y = anchor.bottom() + POPUP_GAP
-        if y + max(h, room) > area.bottom():
+        if y + max(h, room) > area.bottom() - 4:
             y = anchor.top() - POPUP_GAP - h
     x = min(max(x, area.left() + 4), area.right() - w - 4)
     y = min(max(y, area.top() + 4), area.bottom() - h - 4)
@@ -219,7 +222,10 @@ class CardPopup(QWidget):
             self._add_icons(doc)
             doc.setHtml(styled_card(unfolded, self.scale, self.theme))
             doc.setTextWidth(inner)
-            self.room = int(math.ceil(doc.size().height())) + 2 + 2 * POPUP_PAD
+            # marge de sécurité : les vrais kanji ont souvent plus de lectures ou des sens plus longs que les
+            # lectures factices mesurées ici (une ligne de plus par kanji, ou « reading of the whole word »)
+            measured = math.ceil(doc.size().height()) + 2 + 2 * POPUP_PAD
+            self.room = int(measured * ROOM_FACTOR + ROOM_EXTRA * self.scale)
         self._add_icons(self.view.document())
         self.view.setHtml(styled_card(html, self.scale, self.theme))
         self.view.document().setTextWidth(inner)
@@ -338,6 +344,10 @@ class Overlay(QWidget):
         # se met dessous, sinon il serait caché
         screen = QGuiApplication.screenAt(geometry.center())
         self._top_inset = max(0, screen.availableGeometry().top() - geometry.top()) if screen else 0
+        # partie de l'écran que la fiche peut occuper : sans la barre des tâches (ni la barre des menus du Mac),
+        # qui la cacherait. Dans le repère du calque.
+        avail = screen.availableGeometry().intersected(geometry) if screen else geometry
+        self._usable = QRectF(avail.translated(-geometry.topLeft())) if not avail.isEmpty() else None
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
@@ -474,7 +484,11 @@ class Overlay(QWidget):
         if not anchor_chars:
             return None
         size = QSizeF(self.popup.size())
-        pos = place_popup(self._rect(anchor_chars), size, QRectF(self.rect()), self.vertical, self.popup.room)
+        area = QRectF(self.rect())
+        usable = getattr(self, "_usable", None)
+        if usable is not None and usable.width() >= size.width() + 8 and usable.height() >= size.height() + 8:
+            area = usable
+        pos = place_popup(self._rect(anchor_chars), size, area, self.vertical, self.popup.room)
         return QRectF(pos, size)
 
     def render_all(self, painter: QPainter) -> None:
