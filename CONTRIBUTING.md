@@ -19,6 +19,10 @@ py -3.11 -m venv .venv
 .venv\Scripts\python -m ukiyomi run
 ```
 
+Already using the installed Ukiyomi? Quit it, then double-click **`tools\run_from_source.bat`** to try your
+changes: it starts `ukiyomi run --dev`, which leaves the installed app's "start with Windows" entry and Start
+menu shortcut alone. Quit it and start the installed Ukiyomi again when you are done.
+
 macOS 13 Ventura or later, Python 3.11 or later:
 
 ```

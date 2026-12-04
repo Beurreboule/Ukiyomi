@@ -99,7 +99,8 @@ def cmd_lookup(args) -> None:
 
 def cmd_run(args) -> None:
     from .app import run
-    sys.exit(run(selftest=args.selftest or bool(args.selftest_image), image=args.selftest_image))
+    sys.exit(run(selftest=args.selftest or bool(args.selftest_image), image=args.selftest_image,
+                 dev=args.dev))
 
 
 def cmd_demo(args) -> None:
@@ -191,6 +192,9 @@ def main(argv=None) -> None:
     sp = sub.add_parser("run", help="start the application (icon next to the clock or in the Mac menu bar, Alt+S)")
     sp.add_argument("--selftest", action="store_true", help="read the screen, look up a word, then quit")
     sp.add_argument("--selftest-image", help="same, showing this image full screen first")
+    sp.add_argument("--dev", action="store_true",
+                    help="test run from source: leave the autostart entry and the Start menu shortcut "
+                         "to the installed Ukiyomi")
     sp.set_defaults(func=cmd_run)
 
     sp = sub.add_parser("demo", help="render the overlay on an image for hovered points (PNG)")

@@ -785,7 +785,8 @@ class App:
             self.adder.known.query = new.anki_known_query
             self.anki_pool.submit(self._refresh_known, True)
         try:
-            set_autostart(autostart)
+            if not getattr(self, "dev", False):   # essai depuis les sources : l'Ukiyomi installé garde son entrée
+                set_autostart(autostart)
         except OSError as e:
             text = (tr("Opening at login not changed: {error}") if IS_MAC
                     else tr("Start with Windows not changed: {error}"))
@@ -1849,7 +1850,9 @@ def render_demo(image_path: str, points: list[tuple[float, float]], out_prefix: 
     return outputs
 
 
-def run(selftest: bool = False, image: Optional[str] = None) -> int:
+def run(selftest: bool = False, image: Optional[str] = None, dev: bool = False) -> int:
+    """`dev` : essai depuis les sources (tools/run_from_source.bat) : le démarrage avec Windows et le raccourci du
+    menu Démarrer restent à l'Ukiyomi installé."""
     setup_logging()
     try:   # avant tout usage de CONFIG_DIR (raccourci du menu Démarrer, curseurs masqués)
         if migrate_config():
@@ -1866,7 +1869,7 @@ def run(selftest: bool = False, image: Optional[str] = None) -> int:
                                 tr("Ukiyomi is already running: its icon (a lantern) is in the menu bar.") if IS_MAC
                                 else tr("Ukiyomi is already running: its icon (a lantern) is next to the clock."))
         return 0
-    if not selftest:
+    if not selftest and not dev:
         try:
             refresh_autostart()  # démarrage avec Windows : chemin à jour si le dossier a été renommé
         except OSError as e:
@@ -1877,7 +1880,7 @@ def run(selftest: bool = False, image: Optional[str] = None) -> int:
         from .runtime import app_command, app_dir
         from .native import ensure_identity
         target, arguments = app_command("run")
-        fresh = ensure_identity(app_dir(), target, CONFIG_DIR / "raccourci_menu.json", arguments=arguments,
+        fresh = not dev and ensure_identity(app_dir(), target, CONFIG_DIR / "raccourci_menu.json", arguments=arguments,
                                 icon=ICO_FILE)
         if fresh:
             log.info("raccourci Ukiyomi créé dans le menu Démarrer")
@@ -1886,6 +1889,7 @@ def run(selftest: bool = False, image: Optional[str] = None) -> int:
     settings = Settings.load()
     log.info("langue de l'interface : %s", set_language(settings.language))
     app = App(settings)
+    app.dev = dev
     if fresh:
         app.toaster = Toaster(fresh=True)   # Windows le découvre en quelques secondes : bulles en attendant
     if selftest:
