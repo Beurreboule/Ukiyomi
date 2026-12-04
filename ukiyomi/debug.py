@@ -1,4 +1,4 @@
-"""Image de contrôle : blocs, lignes, caractères et furigana dessinés sur la capture."""
+"""Check image: blocks, lines, characters and furigana drawn over the capture."""
 from __future__ import annotations
 
 from PIL import Image, ImageDraw, ImageFont

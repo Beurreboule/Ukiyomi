@@ -1,3 +1,3 @@
-"""Ukiyomi : OCR de l'écran à la demande, survol du texte japonais et recherche via Yomitan."""
+"""Ukiyomi: on-demand screen OCR, hover lookups of Japanese text, through Yomitan or a built-in dictionary."""
 
 __version__ = "1.0.0"

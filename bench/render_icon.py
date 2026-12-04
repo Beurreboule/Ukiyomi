@@ -1,10 +1,10 @@
-"""Images de l'icône d'Ukiyomi à partir du dessin assets/ukiyomi.svg, rendu par Microsoft Edge (avec la police
-Kaisei Decol de Google Fonts, comme sur la planche des logos).
+"""Images of Ukiyomi's icon from the drawing assets/ukiyomi.svg, rendered by Microsoft Edge (with Google Fonts'
+Kaisei Decol font, as on the logo sheet).
 
     .venv/Scripts/python.exe bench/render_icon.py
-    ->  assets/ukiyomi.ico (une image nette par taille, 16 à 256 px) et assets/ukiyomi_512.png
+    ->  assets/ukiyomi.ico (one sharp image per size, 16 to 256 px) and assets/ukiyomi_512.png
 
-Le fond transparent est retrouvé en rendant l'icône deux fois, sur fond blanc puis sur fond noir.
+The transparent background is recovered by rendering the icon twice, on a white then on a black background.
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def page(svg: str, background: str) -> str:
 
 def shoot(html: Path, out: Path, width: int, height: int) -> np.ndarray:
     edge = next(p for p in EDGES if p.exists())
-    for attempt in range(3):  # le tout premier lancement d'Edge sans profil échoue parfois
+    for attempt in range(3):  # the very first launch of Edge without a profile sometimes fails
         profile = Path(tempfile.mkdtemp(prefix="edge_"))
         subprocess.run([str(edge), "--headless=new", "--disable-gpu", "--hide-scrollbars",
                         "--force-device-scale-factor=1", f"--window-size={width},{height}",

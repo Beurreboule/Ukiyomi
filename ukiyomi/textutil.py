@@ -1,4 +1,4 @@
-"""Classification des caractères japonais."""
+"""Classification of Japanese characters."""
 from __future__ import annotations
 
 import unicodedata
@@ -28,7 +28,7 @@ def is_japanese(ch: str) -> bool:
 
 
 def is_fullwidth(ch: str) -> bool:
-    """Caractère qui occupe une case entière : kanji, kana, ponctuation japonaise, formes pleine largeur."""
+    """Character that takes a whole cell: kanji, kana, Japanese punctuation, full-width forms."""
     o = ord(ch) if ch else 0
     return is_japanese(ch) or 0x3000 <= o <= 0x303F or 0xFF01 <= o <= 0xFF60
 
@@ -42,7 +42,7 @@ def is_latin_alnum(ch: str) -> bool:
 
 
 def kana_ratio(text: str) -> float:
-    """Part de kana parmi les caractères qui ne sont pas de la ponctuation."""
+    """Share of kana among the characters that are not punctuation."""
     letters = [c for c in text if not is_punct(c)]
     if not letters:
         return 0.0

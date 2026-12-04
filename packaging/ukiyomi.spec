@@ -1,9 +1,9 @@
-# Recette PyInstaller : construit dist/Ukiyomi/ (Ukiyomi.exe, ukiyomi-bridge.exe et leurs bibliothèques).
+# PyInstaller recipe: builds dist/Ukiyomi/ (Ukiyomi.exe, ukiyomi-bridge.exe and their libraries).
 #
 #     .venv\Scripts\python -m PyInstaller packaging\ukiyomi.spec --noconfirm
 #
-# Un dossier plutôt qu'un seul fichier : démarrage rapide, et les fichiers de Qt (LGPL) restent remplaçables.
-# Les fichiers OneOCR ne sont pas inclus : chaque utilisateur les copie depuis son propre Outil Capture.
+# A folder rather than a single file: fast startup, and Qt's files (LGPL) stay replaceable.
+# OneOCR's files are not included: each user copies them from their own Snipping Tool.
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_submodules
@@ -19,14 +19,14 @@ datas = [
     (str(ROOT / "LICENSE"), "."),
     (str(ROOT / "THIRD_PARTY.md"), "."),
 ]
-hidden = collect_submodules("winrt") + ["oneocr"] + collect_submodules("ukiyomi.native.windows")   # chargés à la demande (native/__init__.py)
+hidden = collect_submodules("winrt") + ["oneocr"] + collect_submodules("ukiyomi.native.windows")   # loaded on demand (native/__init__.py)
 excludes = ["tkinter", "owocr", "torch", "matplotlib", "pytest", "PyInstaller",
-            "PySide6.QtNetwork"]   # Ukiyomi parle à Yomitan et Anki avec Python, pas avec Qt
+            "PySide6.QtNetwork"]   # Ukiyomi talks to Yomitan and Anki with Python, not with Qt
 
 
 def useless(dest: str) -> bool:
-    """Fichiers dont Ukiyomi ne se sert jamais (environ 35 Mo) : OpenGL logiciel (l'interface n'utilise pas
-    OpenGL), décodeur AVIF de Pillow, réseau et TLS de Qt, traductions de Qt autres que celles des boutons."""
+    """Files Ukiyomi never uses (about 35 MB): software OpenGL (the interface does not use
+    OpenGL), Pillow's AVIF decoder, Qt's network and TLS, Qt translations other than the buttons' ones."""
     d = dest.replace("\\", "/").lower()
     name = d.rsplit("/", 1)[-1]
     if name in ("opengl32sw.dll", "qt6network.dll") or name.startswith(("_avif.", "libcrypto-1_1", "libssl-1_1")):
@@ -42,7 +42,7 @@ app.binaries = [entry for entry in app.binaries if not useless(entry[0])]
 app.datas = [entry for entry in app.datas if not useless(entry[0])]
 bridge = Analysis([str(ROOT / "packaging" / "bridge_main.py")], pathex=[str(ROOT)], excludes=excludes + ["PySide6"],
                   hiddenimports=["ukiyomi.native.windows.browsers",    # --uninstall
-                                  "ukiyomi.native.windows.system"])     # dossiers (journal du pont)
+                                  "ukiyomi.native.windows.system"])     # folders (bridge log)
 MERGE((app, "app_main", "Ukiyomi"), (bridge, "bridge_main", "ukiyomi-bridge"))
 
 app_exe = EXE(PYZ(app.pure), app.scripts, [], exclude_binaries=True, name="Ukiyomi", icon=ICON, console=False,

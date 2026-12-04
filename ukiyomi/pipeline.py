@@ -1,4 +1,4 @@
-"""Enchaînement capture -> OCR -> mise en page."""
+"""Sequence capture -> OCR -> layout."""
 from __future__ import annotations
 
 import time
@@ -16,7 +16,7 @@ def ocr_image(image: Image.Image, engine: OcrEngine, origin: tuple[int, int] = (
     t = time.perf_counter()
     raw = engine.recognize(image)
     ms = (time.perf_counter() - t) * 1000
-    # cases recalées sur l'encre, sauf pour un moteur dont les cadres tombent déjà juste (Live Text sur Mac)
+    # cells snapped to the ink, except for an engine whose boxes are already accurate (Live Text on Mac)
     snap = getattr(engine, "snap_to_ink", True)
     return build_page(raw, image.width, image.height, origin, engine.name, ms, image=image if snap else None)
 

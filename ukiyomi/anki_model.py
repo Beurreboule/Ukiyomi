@@ -1,21 +1,22 @@
-"""Type de note Anki « Ukiyomi » : carte minimaliste (mot, sens, phrase rencontrée, kanji).
+"""Anki note type "Ukiyomi": a minimal card (word, meanings, sentence met, kanji).
 
-Recto : le mot en grand et la phrase où il a été rencontré (mot en gras).
-Verso : le mot avec furigana, sa prononciation (champ Audio, facultatif), niveau JLPT / fréquence, sens anglais, seconde langue discrète, la phrase
-(ou un exemple du dictionnaire à défaut), puis une tuile par kanji avec son sens et ses lectures.
-Le premier champ (Word) sert au contrôle des doublons d'Anki.
+Front: the word, large, and the sentence it was met in (word in bold).
+Back: the word with furigana, its pronunciation (Audio field, optional), JLPT level / frequency, English meanings,
+a discreet second-language line, the sentence (or a dictionary example otherwise), then one tile per kanji with
+its meanings and readings.
+The first field (Word) is used by Anki's duplicate check.
 """
 from __future__ import annotations
 
 MODEL_NAME = "Ukiyomi"
-LEGACY_MODEL_NAMES = ("OCR_jpn",)  # nom d'avant Ukiyomi : encore utilisé tant qu'il n'est pas renommé dans Anki
-VERSION_MARK = "/* Ukiyomi note type v2 */"  # à incrémenter à chaque changement de FRONT, BACK ou CSS
-SECOND_FIELD = "Meaning2"           # sens dans une seconde langue (facultatif : dictionnaire choisi dans les réglages)
-LEGACY_SECOND_FIELDS = ("MeaningFR",)  # ancien nom : gardé tel quel dans les collections qui l'ont déjà
+LEGACY_MODEL_NAMES = ("OCR_jpn",)  # name before Ukiyomi: still used until it is renamed in Anki
+VERSION_MARK = "/* Ukiyomi note type v2 */"  # to increase at each change of FRONT, BACK or CSS
+SECOND_FIELD = "Meaning2"           # meanings in a second language (optional: dictionary chosen in the settings)
+LEGACY_SECOND_FIELDS = ("MeaningFR",)  # old name: kept as is in collections that already have it
 FIELDS = ["Word", "Reading", "Furigana", "Meaning", SECOND_FIELD, "Sentence", "Example",
           "Kanji", "JLPT", "Frequency", "Info"]
-# prononciation (« [sound:…] ») : champ ajouté seulement quand l'audio est activé, car ajouter un champ à un type de
-# note existant oblige Anki à une synchronisation complète (il le fait confirmer)
+# pronunciation ("[sound:…]"): field added only when audio is on, because adding a field to an existing note
+# type forces Anki into a full sync (it asks to confirm)
 AUDIO_FIELD = "Audio"
 CARD_NAME = "Recognition"
 
@@ -83,8 +84,8 @@ CSS = VERSION_MARK + """
 
 
 def model_name(names) -> str:
-    """Nom du type de note dans cette collection : « Ukiyomi », ou son ancien nom (« OCR_jpn ») tant qu'il n'a
-    pas été renommé dans Anki. Renommer un type de note ne change ni ses notes ni leur planning."""
+    """Name of the note type in this collection: "Ukiyomi", or its old name ("OCR_jpn") until it has
+    been renamed in Anki. Renaming a note type changes neither its notes nor their scheduling."""
     names = list(names or [])
     if MODEL_NAME in names:
         return MODEL_NAME
@@ -92,8 +93,8 @@ def model_name(names) -> str:
 
 
 def second_field(have) -> str:
-    """Nom du champ de la seconde langue dans ce type de note : « Meaning2 », ou l'ancien « MeaningFR ».
-    Renommer un champ oblige Anki à une synchronisation complète : on ne le fait jamais à la place de l'utilisateur."""
+    """Name of the second-language field in this note type: "Meaning2", or the old "MeaningFR".
+    Renaming a field forces Anki into a full sync: never done on the user's behalf."""
     have = list(have or [])
     if SECOND_FIELD in have:
         return SECOND_FIELD
@@ -101,8 +102,8 @@ def second_field(have) -> str:
 
 
 def back_template(second: str = SECOND_FIELD, audio: bool = True) -> str:
-    """Verso du type de note : avec le nom de son champ de seconde langue, et sans la ligne de l'audio si le type de
-    note n'a pas (encore) de champ Audio (Anki refuse un modèle qui nomme un champ absent)."""
+    """Back of the note type: with the name of its second-language field, and without the audio line if the
+    note type has no Audio field (yet) (Anki refuses a template naming a missing field)."""
     back = BACK.replace(SECOND_FIELD, second)
     if not audio:
         back = "\n".join(line for line in back.splitlines() if "{{Audio}}" not in line)
@@ -115,12 +116,12 @@ def create_params(name: str = MODEL_NAME, audio: bool = False) -> dict:
 
 
 def ensure_model(anki, name: str = "", audio: bool = False, before_audio_field=None) -> str:
-    """Crée le type de note s'il manque ; le met à jour si sa version a changé (sans toucher aux notes).
-    `name` : nom déjà trouvé avec model_name() (sinon cherché ici). Renvoie « created », « updated » ou « ok ».
-    `audio` : le type de note doit avoir le champ Audio. L'ajouter à un type de note existant est un changement de
-    structure : Anki peut demander de le confirmer (synchronisation complète ensuite). `before_audio_field()` est
-    appelé juste avant, pour le dire à l'utilisateur ; Anki a alors deux minutes pour répondre. Un refus laisse le
-    type de note tel quel (AnkiError) : les cartes s'ajoutent sans audio."""
+    """Creates the note type if missing; updates it if its version changed (without touching the notes).
+    `name`: name already found with model_name() (otherwise looked up here). Returns "created", "updated" or "ok".
+    `audio`: the note type must have the Audio field. Adding it to an existing note type is a structure
+    change: Anki may ask to confirm it (full sync afterwards). `before_audio_field()` is called just before,
+    to tell the user; Anki then has two minutes to answer. A refusal leaves the note type as it is
+    (AnkiError): cards are added without audio."""
     names = anki.invoke("modelNames") or []
     name = name or model_name(names)
     if name not in names:
@@ -150,4 +151,4 @@ def ensure_model(anki, name: str = "", audio: bool = False, before_audio_field=N
     return "ok"
 
 
-AUDIO_FIELD_WAIT_S = 120.0   # le temps de répondre à la question d'Anki (synchronisation complète)
+AUDIO_FIELD_WAIT_S = 120.0   # time to answer Anki's question (full sync)

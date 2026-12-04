@@ -1,9 +1,9 @@
-"""Notifications Windows au nom d'Ukiyomi : « Ukiyomi » et la lanterne en tête de la notification.
+"""Windows notifications in Ukiyomi's name: "Ukiyomi" and the lantern at the top of the notification.
 
-Les bulles de l'icône de la zone de notification (QSystemTrayIcon.showMessage) s'affichent au nom de « Python »,
-le programme qui fait tourner Ukiyomi. Une vraie notification Windows (paquets winrt) porte le nom et l'icône du
-raccourci du menu Démarrer qui déclare le même identifiant APP_ID (System.AppUserModel.ID) : Ukiyomi crée ce
-raccourci au lancement s'il manque. Sans les paquets winrt, ou si Windows refuse, on revient aux bulles.
+Balloons of the notification-area icon (QSystemTrayIcon.showMessage) show up in the name of "Python",
+the program that runs Ukiyomi. A real Windows notification (winrt packages) carries the name and icon of the
+Start menu shortcut that declares the same APP_ID identifier (System.AppUserModel.ID): Ukiyomi creates this
+shortcut at launch if it is missing. Without the winrt packages, or if Windows refuses, we fall back to balloons.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from typing import Optional
 from ...i18n import tr
 
 APP_ID = "Ukiyomi"
-FRESH_SHORTCUT_S = 15.0   # raccourci tout juste créé : Windows le prend en compte au bout de quelques secondes
+FRESH_SHORTCUT_S = 15.0   # freshly created shortcut: Windows takes it into account after a few seconds
 
 log = logging.getLogger("ukiyomi")
 
@@ -31,8 +31,8 @@ def start_menu_shortcut() -> Path:
 
 def write_shortcut(path: Path, target: str, arguments: str, workdir: str, icon: str, description: str,
                    app_id: str = APP_ID) -> None:
-    """Raccourci Windows (.lnk) qui porte l'identifiant `app_id` (System.AppUserModel.ID) : dans le menu
-    Démarrer, il fait connaître Ukiyomi à Windows (nom et lanterne des notifications, recherche Windows)."""
+    """Windows shortcut (.lnk) carrying the `app_id` identifier (System.AppUserModel.ID): in the Start
+    menu, it makes Ukiyomi known to Windows (name and lantern of notifications, Windows search)."""
     import ctypes
     from ctypes import POINTER, byref, c_void_p, c_wchar_p, wintypes
 
@@ -53,11 +53,11 @@ def write_shortcut(path: Path, target: str, arguments: str, workdir: str, icon: 
 
     def call(obj, index: int, *args, argtypes=()) -> None:
         fn = ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, *argtypes)(ctypes.cast(obj, POINTER(POINTER(c_void_p)))[0][index])
-        fn(obj, *args)   # HRESULT d'échec : OSError levée par ctypes
+        fn(obj, *args)   # failure HRESULT: OSError raised by ctypes
 
     ole32 = ctypes.OleDLL("ole32")
     try:
-        ole32.CoInitialize(None)   # déjà fait dans ce fil : sans effet
+        ole32.CoInitialize(None)   # already done in this thread: no effect
     except OSError:
         pass
     link = c_void_p()
@@ -91,16 +91,16 @@ def write_shortcut(path: Path, target: str, arguments: str, workdir: str, icon: 
 
 def ensure_identity(root: Path, pythonw: Path, stamp: Path, shortcut: Optional[Path] = None,
                     arguments: str = "-m ukiyomi run", icon: Optional[Path] = None) -> bool:
-    """Au lancement : (re)crée le raccourci du menu Démarrer, qui donne aux notifications le nom et la lanterne
-    d'Ukiyomi, s'il manque ou si le dossier du projet a changé (pas à chaque fois : il reparaîtrait sinon dans
-    « Ajoutés récemment »). Renvoie True si le raccourci a été écrit."""
+    """At launch: (re)creates the Start menu shortcut, which gives notifications Ukiyomi's name and lantern,
+    if it is missing or if the project folder changed (not every time: otherwise it would reappear in
+    "Recently added"). Returns True if the shortcut was written."""
     import json
     if sys.platform != "win32":
         return False
     icon = icon or root / "assets" / "ukiyomi.ico"
     shortcut = shortcut or start_menu_shortcut()
     wanted = {"target": str(pythonw), "workdir": str(root), "icon": str(icon), "id": APP_ID}
-    if arguments != "-m ukiyomi run":   # Ukiyomi.exe : sans argument (clé absente pour les anciennes empreintes)
+    if arguments != "-m ukiyomi run":   # Ukiyomi.exe: no argument (key absent for old fingerprints)
         wanted["arguments"] = arguments
     try:
         done = json.loads(stamp.read_text(encoding="utf-8"))
@@ -116,7 +116,7 @@ def ensure_identity(root: Path, pythonw: Path, stamp: Path, shortcut: Optional[P
 
 
 def toast_xml(text: str, error: bool = False) -> str:
-    """Contenu de la notification : le message (précédé de « Attention » pour une erreur), sans son."""
+    """Content of the notification: the message (preceded by "Warning" for an error), without sound."""
     title = f"<text>{html.escape(tr('Warning'), quote=False)}</text>" if error else ""
     return ('<toast><visual><binding template="ToastGeneric">' + title
             + f"<text>{html.escape(text, quote=False)}</text>"
@@ -124,19 +124,19 @@ def toast_xml(text: str, error: bool = False) -> str:
 
 
 class Toaster:
-    """Envoie les notifications au nom d'Ukiyomi ; show() renvoie False si c'est impossible (paquets winrt
-    absents, refus de Windows) : l'appelant affiche alors une bulle de l'icône à la place."""
+    """Sends notifications in Ukiyomi's name; show() returns False if that is impossible (winrt packages
+    missing, Windows refuses): the caller then shows an icon balloon instead."""
 
     def __init__(self, app_id: str = APP_ID, fresh: bool = False) -> None:
-        """`fresh` : raccourci du menu Démarrer tout juste créé ; bulles pendant FRESH_SHORTCUT_S, le temps que
-        Windows le prenne en compte (sinon la notification n'apparaîtrait pas)."""
+        """`fresh`: Start menu shortcut just created; balloons during FRESH_SHORTCUT_S, while
+        Windows takes it into account (otherwise the notification would not appear)."""
         self.app_id = app_id
         self.broken = sys.platform != "win32"
         self.start_after = time.monotonic() + FRESH_SHORTCUT_S if fresh else 0.0
         self._notifier = None
 
     def show(self, text: str, error: bool = False, expire_s: Optional[float] = 120.0) -> bool:
-        """`expire_s` : la notification quitte le centre de notifications après ce délai (None : elle y reste)."""
+        """`expire_s`: the notification leaves the notification center after this delay (None: it stays there)."""
         if self.broken or time.monotonic() < self.start_after:
             return False
         try:
@@ -152,7 +152,7 @@ class Toaster:
                                          + datetime.timedelta(seconds=expire_s))
             self._notifier.show(toast)
             return True
-        except Exception:  # noqa: BLE001 — paquets absents, Windows qui refuse… : bulles de l'icône
+        except Exception:  # noqa: BLE001 — packages missing, Windows refusing…: icon balloons
             log.exception("notification Windows impossible : bulles de l'icône à la place")
             self.broken = True
             return False

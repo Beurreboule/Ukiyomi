@@ -1,5 +1,5 @@
-"""Ouverture des réglages : Anki ou le navigateur fermé ne la fait pas attendre, et la fenêtre ne bloque pas
-Ukiyomi (Alt+S marche pendant qu'elle est ouverte, sauf le temps de taper un nouveau raccourci)."""
+"""Opening the settings: a closed Anki or browser does not make it wait, and the window does not block
+Ukiyomi (Alt+S works while it is open, except while typing a new shortcut)."""
 import inspect
 import re
 import socket
@@ -21,13 +21,13 @@ def test_listening_answers_fast_whether_the_port_is_open_or_closed():
     finally:
         server.close()
     t0 = time.perf_counter()
-    assert not listening(f"http://127.0.0.1:{port}")            # plus personne : refusé…
-    assert time.perf_counter() - t0 < 1.0                        # … sans les ~2 s de Windows
+    assert not listening(f"http://127.0.0.1:{port}")            # nobody there any more: refused…
+    assert time.perf_counter() - t0 < 1.0                        # … without Windows' ~2 s
     assert not listening("pas une adresse")
 
 
 class Service:
-    """Anki / Yomitan pour le test : ouvert ou fermé, et note les questions qu'on lui pose."""
+    """Anki / Yomitan for the test: open or closed, and records the questions asked of it."""
 
     def __init__(self, up):
         self.up, self.asked = up, []
@@ -90,7 +90,7 @@ def test_settings_lists_without_asking_closed_programs(up):
         assert (formats, decks, dictionaries) == (["Ukiyomi"], ["Japanese"], ["Jitendex", "JMdict"])
     else:
         assert (formats, decks, dictionaries) == ([], [], ["Jitendex"])     # listes vides, comme avant…
-        assert anki.asked == yomitan.asked == []                            # … sans rien demander
+        assert anki.asked == yomitan.asked == []                            # … without asking anything
 
 
 def test_settings_window_does_not_block_ukiyomi_and_keeps_what_changed_meanwhile(monkeypatch):
@@ -105,12 +105,12 @@ def test_settings_window_does_not_block_ukiyomi_and_keeps_what_changed_meanwhile
     app.open_settings()
     dlg = app._settings_dlg
     assert dlg is not None and not dlg.isModal() and dlg.isVisible()
-    assert {HK_READ, HK_REGION} <= app.hotkeys.on                         # Alt+S marche, fenêtre ouverte
-    app.open_settings()                                                    # second clic : même fenêtre
+    assert {HK_READ, HK_REGION} <= app.hotkeys.on                         # Alt+S works, window open
+    app.open_settings()                                                    # second click: same window
     assert app._settings_dlg is dlg
-    app._on_focus_changed(None, dlg.read_key)                             # on tape un nouveau raccourci
+    app._on_focus_changed(None, dlg.read_key)                             # a new shortcut is typed
     assert not app.hotkeys.on & {HK_READ, HK_REGION}
-    app._on_focus_changed(dlg.read_key, dlg.mode)                         # champ quitté : de nouveau actifs
+    app._on_focus_changed(dlg.read_key, dlg.mode)                         # field left: active again
     assert {HK_READ, HK_REGION} <= app.hotkeys.on
     app.s.region = [10, 20, 300, 200]                                     # zone fixe choisie entre-temps
     dlg.mode.setCurrentIndex(dlg.mode.findData("screen"))
@@ -120,7 +120,7 @@ def test_settings_window_does_not_block_ukiyomi_and_keeps_what_changed_meanwhile
     dlg._accept()
     assert app._settings_dlg is None and app.s.capture_mode == "screen" and app.s.region == [10, 20, 300, 200]
     assert (app.s.card_scale, app.s.card_theme, app.s.startup_notice) == (130, "light", False)
-    assert app.overlay.styles[-1] == (1.3, "light")                        # fiche redessinée aussitôt
+    assert app.overlay.styles[-1] == (1.3, "light")                        # card redrawn immediately
     assert {HK_READ, HK_REGION} <= app.hotkeys.on
 
 

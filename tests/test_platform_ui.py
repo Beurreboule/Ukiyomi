@@ -1,4 +1,4 @@
-"""Noms des touches et des raccourcis tels qu'affichés, sous Windows et sur Mac (testés partout)."""
+"""Names of keys and shortcuts as displayed, on Windows and on Mac (tested everywhere)."""
 from ukiyomi.platform_ui import key_label, modifier_label
 
 
@@ -13,9 +13,9 @@ def test_windows_shortcuts_read_alt_s():
 def test_mac_shortcuts_use_symbols_in_apple_order():
     assert key_label("alt+s", mac=True) == "⌥S"
     assert key_label("alt+shift+s", mac=True) == "⌥⇧S"
-    assert key_label("shift+alt+s", mac=True) == "⌥⇧S"              # même ordre quel que soit le réglage
-    assert key_label("ctrl+alt+f1", mac=True) == "⌥⌘F1"             # ctrl : Commande (noms de Qt)
-    assert key_label("win+shift+q", mac=True) == "⌃⇧Q"              # win / meta : Contrôle
+    assert key_label("shift+alt+s", mac=True) == "⌥⇧S"              # same order whatever the setting
+    assert key_label("ctrl+alt+f1", mac=True) == "⌥⌘F1"             # ctrl: Command (Qt names)
+    assert key_label("win+shift+q", mac=True) == "⌃⇧Q"              # win / meta: Control
     assert key_label("esc", mac=True) == "Échap" and key_label("q", mac=True) == "Q"
     assert key_label("shift", mac=True) == "⇧ Maj"                   # touche tenue seule : son nom
     assert key_label("ctrl", mac=True) == "⌘ Commande" and key_label("alt", mac=True) == "⌥ Option"

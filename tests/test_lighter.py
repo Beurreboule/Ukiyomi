@@ -1,4 +1,4 @@
-"""Allègements : guet de l'écran limité au texte, index Anki relu en partie, types de note gardés, préchauffage."""
+"""Lightening: screen watch limited to the text, Anki index partly re-read, note types kept, warm-up."""
 from PIL import Image, ImageDraw
 
 from ukiyomi.change import ChangeDetector
@@ -17,13 +17,13 @@ def _screen(line_y=300, extra=None):
 def test_change_detector_watches_only_the_text_rectangle():
     det = ChangeDetector(_screen(), [(205, 295, 595, 335)])
     l, t, w, h = det.crop_rect
-    assert (l, t) == (204, 292) and l % 4 == 0 and t % 4 == 0             # calé sur la réduction (1/4)
-    assert w < 400 and h < 50                                               # bien plus petit que l'écran
+    assert (l, t) == (204, 292) and l % 4 == 0 and t % 4 == 0             # aligned on the reduction (1/4)
+    assert w < 400 and h < 50                                               # much smaller than the screen
     crop = (l, t, l + w, t + h)
-    assert not det.changed(_screen().crop(crop))                           # même texte (capture réduite)
-    assert det.changed(_screen(line_y=310).crop(crop))                     # le texte a bougé
-    assert not det.changed(_screen(extra=(800, 50, 900, 120)))             # écran entier : recadré aussi ;
-    assert det.changed(_screen(line_y=310))                                # un dessin hors du texte ne compte pas
+    assert not det.changed(_screen().crop(crop))                           # same text (reduced capture)
+    assert det.changed(_screen(line_y=310).crop(crop))                     # the text moved
+    assert not det.changed(_screen(extra=(800, 50, 900, 120)))             # whole screen: cropped too;
+    assert det.changed(_screen(line_y=310))                                # a drawing outside the text does not count
 
 
 def test_change_detector_without_regions_watches_everything():
@@ -51,16 +51,16 @@ def test_known_words_partial_update_reads_only_new_notes():
     from ukiyomi.anki import KnownWords
     anki = CountingAnki({1: "夏", 2: "冬"})
     k = KnownWords(anki)
-    assert k.update() == 2                                     # rien encore : relecture complète
+    assert k.update() == 2                                     # nothing yet: full re-read
     anki.calls.clear()
     anki.notes[3] = "春"
     k.update()
     assert k.match("春") == ("Ukiyomi", [3]) and k.match("夏") == ("Ukiyomi", [1])
     assert anki.calls == ["findNotes", "notesInfo"]
     anki.calls.clear()
-    k.update()                                                # aucune note nouvelle : pas de notesInfo
+    k.update()                                                # no new note: no notesInfo
     assert anki.calls == ["findNotes"]
-    k.last_full -= k.FULL_EVERY_S + 1                         # une heure plus tard : relecture complète
+    k.last_full -= k.FULL_EVERY_S + 1                         # an hour later: full re-read
     del anki.notes[2]
     k.update()
     assert k.match("冬") is None and k.notes == 2

@@ -1,11 +1,11 @@
-"""Démonstration sans contenu protégé : une scène de jeu dessinée ici, avec un texte du domaine public
-(Natsume Sōseki, « Botchan », 1906, Aozora Bunko) écrit en BIZ UDGothic (police libre, SIL OFL), lue par la
-vraie chaîne d'Ukiyomi (OCR, dictionnaire intégré, réglages par défaut). Produit docs/demo.gif et
-docs/screenshot.png pour le README.
+"""Demo without protected content: a game scene drawn here, with a public-domain text
+(Natsume Sōseki, "Botchan", 1906, Aozora Bunko) written in BIZ UDGothic (free font, SIL OFL), read by
+Ukiyomi's real pipeline (OCR, built-in dictionary, default settings). Produces docs/demo.gif and
+docs/screenshot.png for the README.
 
-    python tools/make_demo.py            (OneOCR et des dictionnaires importés dans le dictionnaire intégré)
+    python tools/make_demo.py            (OneOCR and dictionaries imported into the built-in dictionary)
 
-scene() sert aussi aux tests : une image de texte japonais qu'on peut publier, à la place des captures privées.
+scene() is also used by the tests: an image of Japanese text that can be published, instead of private captures.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ SPEAKER = "坊っちゃん"
 LINES = ("親譲りの無鉄砲で小供の時から損ばかりしている。",
          "小学校に居る時分学校の二階から飛び降りて",
          "一週間ほど腰を抜かした事がある。")
-HOVERED = ("無鉄砲", "損", "飛び降りて", "腰を抜かした")   # mots survolés dans la démonstration
+HOVERED = ("無鉄砲", "損", "飛び降りて", "腰を抜かした")   # words hovered in the demo
 SIZE = (1280, 720)
 
 
@@ -42,7 +42,7 @@ def font_path(bold: bool = False) -> Path:
 
 
 def scene(size: tuple[int, int] = SIZE) -> Image.Image:
-    """Scène de jeu : ciel du soir, collines, boîte de dialogue avec le nom du personnage et trois lignes."""
+    """Game scene: evening sky, hills, dialogue box with the character's name and three lines."""
     w, h = size
     img = Image.new("RGB", size)
     draw = ImageDraw.Draw(img)
@@ -78,22 +78,22 @@ def _arrow(painter, x: float, y: float) -> None:
 
 
 def _glide(a: tuple[float, float], b: tuple[float, float], steps: int) -> list[tuple[float, float]]:
-    """Positions de la souris de a vers b, qui accélère puis ralentit (comme une main), b exclu."""
+    """Mouse positions from a to b, speeding up then slowing down (like a hand), b excluded."""
     out = []
     for i in range(steps):
         t = i / steps
-        t = t * t * (3 - 2 * t)                       # départ et arrivée en douceur
+        t = t * t * (3 - 2 * t)                       # smooth start and arrival
         out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
     return out
 
 
-GLIDE_STEPS, GLIDE_MS = 12, 40     # trajet d'un mot à l'autre : environ un demi-seconde
-CARD_MS = 2200                     # fiche affichée
+GLIDE_STEPS, GLIDE_MS = 12, 40     # path from one word to the next: about half a second
+CARD_MS = 2200                     # card shown
 
 
 def frames(image: Image.Image) -> list[tuple[Image.Image, int]]:
-    """(image, durée en ms) : la scène, le bandeau de lecture, puis la souris qui glisse de mot en mot ; chaque
-    mot montre sa fiche quand la souris s'y arrête (simple survol, réglages par défaut d'Ukiyomi)."""
+    """(image, duration in ms): the scene, the reading banner, then the mouse sliding from word to word; each
+    word shows its card when the mouse stops on it (simple hover, Ukiyomi's default settings)."""
     from PySide6.QtCore import QRect
     from PySide6.QtGui import QImage, QPainter
     from PySide6.QtWidgets import QApplication
@@ -106,14 +106,14 @@ def frames(image: Image.Image) -> list[tuple[Image.Image, int]]:
     from ukiyomi.platform_ui import key_label
     from ukiyomi.source import make_source
     QApplication.instance() or QApplication([])
-    s = Settings()                     # réglages par défaut : anglais, survol simple, dictionnaire intégré
+    s = Settings()                     # default settings: English, simple hover, built-in dictionary
     set_language(s.language)
     engine, _ = open_engine()
     page = ocr_image(image, engine)
     ov = Overlay(exclude_capture=False)
     ov.cover(QRect(0, 0, image.width, image.height), 1.0, (0, 0))
     ov.set_page(page)
-    words = make_source(s)             # dictionnaires importés (hors ligne), comme au premier usage
+    words = make_source(s)             # imported dictionaries (offline), as on first use
     base = QImage(image.tobytes("raw", "RGB"), image.width, image.height, 3 * image.width,
                   QImage.Format.Format_RGB888).convertToFormat(QImage.Format.Format_ARGB32)
 
@@ -128,7 +128,7 @@ def frames(image: Image.Image) -> list[tuple[Image.Image, int]]:
         return Image.frombuffer("RGB", (frame.width(), frame.height()), bytes(frame.constBits()), "raw", "RGB",
                                 frame.bytesPerLine(), 1).copy()
 
-    pointer = (image.width * 0.72, image.height * 0.42)      # au-dessus de la boîte de dialogue
+    pointer = (image.width * 0.72, image.height * 0.42)      # above the dialogue box
     out = [(shot(pointer), 1000)]
     n = sum(len(b.chars) for b in page.blocks)
     ov.show_banner(tr("{n} characters read · {how} to look up · {copy}{anki}: Anki · {close} to close").format(
@@ -140,9 +140,9 @@ def frames(image: Image.Image) -> list[tuple[Image.Image, int]]:
         block = next(b for b in page.blocks if word in b.text)
         char = block.chars[block.text.index(word)].box
         target = (char.cx + 6, char.cy + 4)
-        ov.set_hover(None, [], None, False)                  # la fiche d'avant disparaît quand la souris part
+        ov.set_hover(None, [], None, False)                  # the previous card disappears when the mouse leaves
         out += [(shot(at), GLIDE_MS) for at in _glide(pointer, target, GLIDE_STEPS)]
-        out.append((shot(target), s.hover_delay_ms))         # arrêt sur le mot : la fiche vient après ce délai
+        out.append((shot(target), s.hover_delay_ms))         # stop on the word: the card comes after this delay
         hit = page.hit(char.cx, char.cy)
         apply_lookup(ov, hit, words.term_entries(hit.text(s.scan_length)),
                      dictionaries=(s.main_dictionary, s.backup_dictionary), audio=s.card_audio)
@@ -165,7 +165,7 @@ def main() -> int:
     shots = frames(scene())
     save_gif(docs / "demo.gif", shots)
     cards = [im for im, ms in shots if ms == CARD_MS]
-    cards[0].save(docs / "screenshot.png", optimize=True)     # la fiche du premier mot
+    cards[0].save(docs / "screenshot.png", optimize=True)     # the card of the first word
     print(f"docs/demo.gif ({(docs / 'demo.gif').stat().st_size // 1024} Ko), docs/screenshot.png")
     return 0
 

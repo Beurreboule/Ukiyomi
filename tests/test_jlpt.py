@@ -1,4 +1,4 @@
-"""Niveau JLPT : correspondance par numéro JMdict, écriture/lecture, et badge sur la fiche."""
+"""JLPT level: matching by JMdict number, written form/reading, and badge on the card."""
 from ukiyomi.card import card_html
 from ukiyomi.jlpt import DATA_DIR, JlptIndex
 
@@ -16,10 +16,10 @@ def make_index(tmp_path) -> JlptIndex:
 
 def test_levels_by_sequence_pair_and_term(tmp_path):
     idx = make_index(tmp_path)
-    assert idx.level("食べる", "たべる") == 5            # doublon N5/N3 : le plus facile
-    assert idx.level("あさって", "あさって") == 5          # mot sans kanji
-    assert idx.level("whatever", "", (1000001,)) == 3   # le numéro JMdict prime
-    assert idx.level("茶") == 3                          # écriture seule
+    assert idx.level("食べる", "たべる") == 5            # N5/N3 duplicate: the easiest
+    assert idx.level("あさって", "あさって") == 5          # word without kanji
+    assert idx.level("whatever", "", (1000001,)) == 3   # the JMdict number wins
+    assert idx.level("茶") == 3                          # written form only
     assert idx.level("嗚呼", "ああ") == 1
     assert idx.level("似顔絵", "にがおえ") is None
 

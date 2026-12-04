@@ -1,11 +1,11 @@
-"""Fiche courte (HTML pour QTextDocument) à partir des entrées renvoyées par Yomitan.
+"""Short card (HTML for QTextDocument) from the entries returned by the dictionary.
 
-Ordre voulu, du plus important au moins important :
-  1. mot, lecture, niveau JLPT estimé et fréquence (rang BCCWJ, étiquette « news »)
-  2. traduction anglaise (quelques sens)
-  3. une phrase d'exemple et sa traduction
-  4. sens dans une seconde langue (une ligne, facultative)
-  5. autres mots possibles (une ligne discrète)
+Order, from most to least important:
+  1. word, reading, estimated JLPT level and frequency (BCCWJ rank, "news" tag)
+  2. English translation (a few meanings)
+  3. an example sentence and its translation
+  4. meanings in a second language (one line, optional)
+  5. other possible words (a discreet line)
 """
 from __future__ import annotations
 
@@ -18,13 +18,13 @@ from .jlpt import JlptIndex, default_index
 from .kanji import is_own_kanji, section_html
 from .yomitan import Example, Sense, extract_senses, frequency_rank, inflection_rules, word_tags
 
-MAX_SENSES = 3          # sens anglais affichés
+MAX_SENSES = 3          # English meanings shown
 MAX_GLOSSES = 3         # traductions par sens
-MAX_SECOND = 3          # traductions dans la seconde langue
+MAX_SECOND = 3          # translations in the second language
 MAX_ALTERNATIVES = 2    # autres mots possibles
 CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩"
-# Langue d'un dictionnaire d'après son nom (« JMdict (French) ») : choix automatique de la seconde langue
-# (celle de l'interface) et étiquette de sa ligne sur la fiche (« FR »)
+# Language of a dictionary from its name ("JMdict (French)"): automatic choice of the second language
+# (the interface's) and label of its line on the card ("FR")
 LANGUAGE_DICTS = {code: re.compile(pattern, re.I) for code, pattern in {
     "fr": r"french|français|francais|\(fr\)", "de": r"german|deutsch|\(de\)", "es": r"spanish|español|espanol|\(es\)",
     "it": r"italian|italiano|\(it\)", "pt": r"portuguese|português|portugues|\(pt\)", "nl": r"dutch|nederlands|\(nl\)",
@@ -33,7 +33,7 @@ LANGUAGE_DICTS = {code: re.compile(pattern, re.I) for code, pattern in {
 
 
 def dictionary_language(name: str) -> str:
-    """Code de la langue d'un dictionnaire d'après son nom (« fr »), vide si inconnue."""
+    """Language code of a dictionary from its name ("fr"), empty if unknown."""
     return next((code for code, pattern in LANGUAGE_DICTS.items() if pattern.search(name or "")), "")
 JLPT_COLOR = "#7B4FC9"
 
@@ -57,9 +57,9 @@ CSS = """
 """
 
 
-# Thème clair : chaque couleur de texte de la fiche (prévue pour un fond sombre) et son équivalent lisible sur un
-# fond clair. Les textes posés sur un fond coloré (badges) utilisent #FEFEFE, absent d'ici : ils restent clairs
-# dans les deux thèmes. Les boutons ▶ ＋ ↗ sont des images (icon_button), les mêmes dans les deux thèmes.
+# Light theme: each text color of the card (made for a dark background) and its equivalent readable on a
+# light background. Texts on a colored background (badges) use #FEFEFE, absent here: they stay light
+# in both themes. The ▶ ＋ ↗ buttons are images (icon_button), the same in both themes.
 LIGHT_TEXT = {
     "#FFFFFF": "#1A1A1A", "#ECECEC": "#222222", "#E6E6E6": "#2A2A2A", "#C9C9C9": "#3A3A3A",
     "#9CC7FF": "#1F5FBF", "#6FD1C1": "#13756A", "#A9B6C8": "#44556B", "#A8A8A8": "#5A5A5A",
@@ -73,11 +73,11 @@ _TEXT_COLOR = re.compile(r"(?<![\w-])(color:\s*)(#[0-9A-Fa-f]{6})")
 
 
 def styled_card(card: str, scale: float = 1.0, theme: str = "dark") -> str:
-    """Fiche à la taille (`scale` : 1,15 = 115 %) et au thème (« dark », « light ») choisis dans les réglages :
-    toutes les tailles en pixels sont multipliées, et en thème clair les couleurs de texte sont remplacées."""
+    """Card at the size (`scale`: 1.15 = 115 %) and theme ("dark", "light") chosen in the settings:
+    every size in pixels is multiplied, and in the light theme the text colors are replaced."""
     if scale != 1.0:
         card = _FONT_PX.sub(lambda m: f"{m.group(1)}{float(m.group(2)) * scale:g}px", card)
-        card = _ICON_TAG.sub(lambda t: _ICON_SIZE.sub(   # boutons : en pixels entiers, dessinés nets à cette taille
+        card = _ICON_TAG.sub(lambda t: _ICON_SIZE.sub(   # buttons: in whole pixels, drawn sharp at this size
             lambda m: f"{m.group(1)}{icon_size(scale)}'", t.group(0)), card)
     if theme == "light":
         card = _TEXT_COLOR.sub(lambda m: m.group(1) + LIGHT_TEXT.get(m.group(2).upper(), m.group(2)), card)
@@ -108,8 +108,8 @@ def _gloss_line(s: Sense) -> str:
 
 
 def _second_test(backup_dict: str):
-    """Reconnaît le dictionnaire de la seconde langue : celui choisi, ou (vide) un dictionnaire dans la langue de
-    l'interface quand ce n'est pas l'anglais ; « none » : aucun."""
+    """Recognizes the second-language dictionary: the chosen one, or (empty) a dictionary in the language of
+    the interface when it is not English; "none": none."""
     if backup_dict == "none":
         return lambda name: False
     if backup_dict:
@@ -119,12 +119,12 @@ def _second_test(backup_dict: str):
 
 
 def split_dictionaries(entry: dict, main_dict: str = "", backup_dict: str = "") -> tuple[list[Sense], list[Sense]]:
-    """Sens du dictionnaire principal (anglais) et du dictionnaire de la seconde langue (ligne facultative).
+    """Meanings from the main dictionary (English) and from the second-language dictionary (optional line).
 
-    `main_dict` / `backup_dict` : noms choisis dans les réglages (sans version : « Jitendex.org »). Vide : choix
-    automatique (le premier dictionnaire dans l'ordre de Yomitan ; pour la seconde langue, un dictionnaire dans
-    la langue de l'interface) ; « none » pour la seconde langue : aucune ligne. Un dictionnaire choisi qui n'a
-    pas ce mot laisse place au choix automatique (sens principal) ou à rien (seconde langue)."""
+    `main_dict` / `backup_dict`: names chosen in the settings (without version: "Jitendex.org"). Empty:
+    automatic choice (the first dictionary in Yomitan's order; for the second language, a dictionary in the
+    interface's language); "none" for the second language: no line. A chosen dictionary that does not have
+    this word gives way to the automatic choice (main meanings) or to nothing (second language)."""
     defs = [(short_dict(d.get("dictionary", "")), d) for d in entry.get("definitions", [])]
     is_backup = _second_test(backup_dict)
     backup = [s for name, d in defs if is_backup(name) for s in extract_senses(d.get("entries", []))]
@@ -135,7 +135,7 @@ def split_dictionaries(entry: dict, main_dict: str = "", backup_dict: str = "") 
 
 
 def dictionary_names(entries: list[dict]) -> list[str]:
-    """Noms (sans version) des dictionnaires présents dans des résultats Yomitan, dans leur ordre."""
+    """Names (without version) of the dictionaries present in lookup results, in their order."""
     return list(dict.fromkeys(short_dict(d.get("dictionary", "")) for e in entries or []
                               for d in e.get("definitions", []) if d.get("dictionary")))
 
@@ -150,41 +150,41 @@ def first_example(senses: list[Sense]) -> Optional[Example]:
 ADD_LINK = "anki:add"
 OPEN_LINK = "anki:open"
 KANJI_LINK = "kanji:toggle"
-ALT_LINK = "alt:"   # « alt:3 » : afficher l'entrée n° 3 à la place (autre découpe du texte)
-AUDIO_LINK = "audio:play"   # ▶ : écouter la prononciation du mot (JapanesePod101)
+ALT_LINK = "alt:"   # "alt:3": show entry number 3 instead (another match of the text)
+AUDIO_LINK = "audio:play"   # ▶: listen to the word's pronunciation (JapanesePod101)
 
 
-# Boutons de la fiche : des images, dessinées par la fenêtre de la fiche (overlay.card_icon) au centre de leur
-# cadre. Un symbole de police (▶ ＋ ↗) ne tombe pas au milieu de son cadre, ni au même endroit sous Windows et sur
-# Mac (polices différentes).
+# Card buttons: images, drawn by the card's window (overlay.card_icon) in the center of their
+# frame. A font symbol (▶ ＋ ↗) does not fall in the middle of its frame, nor at the same place on Windows and
+# on a Mac (different fonts).
 ICON_SCHEME = "icon:"
-ICON_NAMES = ("play", "add", "open", "done", "busy")   # ▶ ＋ ↗ dans un cadre ; ✓ et … sans cadre
-ICON_PX = 22   # côté d'un bouton à la taille de texte 100 %
+ICON_NAMES = ("play", "add", "open", "done", "busy")   # ▶ ＋ ↗ in a frame; ✓ and … without a frame
+ICON_PX = 22   # side of a button at a text size of 100 %
 
 
 def icon_size(scale: float = 1.0) -> int:
-    """Côté d'un bouton, en pixels entiers, à cette taille de texte (réglage)."""
+    """Side of a button, in whole pixels, at this text size (setting)."""
     return max(1, round(ICON_PX * scale))
 
 
 def icon_image(name: str, alt: str) -> str:
-    """Image `name` (ICON_NAMES), centrée sur la ligne de texte ; `alt` : le symbole qu'elle dessine."""
+    """Image `name` (ICON_NAMES), centered on the text line; `alt`: the symbol it draws."""
     return (f"<img src='{ICON_SCHEME}{name}' alt='{alt}' width='{ICON_PX}' height='{ICON_PX}' "
             "style='vertical-align: middle;'>")
 
 
 def icon_button(link: str, name: str, alt: str) -> str:
-    """Bouton `name` (ICON_NAMES) qui ouvre le lien `link`."""
+    """Button `name` (ICON_NAMES) that opens the link `link`."""
     return f"<a href='{link}' style='text-decoration:none;'>{icon_image(name, alt)}</a>"
 
 
 def audio_button() -> str:
-    """Bouton ▶ à gauche de ＋ / ✓ : écouter la prononciation du mot."""
+    """▶ button left of ＋ / ✓: listen to the word's pronunciation."""
     return icon_button(AUDIO_LINK, "play", "▶")
 
 
 def headword_html(term: str, links: bool) -> str:
-    """Le mot, chaque kanji étant un lien qui ouvre / referme la section des lectures."""
+    """The word, each kanji being a link that opens / closes the readings section."""
     if not links:
         return html.escape(term)
     out = []
@@ -197,12 +197,12 @@ def headword_html(term: str, links: bool) -> str:
 
 
 def open_button() -> str:
-    """Bouton ↗ sous ＋ / ✓ : ouvre dans Anki la carte qui contient déjà le mot."""
+    """↗ button under ＋ / ✓: opens in Anki the card that already contains the word."""
     return icon_button(OPEN_LINK, "open", "↗")
 
 
 def anki_button(status: Optional[str], forceable: bool = False) -> str:
-    """Bouton en haut à droite de la fiche : ＋ (ajouter), … (en cours) ou ✓ (déjà dans Anki)."""
+    """Button at the top right of the card: ＋ (add), … (in progress) or ✓ (already in Anki)."""
     if status in ("present", "added") or (status == "duplicate" and not forceable):
         return icon_image("done", "✓")
     if status == "adding":
@@ -211,7 +211,7 @@ def anki_button(status: Optional[str], forceable: bool = False) -> str:
 
 
 def anki_line(status: Optional[str], message: str = "") -> str:
-    """Ligne d'état en bas de la fiche : où se trouve déjà le mot, ajout refusé, ou erreur."""
+    """Status line at the bottom of the card: where the word already is, addition refused, or error."""
     if status == "error":
         return f"<div class='err' style='margin-top:6px;'>{html.escape(message)}</div>"
     if status == "duplicate":
@@ -227,10 +227,10 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
               anki_forceable: bool = False, anki_open_shown: bool = False,
               kanji_links: bool = False, kanji: Optional[dict[str, dict]] = None, alt_links: bool = False,
               dictionaries: tuple[str, str] = ("", ""), audio_link: bool = False) -> str:
-    """`kanji_links` : les kanji du mot sont cliquables (lien KANJI_LINK) ; `kanji` : entrées KANJIDIC
-    par caractère, pour afficher la section des lectures sous l'en-tête (None : section repliée) ;
-    `dictionaries` : (principal, secours) choisis dans les réglages (voir split_dictionaries) ;
-    `audio_link` : bouton ▶ (AUDIO_LINK) à côté de ＋ / ✓, pour écouter le mot."""
+    """`kanji_links`: the word's kanji are clickable (KANJI_LINK link); `kanji`: KANJIDIC entries
+    per character, to show the readings section under the header (None: section folded);
+    `dictionaries`: (main, backup) chosen in the settings (see split_dictionaries);
+    `audio_link`: ▶ button (AUDIO_LINK) next to ＋ / ✓, to listen to the word."""
     if not entries:
         return ""
     e = entries[0]
@@ -238,7 +238,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
     term, reading = hw.get("term", ""), hw.get("reading", "")
     original = ((hw.get("sources") or [{}])[0]).get("originalText", "")
     main, backup = split_dictionaries(e, *dictionaries)
-    if not main:  # aucun dictionnaire anglais : la seconde langue devient principale
+    if not main:  # no English dictionary: the second language becomes the main one
         main, backup = backup, []
     is_second = _second_test(dictionaries[1] if len(dictionaries) > 1 else "")
     second_names = [short_dict(d.get("dictionary", "")) for d in e.get("definitions", [])
@@ -247,12 +247,12 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
 
     parts = [f"<style>{CSS}</style>"]
 
-    # 1. mot, lecture, fréquence
+    # 1. word, reading, frequency
     head = f"<span class='hw'>{headword_html(term, kanji_links)}</span>"
     if reading and reading != term:
         head += f"&nbsp;&nbsp;<span class='rd'>{html.escape(reading)}</span>"
     if reading and reading != term and main and main[0].usually_kana:
-        # sens principal habituellement écrit en kana (JMdict « uk »)
+        # main meaning usually written in kana (JMdict "uk")
         head += "&nbsp;&nbsp;<span class='uk'>usually kana</span>"
     badges = []
     level = (jlpt or default_index()).entry_level(e)
@@ -264,14 +264,14 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
     rank, freq_dict = frequency_rank(e)
     if rank is not None:
         badges.append(_badge(f"{freq_dict} {rank}", rank_color(rank)))
-    # colonne de droite : ▶ (écouter) et ＋ / ✓ côte à côte, et dessous ↗ (ouvrir dans Anki) si le mot y est déjà
+    # right column: ▶ (listen) and ＋ / ✓ side by side, and below them ↗ (open in Anki) if the word is already there
     side = audio_button() if audio_link else ""
     if anki_button_shown:
         side += ("&nbsp;" if side else "") + anki_button(anki_status, anki_forceable)
         if anki_open_shown:
             side += f"<div style='margin-top:3px;'>{open_button()}</div>"
     right = f"<td valign='middle'>{'&nbsp;'.join(badges)}</td>"
-    if side:  # petit tableau imbriqué : les boutons restent collés aux badges
+    if side:  # small nested table: the buttons stay next to the badges
         right += f"<td align='right' valign='top' style='padding-left:4px;'>{side}</td>"
     parts.append("<table width='100%' cellspacing='0' cellpadding='0'><tr>"
                  f"<td valign='middle'>{head}</td>"
@@ -282,7 +282,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
         chain = " · ".join(rules) if rules else ""
         parts.append(f"<div class='infl'>{html.escape(original)}"
                      f"{' ← ' + html.escape(chain) if chain else ''}</div>")
-    if kanji:  # lectures des kanji du mot (ouvertes d'un clic sur un kanji)
+    if kanji:  # readings of the word's kanji (opened by a click on a kanji)
         parts.append(section_html(term, reading, kanji))
 
     # 2. anglais

@@ -1,14 +1,14 @@
-"""Vérification de l'installation (premier lancement, ou menu de l'icône) : chaque élément avec ✓ / ! / ✗,
-une explication et un bouton pour réparer ou aller chercher ce qui manque.
+"""Installation check (first launch, or icon menu): each item with ✓ / ! / ✗,
+an explanation and a button to repair or fetch what is missing.
 
-  1. reconnaissance de texte : propre au système (native/<système>/ocr.py ; Windows : fichiers OneOCR
-     copiés depuis l'Outil Capture) ;
-  2. Yomitan : pont de l'API installé, navigateur ouvert, « Enable Yomitan API » coché ; en mode hors ligne,
-     les dictionnaires importés (avec un bouton d'import) ;
-  3. Anki (facultatif) : AnkiConnect et type de note Ukiyomi ;
-  4. touches : rappel des raccourcis, bouton vers les réglages.
+  1. text recognition: system-specific (native/<system>/ocr.py; Windows: OneOCR files
+     copied from the Snipping Tool);
+  2. Yomitan: API bridge installed, browser open, "Enable Yomitan API" checked; in offline mode,
+     the imported dictionaries (with an import button);
+  3. Anki (optional): AnkiConnect and Ukiyomi note type;
+  4. keys: reminder of the shortcuts, button to the settings.
 
-La logique (rows) est séparée de la fenêtre (SetupDialog) pour être testée sans écran.
+The logic (rows) is separate from the window (SetupDialog) so it can be tested without a screen.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from .i18n import tr
 OK, WARN, BAD = "ok", "warn", "bad"
 YOMITAN_SITE = "https://yomitan.wiki/"
 ANKICONNECT_PAGE = "https://ankiweb.net/shared/info/2055492159"
-DICTIONARIES_PAGE = "https://yomitan.wiki/dictionaries/"   # où trouver Jitendex, JMdict, KANJIDIC…
+DICTIONARIES_PAGE = "https://yomitan.wiki/dictionaries/"   # where to find Jitendex, JMdict, KANJIDIC…
 
 
 @dataclass
@@ -64,11 +64,11 @@ def yomitan_row(client, key_prefix: str = "") -> Row:
 
 
 def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[str]]] = None) -> Row:
-    """Mode hors ligne : à la place de la ligne Yomitan, les dictionnaires importés et un bouton d'import."""
+    """Offline mode: instead of the Yomitan line, the imported dictionaries and an import button."""
     actions = [(tr("Import dictionaries…"), import_dictionaries)] if import_dictionaries else []
     try:
         infos = client.dictionaries(enabled_only=True)
-    except Exception as e:  # noqa: BLE001 — base illisible : on le dit, l'import peut la refaire
+    except Exception as e:  # noqa: BLE001 — unreadable database: say so, importing can rebuild it
         return Row("yomitan", BAD, tr("Dictionaries"), tr("The built-in dictionary cannot be read: {error}").format(
             error=e), actions)
     words = [d for d in infos if d.terms]
@@ -123,15 +123,15 @@ def keys_row(settings, open_settings: Callable[[], None]) -> Row:
 
 def rows(client, adder, settings, open_settings, key_prefix: str = "",
          import_dictionaries: Optional[Callable[[], Optional[str]]] = None) -> list[Row]:
-    """`client` : la source des mots (Yomitan, ou le dictionnaire intégré en mode hors ligne)."""
+    """`client`: the source of words (Yomitan, or the built-in dictionary in offline mode)."""
     words = dictionary_row(client, import_dictionaries) if getattr(client, "builtin", False) \
         else yomitan_row(client, key_prefix)
     return [ocr_row(), words, anki_row(adder), keys_row(settings, open_settings)]
 
 
 def needs_setup(client, key_prefix: str = "") -> bool:
-    """Vrai s'il manque une pièce indispensable (fichiers OCR, pont Yomitan ou, hors ligne, un dictionnaire
-    importé) : la fenêtre s'ouvre alors au premier lancement. Un navigateur simplement fermé ne compte pas."""
+    """True if an essential piece is missing (OCR files, Yomitan bridge or, offline, an imported
+    dictionary): the window then opens at first launch. A browser that is simply closed does not count."""
     from .native import ocr_ready
     if not ocr_ready():
         return True
@@ -146,12 +146,12 @@ def open_link(url: str) -> Optional[str]:
     return None
 
 
-# ---------------------------------------------------------------- fenêtre
+# ---------------------------------------------------------------- window
 STATE_MARKS = {OK: ("✓", "#2E7D32"), WARN: ("!", "#B26A00"), BAD: ("✗", "#C62828")}
 
 
 def SetupDialog(make_rows: Callable[[], list[Row]], parent=None):
-    """Fenêtre de vérification ; `make_rows` est rappelé à chaque « Vérifier à nouveau » et après une réparation."""
+    """Check window; `make_rows` is called again on each "Check again" and after a repair."""
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QGridLayout, QLabel, QPushButton, QVBoxLayout,
                                    QWidget)
@@ -183,7 +183,7 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None):
             while self.grid.count():
                 w = self.grid.takeAt(0).widget()
                 if w is not None:
-                    w.setParent(None)   # retiré tout de suite (sinon encore trouvé jusqu'à sa destruction)
+                    w.setParent(None)   # removed right away (otherwise still found until it is destroyed)
                     w.deleteLater()
             self.rows = make_rows()
             for i, row in enumerate(self.rows):

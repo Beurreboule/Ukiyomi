@@ -1,11 +1,11 @@
-"""Phrase des cartes Anki : jamais coupée à un retour à la ligne, au plus MAX_SIDE caractères de chaque côté."""
+"""Sentence of Anki cards: never cut at a line break, at most MAX_SIDE characters on each side."""
 from ukiyomi.anki import MAX_SIDE, SENTENCE_REACH, sentence_parts
 from ukiyomi.engines import RawLine, RawWord
 from ukiyomi.layout import build_page, sentence_context
 from ukiyomi.model import Box
 
 SIZE = 40
-GAP = 60   # 1,5 caractère d'interligne : trop pour un même paragraphe, assez pour une phrase coupée à la ligne
+GAP = 60   # 1.5 characters of line spacing: too much for the same paragraph, enough for a sentence wrapped to the next line
 
 
 def hline(text, x, y):
@@ -19,7 +19,7 @@ def vline(text, x, y):
 
 
 def rows(*texts, gap=GAP):
-    """Lignes l'une sous l'autre, toutes calées à gauche."""
+    """Lines one below the other, all left-aligned."""
     return build_page([hline(t, 100, 100 + k * (SIZE + gap)) for k, t in enumerate(texts)], 3000, 1500)
 
 
@@ -72,7 +72,7 @@ def test_at_most_fifty_characters_on_each_side():
     assert MAX_SIDE == 50
     page = rows("あ" * 70 + "日本" + "い" * 70 + "。")
     assert parts(page, "日本") == ("…" + "あ" * 50, "日本", "い" * 50 + "…")
-    page = rows("う" * 20 + "、" + "あ" * 45 + "日本" + "い" * 10 + "。")      # coupée à la virgule
+    page = rows("う" * 20 + "、" + "あ" * 45 + "日本" + "い" * 10 + "。")      # cut at the comma
     assert parts(page, "日本")[0] == "…" + "あ" * 45
-    page = rows("う" * 20 + "、" + "あ" * 25 + "日本" + "い" * 10 + "。")      # 46 caractères : rien à couper
+    page = rows("う" * 20 + "、" + "あ" * 25 + "日本" + "い" * 10 + "。")      # 46 characters: nothing to cut
     assert parts(page, "日本")[0] == "う" * 20 + "、" + "あ" * 25

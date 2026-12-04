@@ -1,4 +1,4 @@
-"""Dépôt public : versions alignées, scène de démonstration publiable lue par l'OCR, export sans rien de personnel."""
+"""Public repository: aligned versions, publishable demo scene read by the OCR, export with nothing personal."""
 import re
 import subprocess
 import sys
@@ -34,7 +34,7 @@ def test_demo_scene_is_read_by_the_ocr():
     from ukiyomi.pipeline import ocr_image
     text = "".join(b.text for b in ocr_image(image, engine).blocks)
     for line in make_demo.LINES:
-        assert line[:8] in text                     # texte du domaine public, police libre : publiable
+        assert line[:8] in text                     # public-domain text, free font: publishable
     assert all(word in text for word in make_demo.HOVERED)
 
 
@@ -53,7 +53,7 @@ def test_public_export_keeps_personal_files_out(tmp_path):
     log = subprocess.run(["git", "log", "--oneline"], cwd=target, capture_output=True, text=True)
     assert log.returncode != 0 or not log.stdout.strip()            # historique neuf : aucun commit repris
     with pytest.raises(SystemExit):
-        export_public.export(target)                                 # dossier non vide : jamais écrasé
+        export_public.export(target)                                 # non-empty folder: never overwritten
 
 
 @pytest.mark.skipif(not (ROOT / "tools" / "export_public.py").exists(), reason="outil propre au dépôt d'origine")
@@ -65,10 +65,10 @@ def test_public_update_syncs_an_existing_copy(tmp_path):
 
     target = tmp_path / "public"
     with pytest.raises(SystemExit):
-        export_public.update(target)                                 # pas encore exporté
+        export_public.update(target)                                 # not exported yet
     export_public.export(target, author="Test <test@example.invalid>")
-    assert not export_public.update(target)                          # déjà à jour : rien à faire
-    # la copie a pris du retard : un fichier changé, un disparu, un qui n'est plus public
+    assert not export_public.update(target)                          # already up to date: nothing to do
+    # the copy has fallen behind: one file changed, one gone, one no longer public
     (target / "README.md").write_text("old\n", encoding="utf-8")
     (target / "LICENSE").unlink()
     (target / "old_file.py").write_text("x = 1\n", encoding="utf-8")
@@ -76,12 +76,12 @@ def test_public_update_syncs_an_existing_copy(tmp_path):
     git("commit", "-q", "-m", "older version")
     planned = export_public.update(target, dry_run=True)
     assert (planned.added, planned.modified, planned.removed) == (["LICENSE"], ["README.md"], ["old_file.py"])
-    assert (target / "README.md").read_text(encoding="utf-8") == "old\n"   # --dry-run : rien n'a bougé
+    assert (target / "README.md").read_text(encoding="utf-8") == "old\n"   # --dry-run: nothing moved
     done = export_public.update(target, message="Update")
     assert done.modified == ["README.md"] and not (target / "old_file.py").exists()
     assert (target / "README.md").read_bytes() == (ROOT / "README.md").read_bytes()
-    assert git("status", "--porcelain") == ""                        # tout est commité
+    assert git("status", "--porcelain") == ""                        # everything is committed
     assert git("log", "-1", "--format=%s|%ae") == "Update|test@example.invalid\n"
     (target / "README.md").write_text("edited by hand\n", encoding="utf-8")
     with pytest.raises(SystemExit):
-        export_public.update(target)                                 # modification en attente : on n'y touche pas
+        export_public.update(target)                                 # pending change: left untouched

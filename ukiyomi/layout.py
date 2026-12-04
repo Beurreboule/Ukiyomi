@@ -1,4 +1,4 @@
-"""Mise en page : lignes OCR brutes -> caractères, furigana, blocs et ordre de lecture."""
+"""Layout: raw OCR lines -> characters, furigana, blocks and reading order."""
 from __future__ import annotations
 
 import math
@@ -8,14 +8,14 @@ from .engines import RawLine, RawWord
 from .model import Block, Box, Char, Line, Page
 from .textutil import has_kanji, is_fullwidth, kana_ratio
 
-# Réglages (exprimés en tailles de caractère)
-FURIGANA_MAX_RATIO = 0.75   # un furigana est au plus 75 % de la taille du texte qu'il annote
-FURIGANA_MIN_KANA = 0.6     # ... et composé surtout de kana
-FURIGANA_MAX_GAP = 0.5      # ... collé au texte (écart ≤ 0,5 caractère de base)
-FURIGANA_MAX_OVERLAP = 0.6  # ... chevauchement toléré (en taille de furigana)
-JOIN_MIN_SIZE_RATIO = 0.7   # deux lignes d'un même paragraphe ont des tailles proches
-JOIN_MAX_GAP = 1.0          # interligne maximal (en tailles de caractère)
-SENTENCE_MAX_GAP = 2.0      # une phrase passe encore d'un paragraphe à la ligne suivante jusqu'à cet interligne
+# Settings (in character sizes)
+FURIGANA_MAX_RATIO = 0.75   # a furigana is at most 75 % of the size of the text it annotates
+FURIGANA_MIN_KANA = 0.6     # ... and made mostly of kana
+FURIGANA_MAX_GAP = 0.5      # ... next to the text (gap ≤ 0.5 base character)
+FURIGANA_MAX_OVERLAP = 0.6  # ... overlap allowed (in furigana sizes)
+JOIN_MIN_SIZE_RATIO = 0.7   # two lines of the same paragraph have close sizes
+JOIN_MAX_GAP = 1.0          # largest line spacing (in character sizes)
+SENTENCE_MAX_GAP = 2.0      # a sentence still goes from a paragraph to the next line up to this line spacing
 OPENERS, CLOSING = "「『（(〔", "」』）)〕"
 
 
@@ -65,7 +65,7 @@ def build_line(raw: RawLine) -> Optional[Line]:
         wchars = _split_word(w, vertical)
         idx = raw.text.find(w.text, pos)
         if idx > pos and chars and wchars and raw.text[pos:idx].isspace():
-            # espace entre deux mots (texte latin) : on l'ajoute avec un cadre dans l'interstice
+            # space between two words (Latin text): added with a box in the gap
             a, b = chars[-1].box, wchars[0].box
             gap = math.hypot(b.cx - a.cx, b.cy - a.cy)
             if vertical:
@@ -84,11 +84,11 @@ def build_line(raw: RawLine) -> Optional[Line]:
 
 
 def assign_cells(line: Line) -> None:
-    """Découpe la ligne en cases contiguës, une par caractère.
+    """Splits the line into contiguous cells, one per character.
 
-    Les cadres de OneOCR commencent au bon endroit mais sont souvent plus étroits que le caractère
-    (の, に, は, gras…). Chaque caractère occupe donc l'espace du début de son cadre jusqu'au début
-    du suivant ; le dernier reçoit au moins la largeur habituelle d'un caractère de la ligne.
+    OneOCR's boxes start at the right place but are often narrower than the character
+    (の, に, は, bold…). So each character takes the space from the start of its box to the start
+    of the next one; the last one gets at least the usual width of a character of the line.
     """
     chars = line.chars
     if not chars:
@@ -109,8 +109,8 @@ def assign_cells(line: Line) -> None:
     for i, c in enumerate(chars):
         c0 = min(starts[0], line_start) if i == 0 else starts[i]
         if i + 1 < len(chars):
-            # le suivant commence au même endroit (espace de largeur nulle…) : la case s'arrête à son cadre, au
-            # lieu d'aller au bout de la ligne et d'y repousser toutes les suivantes
+            # the next one starts at the same place (zero-width space…): the cell stops at its box, instead
+            # of going to the end of the line and pushing all the next ones there
             c1 = starts[i + 1] if starts[i + 1] > c0 else spans[i][1]
         else:
             c1 = max(spans[i][1], line_end)
@@ -122,9 +122,9 @@ def assign_cells(line: Line) -> None:
         c.cell = Box(cx, cy, b.w, c1 - c0, b.rot) if vertical else Box(cx, cy, c1 - c0, b.h, b.rot)
 
 
-INK_DELTA = 48          # écart au fond (niveaux de gris) à partir duquel un pixel est de l'« encre »
-SNAP_WINDOW = 0.45      # recherche d'une frontière à ± 0,45 caractère de l'estimation
-MAX_SNAP_ROT = 0.05     # au-delà de ~3° d'inclinaison, on garde les cases estimées
+INK_DELTA = 48          # difference from the background (gray levels) from which a pixel is "ink"
+SNAP_WINDOW = 0.45      # search for a boundary within ± 0.45 character of the estimate
+MAX_SNAP_ROT = 0.05     # beyond ~3° of slant, the estimated cells are kept
 
 
 def _runs_of_zero(profile, lo: int, hi: int) -> list[tuple[int, int]]:
@@ -141,8 +141,8 @@ def _runs_of_zero(profile, lo: int, hi: int) -> list[tuple[int, int]]:
 
 
 def snap_cells_to_ink(line: Line, gray, origin: tuple[int, int] = (0, 0)) -> None:
-    """Recale les frontières entre cases sur les colonnes vides de l'image (cadres OCR décalés de quelques
-    pixels), et étend la première et la dernière case jusqu'au bout de l'encre."""
+    """Aligns the boundaries between cells on the empty columns of the image (OCR boxes off by a few
+    pixels), and stretches the first and last cells to the end of the ink."""
     import numpy as np
     chars = line.chars
     if not chars or any(c.cell is None for c in chars) or abs(line.box.rot) > MAX_SNAP_ROT:
@@ -164,7 +164,7 @@ def snap_cells_to_ink(line: Line, gray, origin: tuple[int, int] = (0, 0)) -> Non
     strip = gray[y0:y1, x0:x1].astype(np.int16)
     ink = np.abs(strip - int(np.median(strip))) > INK_DELTA
     profile = ink.sum(axis=1 if vertical else 0)
-    base = (y0 + oy) if vertical else (x0 + ox)   # coordonnée écran de profile[0]
+    base = (y0 + oy) if vertical else (x0 + ox)   # screen coordinate of profile[0]
     n = len(profile)
 
     def bounds(c) -> tuple[float, float]:
@@ -173,7 +173,7 @@ def snap_cells_to_ink(line: Line, gray, origin: tuple[int, int] = (0, 0)) -> Non
 
     edges = [bounds(chars[0])[0]] + [bounds(c)[1] for c in chars]
     win = SNAP_WINDOW * pitch
-    # frontières intérieures : centre de la plage vide la plus proche de l'estimation
+    # inner boundaries: center of the empty run closest to the estimate
     for i in range(1, len(chars)):
         est = edges[i]
         lo, hi = max(int(est - win - base), 0), min(int(est + win - base) + 1, n)
@@ -187,7 +187,7 @@ def snap_cells_to_ink(line: Line, gray, origin: tuple[int, int] = (0, 0)) -> Non
             seg = profile[lo:hi]
             k = min(range(len(seg)), key=lambda j: (seg[j], abs(lo + j + base - est)))
             edges[i] = base + lo + k + 0.5
-    # bords extérieurs : jusqu'au bout de l'encre (sans dépasser une demi-case)
+    # outer edges: up to the end of the ink (without going past half a cell)
     lo, hi = max(int(edges[0] - win - base), 0), min(int(edges[0] + win - base) + 1, n)
     first = next((k for k in range(lo, hi) if profile[k]), None)
     if first is not None and base + first < edges[0]:
@@ -196,7 +196,7 @@ def snap_cells_to_ink(line: Line, gray, origin: tuple[int, int] = (0, 0)) -> Non
     last = next((k for k in range(hi - 1, lo - 1, -1) if profile[k]), None)
     if last is not None:
         edges[-1] = base + last + 1.5
-    for i in range(1, len(edges)):  # garder des cases dans l'ordre et non vides
+    for i in range(1, len(edges)):  # keep cells in order and not empty
         edges[i] = max(edges[i], edges[i - 1] + 1.0)
     bx = line.box
     for i, c in enumerate(chars):
@@ -214,20 +214,20 @@ def _overlap(a0: float, a1: float, b0: float, b1: float) -> float:
 
 
 def _furigana_gap(f: Line, base: Line, vertical: bool) -> Optional[float]:
-    """Écart entre un furigana candidat et une ligne de base, ou None s'ils ne sont pas accolés.
+    """Gap between a candidate furigana and a base line, or None if they are not next to each other.
 
-    Mesuré dans le repère de la ligne de base, pour ne pas être faussé par son inclinaison.
-    Un léger chevauchement est accepté : les cadres OCR débordent souvent un peu au-dessus du texte.
+    Measured in the base line's frame, so that its slant does not skew it.
+    A slight overlap is accepted: OCR boxes often go a little above the text.
     """
     pts = [base.box.to_local(x, y) for x, y in f.box.corners()]
     lxs, lys = [p[0] for p in pts], [p[1] for p in pts]
     hw, hh = base.box.w / 2, base.box.h / 2
     lo, hi = -FURIGANA_MAX_OVERLAP * f.size, FURIGANA_MAX_GAP * base.size
-    if vertical:  # furigana à droite (ou à gauche) d'une colonne ; le texte avance selon y
+    if vertical:  # furigana right (or left) of a column; the text goes along y
         if _overlap(min(lys), max(lys), -hh, hh) < 0.5 * (max(lys) - min(lys)):
             return None
         gaps = [min(lxs) - hw, -hw - max(lxs)]
-    else:         # furigana au-dessus (ou en dessous) d'une ligne ; le texte avance selon x
+    else:         # furigana above (or below) a line; the text goes along x
         if _overlap(min(lxs), max(lxs), -hw, hw) < 0.5 * (max(lxs) - min(lxs)):
             return None
         gaps = [-hh - max(lys), min(lys) - hh]
@@ -254,18 +254,18 @@ def mark_furigana(lines: list[Line]) -> None:
 
 # ------------------------------------------------------------------ blocs
 def _joins(a: Line, b: Line, vertical: bool, max_gap: float = JOIN_MAX_GAP) -> bool:
-    """Vrai si b prolonge a (ou l'inverse) dans un même paragraphe."""
+    """True if b continues a (or the other way round) in the same paragraph."""
     sa, sb = a.size, b.size
     if min(sa, sb) <= 0 or min(sa, sb) / max(sa, sb) < JOIN_MIN_SIZE_RATIO:
         return False
     s = max(sa, sb)
     A, B = a.box.bounds(), b.box.bounds()
-    if vertical:  # colonnes : la suivante est à gauche
+    if vertical:  # columns: the next one is to the left
         right, left = (A, B) if a.box.cx >= b.box.cx else (B, A)
         gap = right[0] - left[2]
         aligned = (_overlap(right[1], right[3], left[1], left[3])
                    >= 0.3 * min(right[3] - right[1], left[3] - left[1])) or abs(right[1] - left[1]) <= 1.5 * s
-    else:         # lignes : la suivante est en dessous
+    else:         # lines: the next one is below
         upper, lower = (A, B) if a.box.cy <= b.box.cy else (B, A)
         gap = lower[1] - upper[3]
         aligned = (_overlap(upper[0], upper[2], lower[0], lower[2])
@@ -274,8 +274,8 @@ def _joins(a: Line, b: Line, vertical: bool, max_gap: float = JOIN_MAX_GAP) -> b
 
 
 def reading_order(lines: list[Line], vertical: bool) -> list[Line]:
-    """Rangées de haut en bas (colonnes de droite à gauche), puis dans chaque rangée de gauche à droite
-    (de haut en bas). Deux lignes dont les centres sont à moins d'une demi-taille sont sur la même rangée."""
+    """Rows from top to bottom (columns from right to left), then in each row from left to right
+    (top to bottom). Two lines whose centers are less than half a size apart are in the same row."""
     def main(l: Line) -> float:
         return -l.box.cx if vertical else l.box.cy
 
@@ -335,19 +335,19 @@ def group_blocks(lines: list[Line]) -> list[Block]:
     return blocks
 
 
-# ------------------------------------------------------------------ phrase sur plusieurs blocs
+# ------------------------------------------------------------------ sentence over several blocks
 def _ends_open(block: Block) -> bool:
-    """Le texte s'arrête visiblement au milieu d'une phrase : virgule finale ou guillemet resté ouvert."""
+    """The text visibly stops in the middle of a sentence: trailing comma or a quote left open."""
     text = block.text.rstrip()
     opened = sum(text.count(c) for c in OPENERS) - sum(text.count(c) for c in CLOSING)
     return text[-1:] in ("、", "，", ",") or opened > 0
 
 
 def _follows(a: Block, b: Block) -> bool:
-    """Vrai si b reprend à la ligne la phrase de a, quand l'OCR en a fait deux paragraphes (interligne un peu
-    large) : ligne juste en dessous (colonne juste à gauche), alignée, de même taille, à moins de
-    SENTENCE_MAX_GAP ; et a remplissait sa ligne (texte renvoyé à la ligne) ou s'arrête sur une virgule ou un
-    guillemet ouvert. Un nom de personnage ou un titre posé au-dessus du texte ne s'y colle donc pas."""
+    """True if b continues a's sentence on the next line, when the OCR made two paragraphs of it (slightly wide
+    line spacing): line just below (column just to the left), aligned, of the same size, within
+    SENTENCE_MAX_GAP; and a filled its line (wrapped text) or ends on a comma or an open
+    quote. So a character's name or a title above the text is not glued to it."""
     if a is b or a.vertical != b.vertical:
         return False
     last, first = a.lines[-1], b.lines[0]
@@ -356,14 +356,14 @@ def _follows(a: Block, b: Block) -> bool:
         return False
     if not _joins(last, first, v, SENTENCE_MAX_GAP):
         return False
-    far = 3 if v else 2   # bas d'une colonne, droite d'une ligne
+    far = 3 if v else 2   # bottom of a column, right of a line
     full = last.box.bounds()[far] >= first.box.bounds()[far] - max(last.size, first.size)
     return full or _ends_open(a)
 
 
 def sentence_context(blocks: list[Block], block: Block, offset: int, reach: int) -> tuple[Block, int]:
-    """Bloc élargi aux paragraphes voisins qui continuent la phrase du caractère `offset` (voir _follows), et
-    position de ce caractère dans le bloc élargi. On s'arrête dès qu'on a `reach` caractères de chaque côté."""
+    """Block enlarged to the neighbouring paragraphs that continue the sentence of character `offset` (see _follows),
+    and position of this character in the enlarged block. Stops as soon as there are `reach` characters on each side."""
     seen = [block]
     before: list[Block] = []
     cur, n = block, offset
@@ -393,7 +393,7 @@ def sentence_context(blocks: list[Block], block: Block, offset: int, reach: int)
 def build_page(raw_lines: Iterable[RawLine], width: int, height: int,
                origin: tuple[int, int] = (0, 0), engine: str = "", ocr_ms: float = 0.0,
                image=None) -> Page:
-    """`image` (facultative, PIL) : la capture, pour recaler les cases des caractères sur l'encre."""
+    """`image` (optional, PIL): the capture, to align the character cells on the ink."""
     ox, oy = origin
     lines = []
     for r in raw_lines:

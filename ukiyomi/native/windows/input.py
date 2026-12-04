@@ -1,4 +1,4 @@
-"""Fonctions Windows utilisées par l'interface : touches, souris, raccourcis globaux, capture."""
+"""Windows functions used by the interface: keys, mouse, global shortcuts, capture."""
 from __future__ import annotations
 
 import ctypes
@@ -27,7 +27,7 @@ MODS = {"alt": MOD_ALT, "ctrl": MOD_CONTROL, "control": MOD_CONTROL, "shift": MO
 
 
 def qt_to_spec(text: str) -> Optional[str]:
-    """« Ctrl+Alt+S » (texte d'un QKeySequence) -> « ctrl+alt+s », ou None si la combinaison n'est pas gérée."""
+    """"Ctrl+Alt+S" (text of a QKeySequence) -> "ctrl+alt+s", or None if the combination is not supported."""
     if not text or "," in text:
         return None
     parts = [p.strip().lower() for p in text.split("+") if p.strip()]
@@ -40,7 +40,7 @@ def qt_to_spec(text: str) -> Optional[str]:
 
 
 def parse_hotkey(spec: str) -> tuple[int, int]:
-    """« alt+s » -> (MOD_ALT, VK_S). Lève ValueError si la combinaison est invalide."""
+    """"alt+s" -> (MOD_ALT, VK_S). Raises ValueError if the combination is invalid."""
     parts = [p.strip().lower() for p in spec.split("+") if p.strip()]
     if not parts:
         raise ValueError("raccourci vide")
@@ -91,20 +91,20 @@ def key_down(vk: int) -> bool:
 
 
 def cursor_pos() -> tuple[int, int]:
-    """Position de la souris en pixels physiques (le processus doit être « DPI aware »)."""
+    """Mouse position in physical pixels (the process must be "DPI aware")."""
     pt = wintypes.POINT()
     user32.GetCursorPos(ctypes.byref(pt))
     return pt.x, pt.y
 
 
-Rect = tuple[int, int, int, int]  # (gauche, haut, largeur, hauteur) en pixels physiques
+Rect = tuple[int, int, int, int]  # (left, top, width, height) in physical pixels
 
 _SHELL_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
 
 
 def window_rect_at(x: int, y: int) -> Optional[Rect]:
-    """Cadre (sans ombre) de la fenêtre principale sous le point, ou None (bureau, barre des tâches,
-    fenêtre de ce programme)."""
+    """Frame (without shadow) of the main window under the point, or None (desktop, taskbar,
+    window of this program)."""
     if not IS_WINDOWS:
         return None
     hwnd = user32.WindowFromPoint(wintypes.POINT(x, y))
@@ -122,7 +122,7 @@ def window_rect_at(x: int, y: int) -> Optional[Rect]:
     if pid.value == kernel32.GetCurrentProcessId():
         return None
     r = wintypes.RECT()
-    if dwmapi.DwmGetWindowAttribute(root, 9, ctypes.byref(r), ctypes.sizeof(r)) != 0:  # cadre étendu
+    if dwmapi.DwmGetWindowAttribute(root, 9, ctypes.byref(r), ctypes.sizeof(r)) != 0:  # extended frame
         if not user32.GetWindowRect(root, ctypes.byref(r)):
             return None
     return r.left, r.top, r.right - r.left, r.bottom - r.top
@@ -135,7 +135,7 @@ def intersect(a: Rect, b: Rect) -> Optional[Rect]:
 
 
 def single_instance(name: str = "Local\\ukiyomi_instance") -> bool:
-    """Vrai si aucune autre copie du programme ne tourne (verrou nommé gardé jusqu'à la fin)."""
+    """True if no other copy of the program is running (named lock kept until the end)."""
     if not IS_WINDOWS:
         return True
     global _MUTEX
@@ -143,51 +143,51 @@ def single_instance(name: str = "Local\\ukiyomi_instance") -> bool:
     return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
 
 
-# Touches dont l'appui annule une sélection en cours (Alt+Tab, Alt+F4, Alt+S, Alt+A…) : tout sauf
-# les modificateurs et les boutons de la souris.
+# Keys whose press cancels a selection in progress (Alt+Tab, Alt+F4, Alt+S, Alt+A…): everything except
+# modifiers and mouse buttons.
 OTHER_KEYS = ([0x08, 0x09, 0x0D, 0x1B, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E]
               + list(range(0x30, 0x3A)) + list(range(0x41, 0x5B)) + list(range(0x70, 0x88)))
-MENU_MASK_KEY = 0xE8   # touche sans fonction (comme la « MenuMaskKey » d'AutoHotkey)
+MENU_MASK_KEY = 0xE8   # key with no function (like AutoHotkey's "MenuMaskKey")
 
 
 def other_key_down() -> bool:
-    """Vrai si une touche autre qu'un modificateur est enfoncée."""
+    """True if a key other than a modifier is held down."""
     return IS_WINDOWS and any(user32.GetAsyncKeyState(vk) & 0x8000 for vk in OTHER_KEYS)
 
 
 def mask_menu_key() -> None:
-    """Appuie sur une touche neutre : en relâchant Alt, le logiciel au premier plan n'ouvrira pas sa barre
-    de menus (Windows ne le fait que si Alt a été pressé seul)."""
+    """Presses a neutral key: when Alt is released, the foreground software will not open its menu
+    bar (Windows only does that if Alt was pressed alone)."""
     if IS_WINDOWS:
         user32.keybd_event(MENU_MASK_KEY, 0, 0, 0)
         user32.keybd_event(MENU_MASK_KEY, 0, 0x0002, 0)  # KEYEVENTF_KEYUP
 
 
 def allow_foreground() -> bool:
-    """Autorise un autre programme (Anki) à passer au premier plan : Windows ne le permet qu'avec
-    l'accord du programme actif, ici la fiche sur laquelle on vient de cliquer."""
+    """Allows another program (Anki) to come to the foreground: Windows only allows it with
+    the consent of the active program, here the card that was just clicked."""
     return bool(user32.AllowSetForegroundWindow(wintypes.DWORD(0xFFFFFFFF))) if IS_WINDOWS else False  # ASFW_ANY
 
 
 def keep_passive(hwnd: int) -> None:
-    """Rien à faire : WA_ShowWithoutActivating suffit sous Windows."""
+    """Nothing to do: WA_ShowWithoutActivating is enough on Windows."""
 
 
 def bring_to_front() -> None:
-    """Rien à faire : activateWindow() suffit sous Windows pour une fenêtre ouverte depuis l'icône."""
+    """Nothing to do: activateWindow() is enough on Windows for a window opened from the icon."""
 
 
 def exclude_from_capture(hwnd: int, on: bool = True) -> bool:
-    """Rend la fenêtre invisible aux captures d'écran (Windows 10 2004 et plus récent)."""
+    """Makes the window invisible to screen captures (Windows 10 2004 and later)."""
     if not IS_WINDOWS:
         return False
     return bool(user32.SetWindowDisplayAffinity(wintypes.HWND(hwnd), WDA_EXCLUDEFROMCAPTURE if on else WDA_NONE))
 
 
 class HotkeyThread(threading.Thread):
-    """Raccourcis globaux (RegisterHotKey) gérés dans un fil dédié avec sa propre boucle de messages.
+    """Global shortcuts (RegisterHotKey) handled in a dedicated thread with its own message loop.
 
-    `callback(id)` est appelé depuis ce fil : relayer vers l'interface par un signal Qt.
+    `callback(id)` is called from that thread: relay it to the interface through a Qt signal.
     """
 
     def __init__(self, callback: Callable[[int], None]) -> None:
@@ -201,13 +201,13 @@ class HotkeyThread(threading.Thread):
     def run(self) -> None:
         self._tid = kernel32.GetCurrentThreadId()
         msg = wintypes.MSG()
-        user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)  # crée la file de messages
+        user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)  # creates the message queue
         self._ready.set()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
             if msg.message == WM_HOTKEY:
                 try:
                     self.callback(int(msg.wParam))
-                except Exception:  # noqa: BLE001 — ne jamais tuer la boucle
+                except Exception:  # noqa: BLE001 — never kill the loop
                     pass
             elif msg.message == WM_APP_REGISTER:
                 hid, packed = int(msg.wParam), int(msg.lParam)
@@ -242,7 +242,7 @@ class HotkeyThread(threading.Thread):
         user32.PostThreadMessageW(self._tid, WM_APP_UNREGISTER, hid, 0)
 
     def simulate(self, hid: int) -> None:
-        """Pour les tests : envoie un WM_HOTKEY comme si la combinaison avait été pressée."""
+        """For tests: sends a WM_HOTKEY as if the combination had been pressed."""
         user32.PostThreadMessageW(self._tid, WM_HOTKEY, hid, 0)
 
     def stop(self) -> None:

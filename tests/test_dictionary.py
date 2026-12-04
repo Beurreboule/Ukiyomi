@@ -1,5 +1,5 @@
-"""Dictionnaire intégré (mode hors ligne) : import des .zip au format Yomitan, désinflexion, recherche, kanji,
-furigana. Le petit dictionnaire est fabriqué ici : jamais de vrai dictionnaire dans le dépôt."""
+"""Built-in dictionary (offline mode): import of .zip files in Yomitan's format, deinflection, lookup, kanji,
+furigana. The small dictionary is built here: never a real dictionary in the repository."""
 from __future__ import annotations
 
 import json
@@ -14,7 +14,7 @@ from ukiyomi.dictionary.local import _frequency, variants
 
 
 def sc(*glosses: str) -> dict:
-    """Sens au format « structured-content » de Jitendex (une liste de traductions)."""
+    """Meanings in Jitendex's "structured-content" format (a list of translations)."""
     return {"type": "structured-content", "content": [{"tag": "ul", "data": {"content": "glossary"},
                                                        "content": [{"tag": "li", "content": g} for g in glosses]}]}
 
@@ -74,7 +74,7 @@ def head(entry: dict) -> tuple[str, str, str]:
     return hw["term"], hw["reading"], hw["sources"][0]["originalText"]
 
 
-# ------------------------------------------------------------------ désinflexion
+# ------------------------------------------------------------------ deinflection
 @pytest.mark.parametrize("text, base", [
     ("食べさせられなかった", "食べる"), ("読んでいる", "読む"), ("美しくない", "美しい"), ("行っちゃった", "行く"),
     ("読みます", "読む"), ("食べれば", "食べる"), ("美しかった", "美しい"),
@@ -125,7 +125,7 @@ def test_import_rejects_files_that_are_not_dictionaries(tmp_path):
         z.writestr("readme.txt", "hello")
     with pytest.raises(DictionaryImportError):
         d.store.import_zip(tmp_path / "empty.zip")
-    with pytest.raises(DictionaryImportError):   # index.json sans aucune banque
+    with pytest.raises(DictionaryImportError):   # index.json without any bank
         d.store.import_zip(make_zip(tmp_path / "bare.zip", "Bare"))
     assert d.dictionaries() == []
 
@@ -150,7 +150,7 @@ def test_import_reads_format_1_term_banks(tmp_path):
 # ------------------------------------------------------------------ recherche
 @pytest.mark.parametrize("text, expected", [
     ("食べさせられなかったよ", ("食べる", "たべる", "食べさせられなかった")),
-    ("読んでいる本", ("読む", "よむ", "読んでいる")),   # règle « -いる » de Yomitan
+    ("読んでいる本", ("読む", "よむ", "読んでいる")),   # Yomitan's "-いる" rule
     ("美しくないね", ("美しい", "うつくしい", "美しくない")),
     ("行っちゃった", ("行く", "いく", "行っちゃった")),
     ("日本語", ("日本", "にほん", "日本")),
@@ -177,11 +177,11 @@ def test_entry_has_the_shape_the_card_reads(local):
 
 def test_shorter_matches_follow_for_the_adjust_keys(local):
     lengths = [e["maxOriginalTextLength"] for e in local.term_entries("日本")]
-    assert lengths[0] == 2 and 1 in lengths   # 日本, puis 日
+    assert lengths[0] == 2 and 1 in lengths   # 日本, then 日
 
 
 def test_kana_lookup_matches_readings_in_score_order(local):
-    # comme Yomitan par défaut : score du dictionnaire (橋 20, 箸 10), pas la fréquence (箸 plus fréquent ici)
+    # like Yomitan by default: dictionary score (橋 20, 箸 10), not frequency (箸 more frequent here)
     entries = local.term_entries("はし")
     assert [head(e)[0] for e in entries[:2]] == ["橋", "箸"]
 
@@ -191,7 +191,7 @@ def test_katakana_text_finds_hiragana_words(local):
 
 
 def test_inflected_form_needs_matching_word_class(local):
-    # 食べ → 食べる (v1, forme en -masu) oui ; jamais le nom 食 « désinfléchi »
+    # 食べ → 食べる (v1, -masu form) yes; never the noun 食 "deinflected"
     entries = local.term_entries("食べ")
     assert head(entries[0])[0] == "食べる"
     assert all(not (head(e)[0] == "食" and e["inflectionRuleChainCandidates"][0]["inflectionRules"]) for e in entries)
@@ -238,7 +238,7 @@ def test_anki_fields_and_formats(local):
     ("日本語", "にほんご", [("日本語", "にほんご")]),
     ("いる", "いる", [("いる", "")]),
     ("お茶", "おちゃ", [("お", ""), ("茶", "ちゃ")]),
-    ("食べる", "のむ", [("食べる", "のむ")]),     # lecture qui ne colle pas : un seul segment
+    ("食べる", "のむ", [("食べる", "のむ")]),     # reading that does not fit: a single segment
 ])
 def test_furigana_segments(term, reading, expected):
     assert segments(term, reading) == expected
@@ -259,8 +259,8 @@ def test_works_from_another_thread(local):
 
 
 def test_import_refuses_oversized_files_and_keeps_going_after_a_bad_one(tmp_path, monkeypatch):
-    """Un .zip piégé (fichier énorme une fois décompressé) est refusé avant d'être lu en mémoire ; un fichier
-    abîmé n'empêche pas d'importer les suivants."""
+    """A booby-trapped .zip (huge file once uncompressed) is refused before being read into memory; a damaged
+    file does not prevent importing the next ones."""
     from ukiyomi.dictionary import store as store_mod
     from ukiyomi.dictionary_ui import run_imports
     d = LocalDictionary(tmp_path / "dict.sqlite")
@@ -269,7 +269,7 @@ def test_import_refuses_oversized_files_and_keeps_going_after_a_bad_one(tmp_path
     with pytest.raises(DictionaryImportError, match="too large"):
         d.store.import_zip(big)
     monkeypatch.undo()
-    odd = make_zip(tmp_path / "odd.zip", "Odd", TERMS, index_extra={"format": "3"})   # numéro de format en texte
+    odd = make_zip(tmp_path / "odd.zip", "Odd", TERMS, index_extra={"format": "3"})   # format number as text
     assert d.store.import_zip(odd).title == "Odd"
     broken = make_zip(tmp_path / "broken.zip", "Broken", TERMS, index_extra={"format": {"x": 1}})
     good = make_zip(tmp_path / "good.zip", "Good", TERMS)

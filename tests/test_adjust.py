@@ -1,4 +1,4 @@
-"""Raccourcir / rallonger le mot de la fiche (Maj+Q / Maj+D) et choisir une autre découpe dans « also »."""
+"""Shorten / lengthen the card's word (Shift+Q / Shift+D) and choose another split in "also"."""
 from ukiyomi.anki import AnkiResult, sentence_parts
 from ukiyomi.card import ALT_LINK, card_html
 from ukiyomi.config import Settings
@@ -14,7 +14,7 @@ def entry(term, reading, length):
 
 TABEMONO, TABERU, TABE2, SHOKU = (entry("食べ物", "たべもの", 3), entry("食べる", "たべる", 2),
                                   entry("食べ", "たべ", 2), entry("食", "しょく", 1))
-ENTRIES = [TABEMONO, TABERU, TABE2, SHOKU]   # ordre de Yomitan : le plus long d'abord
+ENTRIES = [TABEMONO, TABERU, TABE2, SHOKU]   # Yomitan's order: longest first
 
 
 class Overlay:
@@ -52,7 +52,7 @@ def make_app(above=""):
     from ukiyomi.app import App, Bridge, Shown
     text = "食べ物が好き"
     raws = [raw_line(text, 120)]
-    if above:   # ligne au-dessus avec 1,5 caractère d'interligne : l'OCR en fait un autre paragraphe
+    if above:   # line above with 1.5 characters of line spacing: the OCR makes another paragraph of it
         raws.insert(0, raw_line(above, 20))
     page = build_page(raws, 1000, 500)
     block = next(b for b in page.blocks if b.text.startswith(text))
@@ -91,18 +91,18 @@ def test_also_words_are_links_that_select_that_entry():
     app = make_app()
     app._on_card_link(f"{ALT_LINK}1")
     assert app.shown.entries[0] is TABERU and len(app.overlay.span) == 2
-    app._on_card_link(f"{ALT_LINK}99")                                   # lien périmé : rien
+    app._on_card_link(f"{ALT_LINK}99")                                   # stale link: nothing
     assert app.shown.entries[0] is TABERU
 
 
 def test_anki_gets_the_chosen_word_not_the_default_one():
     app = make_app()
     app.add_to_anki()
-    assert app.adder.added[-1] == ("食べ物が好き", 3, "食べ物")              # découpe par défaut : inchangé
+    assert app.adder.added[-1] == ("食べ物が好き", 3, "食べ物")              # default split: unchanged
     app = make_app()
     app.adjust_match(-1)
     app.add_to_anki()
-    assert app.adder.added[-1] == ("食べ", 2, "食べる")                   # Yomitan cherchera « 食べ »
+    assert app.adder.added[-1] == ("食べ", 2, "食べる")                   # Yomitan will look up "食べ"
 
 
 def test_anki_gets_the_whole_sentence_when_the_ocr_split_it_into_two_paragraphs():

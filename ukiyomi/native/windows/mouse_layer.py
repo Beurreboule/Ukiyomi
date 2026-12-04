@@ -1,16 +1,16 @@
-"""Souris « sur le calque » pendant la lecture (réglage mouse_layer).
+"""Mouse "on the overlay" while reading (mouse_layer setting).
 
-Après Alt+S, un crochet souris bas niveau (WH_MOUSE_LL) retient les mouvements, clics et molette avant que
-Windows ne les applique : le vrai curseur reste figé (et masqué) là où il était au moment de la capture, et
-le logiciel dessous, un jeu par exemple, ne voit plus la souris bouger. Ukiyomi suit à la place un pointeur
-virtuel, qu'il dessine sur le calque et qui sert au survol, à la sélection et aux clics sur la fiche.
+After Alt+S, a low-level mouse hook (WH_MOUSE_LL) holds back movements, clicks and wheel before
+Windows applies them: the real cursor stays frozen (and hidden) where it was at capture time, and
+the software underneath, a game for example, no longer sees the mouse move. Ukiyomi follows a virtual
+pointer instead, which it draws on the overlay and which is used for hover, selection and clicks on the card.
 
-Sortie naturelle (`pass_clicks`, `pass_wheel`) : un clic hors de la fiche, ou un cran de molette hors du mot
-surligné (`wheel_zone`), termine le calque sur place : le vrai curseur réapparaît sous le pointeur d'Ukiyomi et
-l'évènement va au logiciel dessous, sans clic de plus pour « sortir » d'Ukiyomi. `left` le dit à l'interface.
+Natural exit (`pass_clicks`, `pass_wheel`): a click outside the card, or a wheel notch outside the highlighted
+word (`wheel_zone`), ends the overlay on the spot: the real cursor reappears under Ukiyomi's pointer and
+the event goes to the software underneath, without an extra click to "leave" Ukiyomi. `left` tells the interface.
 
-Limite : les jeux qui lisent eux-mêmes les mouvements bruts de la souris (Raw Input) les reçoivent quand
-même ; Windows ne permet pas à un programme ordinaire de les retenir.
+Limit: games that read raw mouse movements themselves (Raw Input) still receive them;
+Windows does not let an ordinary program hold them back.
 """
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
-from ...pointer import WM_MOUSEMOVE, WM_MOUSEWHEEL, Point, PointerState, Rect   # logique partagée
+from ...pointer import WM_MOUSEMOVE, WM_MOUSEWHEEL, Point, PointerState, Rect   # shared logic
 
 IS_WINDOWS = sys.platform == "win32"
 
-# Vitesse du pointeur de Windows (réglage 1 à 20, 10 par défaut) -> pixels par unité brute de la souris
+# Windows pointer speed (setting 1 to 20, 10 by default) -> pixels per raw mouse unit
 SPEED_GAIN = (1 / 32, 1 / 16, 1 / 8, 2 / 8, 3 / 8, 4 / 8, 5 / 8, 6 / 8, 7 / 8, 1.0,
               1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5)
 
@@ -33,14 +33,14 @@ SPEED_GAIN = (1 / 32, 1 / 16, 1 / 8, 2 / 8, 3 / 8, 4 / 8, 5 / 8, 6 / 8, 7 / 8, 1
 # ---------------------------------------------------------------- Windows
 WM_APP = 0x8000
 WM_APP_ENGAGE, WM_APP_UNHOOK, WM_QUIT, WM_INPUT = WM_APP + 11, WM_APP + 12, 0x0012, 0x00FF
-WM_APP_WHEEL = WM_APP + 13   # wParam 1 / 0 : retenir seulement la molette (sans calque souris)
-WM_APP_REPLAY = WM_APP + 14  # rejouer le clic de sortie sous le pointeur
-# bouton appuyé -> drapeau de SendInput (MOUSEEVENTF_LEFTDOWN…)
+WM_APP_WHEEL = WM_APP + 13   # wParam 1 / 0: hold only the wheel (without the mouse layer)
+WM_APP_REPLAY = WM_APP + 14  # replay the exit click under the pointer
+# pressed button -> SendInput flag (MOUSEEVENTF_LEFTDOWN…)
 REPLAY_FLAGS = {0x0201: 0x0002, 0x0204: 0x0008, 0x0207: 0x0020, 0x020B: 0x0080}
 WH_MOUSE_LL, RIDEV_INPUTSINK, RIDEV_REMOVE, RID_INPUT = 14, 0x100, 0x1, 0x10000003
 MOUSE_MOVE_ABSOLUTE = 0x01
 SPI_GETMOUSESPEED, SPI_SETCURSORS = 0x0070, 0x0057
-# Curseurs système remplacés par un curseur vide pendant le calque (flèche, texte, main, attente…)
+# System cursors replaced by an empty cursor during the overlay (arrow, text, hand, wait…)
 SYSTEM_CURSORS = (32512, 32513, 32514, 32515, 32516, 32642, 32643, 32644, 32645, 32646, 32648, 32649,
                   32650, 32651, 32671, 32672)
 
@@ -80,7 +80,7 @@ if IS_WINDOWS:
 
     class INPUT(ctypes.Structure):
         class _U(ctypes.Union):
-            _fields_ = [("mi", MOUSEINPUT), ("_pad", ctypes.c_byte * 32)]   # taille de l'union (KEYBDINPUT…)
+            _fields_ = [("mi", MOUSEINPUT), ("_pad", ctypes.c_byte * 32)]   # size of the union (KEYBDINPUT…)
         _anonymous_ = ("u",)
         _fields_ = [("type", W.DWORD), ("u", _U)]
 
@@ -123,7 +123,7 @@ if IS_WINDOWS:
 
 
 def mouse_speed_gain() -> float:
-    """Vitesse du pointeur réglée dans Windows, en pixels par unité brute de la souris."""
+    """Pointer speed set in Windows, in pixels per raw mouse unit."""
     if not IS_WINDOWS:
         return 1.0
     speed = ctypes.c_int(10)
@@ -132,7 +132,7 @@ def mouse_speed_gain() -> float:
 
 
 def hide_system_cursors() -> None:
-    """Remplace les curseurs de Windows par un curseur vide (dans tous les logiciels)."""
+    """Replaces Windows' cursors with an empty cursor (in all software)."""
     if not IS_WINDOWS:
         return
     inst = _k32.GetModuleHandleW(None)
@@ -140,30 +140,30 @@ def hide_system_cursors() -> None:
     for cid in SYSTEM_CURSORS:
         blank = _u32.CreateCursor(inst, 0, 0, 32, 32, and_mask, xor_mask)
         if blank:
-            _u32.SetSystemCursor(blank, cid)   # Windows garde ce curseur et le détruira lui-même
+            _u32.SetSystemCursor(blank, cid)   # Windows keeps this cursor and will destroy it itself
 
 
 def restore_system_cursors() -> None:
-    """Remet les curseurs choisis dans les réglages de Windows."""
+    """Restores the cursors chosen in Windows' settings."""
     if IS_WINDOWS:
         _u32.SystemParametersInfoW(SPI_SETCURSORS, 0, None, 0)
 
 
 class MouseLayer(threading.Thread):
-    """Le crochet souris, dans un fil dédié avec sa boucle de messages (le crochet y est appelé).
+    """The mouse hook, in a dedicated thread with its message loop (the hook is called there).
 
-    Deux usages : le calque souris complet (`engage`), ou seulement la molette (`capture_wheel`) : la souris
-    bouge et clique normalement, seuls les crans de molette sont retenus et signalés.
+    Two uses: the full mouse layer (`engage`), or only the wheel (`capture_wheel`): the mouse
+    moves and clicks normally, only the wheel notches are held and reported.
 
-    `notify()` est appelé depuis ce fil quand le pointeur bouge ou qu'un bouton est appuyé : un seul appel
-    en attente à la fois, jusqu'à `ack()` (relayer vers l'interface par un signal Qt)."""
+    `notify()` is called from that thread when the pointer moves or a button is pressed: only one call
+    pending at a time, until `ack()` (relay it to the interface through a Qt signal)."""
 
-    WATCHDOG_S = 3.0   # sans signe de vie de l'interface pendant ce temps, la souris est rendue
+    WATCHDOG_S = 3.0   # with no sign of life from the interface during this time, the mouse is given back
 
     def __init__(self, notify: Callable[[], None], marker: Optional[Path] = None) -> None:
         super().__init__(name="calque-souris", daemon=True)
         self.notify = notify
-        self.marker = marker           # fichier présent tant que les curseurs sont masqués
+        self.marker = marker           # file present while the cursors are hidden
         self.state = PointerState()
         self._lock = threading.Lock()
         self._tid = 0
@@ -175,14 +175,14 @@ class MouseLayer(threading.Thread):
         self._beat = time.monotonic()
         self._hook = None
         self._hwnd = None
-        self._raw = [0, 0, False, 0.0]     # mouvement brut cumulé : dx, dy, absolu, heure du dernier
+        self._raw = [0, 0, False, 0.0]     # accumulated raw movement: dx, dy, absolute, time of the last one
         self._hidden = False
-        self._raw_on = False           # mouvements bruts reçus (seulement pendant le calque souris)
-        self.wheel_only = False        # molette seule retenue (sans calque souris)
+        self._raw_on = False           # raw movements received (only during the mouse layer)
+        self.wheel_only = False        # wheel alone held (without the mouse layer)
         self._hook_proc = HOOKPROC(self._on_hook) if IS_WINDOWS else None
         self._wnd_proc = WNDPROC(self._on_window) if IS_WINDOWS else None
 
-    # ------------------------------------------------------------ côté interface
+    # ------------------------------------------------------------ interface side
     def start(self) -> None:
         super().start()
         self._ready.wait(2)
@@ -195,7 +195,7 @@ class MouseLayer(threading.Thread):
     def pos(self) -> Point:
         return self.state.pos
 
-    # sortie naturelle : réglée par l'interface, lue par le crochet (voir PointerState)
+    # natural exit: set by the interface, read by the hook (see PointerState)
     @property
     def pass_clicks(self) -> bool:
         return self.state.pass_clicks
@@ -221,18 +221,18 @@ class MouseLayer(threading.Thread):
         self.state.wheel_zone = bool(on)
 
     def set_keep(self, rects: list[Rect]) -> None:
-        """Zones (pixels physiques) où les clics restent à Ukiyomi : la fiche."""
+        """Areas (physical pixels) where clicks stay with Ukiyomi: the card."""
         with self._lock:
             self.state.keep = list(rects)
 
     def take_left(self) -> bool:
-        """Vrai une fois si le calque vient de se terminer sur un clic ou un cran de molette laissé passer."""
+        """True once if the overlay has just ended on a click or wheel notch that was let through."""
         with self._lock:
             left, self.state.left = self.state.left, False
         return left
 
     def engage(self, start: Point, bounds: Rect, hide_cursor: bool = True, timeout: float = 2.0) -> bool:
-        """Retient la souris ; le pointeur virtuel part de `start` et reste dans `bounds`."""
+        """Holds the mouse; the virtual pointer starts at `start` and stays within `bounds`."""
         if not IS_WINDOWS or not self._tid:
             return False
         self.beat()
@@ -243,7 +243,7 @@ class MouseLayer(threading.Thread):
         return self._ok and self.state.active
 
     def capture_wheel(self, on: bool) -> None:
-        """Retient la molette (et elle seule) ; ses crans arrivent dans `take_events` (« wheel », delta, x, y)."""
+        """Holds the wheel (and only it); its notches arrive in `take_events` ("wheel", delta, x, y)."""
         if IS_WINDOWS and self._tid:
             self.beat()
             _u32.PostThreadMessageW(self._tid, WM_APP_WHEEL, 1 if on else 0, 0)
@@ -253,8 +253,8 @@ class MouseLayer(threading.Thread):
             self.state.set_bounds(bounds)
 
     def release(self, warp: Optional[Point] = None) -> None:
-        """Rend la souris (le relâchement d'un bouton appuyé sur le calque reste retenu). Avec `warp`, le vrai
-        curseur réapparaît à ce point (là où était le pointeur d'Ukiyomi) au lieu de sa place d'avant."""
+        """Gives the mouse back (the release of a button pressed on the overlay stays held). With `warp`, the real
+        cursor reappears at this point (where Ukiyomi's pointer was) instead of its previous place."""
         with self._lock:
             self.state.release()
             done = not self.state.engaged
@@ -274,7 +274,7 @@ class MouseLayer(threading.Thread):
         self._pending = False
 
     def beat(self) -> None:
-        """Signe de vie de l'interface (minuterie) : sans lui, le crochet rend la souris (WATCHDOG_S)."""
+        """Sign of life from the interface (timer): without it, the hook gives the mouse back (WATCHDOG_S)."""
         self._beat = time.monotonic()
 
     def stop(self) -> None:
@@ -285,7 +285,7 @@ class MouseLayer(threading.Thread):
 
     @staticmethod
     def recover(marker: Optional[Path]) -> bool:
-        """Au démarrage : curseurs restés masqués (Ukiyomi arrêté brutalement pendant le calque) -> remis."""
+        """At startup: cursors left hidden (Ukiyomi stopped abruptly during the overlay) -> restored."""
         if marker is None or not marker.exists():
             return False
         restore_system_cursors()
@@ -319,7 +319,7 @@ class MouseLayer(threading.Thread):
             except OSError:
                 pass
 
-    # ------------------------------------------------------------ fil du crochet
+    # ------------------------------------------------------------ hook thread
     def run(self) -> None:
         self._tid = _k32.GetCurrentThreadId()
         inst = _k32.GetModuleHandleW(None)
@@ -328,7 +328,7 @@ class MouseLayer(threading.Thread):
         _u32.RegisterClassW(ctypes.byref(wc))
         self._hwnd = _u32.CreateWindowExW(0, "UkiyomiMouseLayer", "Ukiyomi", 0, 0, 0, 0, 0, None, None, inst, None)
         msg = W.MSG()
-        _u32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)   # crée la file de messages
+        _u32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)   # creates the message queue
         self._ready.set()
         while _u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
             try:
@@ -337,19 +337,19 @@ class MouseLayer(threading.Thread):
                 elif msg.message == WM_APP_REPLAY and not msg.hWnd:
                     self._replay()
                 elif msg.message == WM_APP_UNHOOK and not msg.hWnd:
-                    if not self.state.engaged:   # sortie par un clic : curseurs remis ici, hors du crochet
+                    if not self.state.engaged:   # exit through a click: cursors restored here, outside the hook
                         self._show_cursors()
                     self._unhook()
                 elif msg.message == WM_APP_WHEEL and not msg.hWnd:
                     self.wheel_only = bool(msg.wParam)
                     if self.wheel_only:
-                        self._install(inst, raw=False)   # molette seule : pas besoin des mouvements bruts
+                        self._install(inst, raw=False)   # wheel alone: no need for raw movements
                     else:
                         self._unhook()
                 else:
                     _u32.TranslateMessage(ctypes.byref(msg))
                     _u32.DispatchMessageW(ctypes.byref(msg))
-            except Exception:  # noqa: BLE001 — ne jamais tuer la boucle (le crochet en dépend)
+            except Exception:  # noqa: BLE001 — never kill the loop (the hook depends on it)
                 self._engaged_ev.set()
         with self._lock:
             self.state.engaged = self.state.draining = False
@@ -372,8 +372,8 @@ class MouseLayer(threading.Thread):
         self._engaged_ev.set()
 
     def _install(self, inst, raw: bool) -> None:
-        """Pose le crochet souris ; avec `raw`, reçoit aussi les mouvements bruts (calque souris seulement :
-        pour suivre la souris au bord de l'écran). Sans calque, chaque mouvement réveillerait Ukiyomi pour rien."""
+        """Sets the mouse hook; with `raw`, also receives raw movements (mouse layer only:
+        to follow the mouse at the screen edge). Without the layer, each movement would wake Ukiyomi for nothing."""
         if not self._hook:
             self._hook = _u32.SetWindowsHookExW(WH_MOUSE_LL, self._hook_proc, inst, 0)
         if raw and self._hook and self._hwnd and not self._raw_on:
@@ -383,7 +383,7 @@ class MouseLayer(threading.Thread):
     def _unhook(self) -> None:
         if self.state.engaged:
             return
-        if self._raw_on:   # calque fermé : plus de mouvements bruts, même si la molette reste retenue
+        if self._raw_on:   # overlay closed: no more raw movements, even if the wheel stays held
             rid = RAWINPUTDEVICE(1, 2, RIDEV_REMOVE, None)
             _u32.RegisterRawInputDevices(ctypes.byref(rid), 1, ctypes.sizeof(rid))
             self._raw_on = False
@@ -397,7 +397,7 @@ class MouseLayer(threading.Thread):
             self._pending = True
             try:
                 self.notify()
-            except Exception:  # noqa: BLE001 — jamais d'exception dans le crochet
+            except Exception:  # noqa: BLE001 — never an exception in the hook
                 pass
 
     @staticmethod
@@ -407,12 +407,12 @@ class MouseLayer(threading.Thread):
         if _u32.GetClipCursor(ctypes.byref(clip)) and not (clip.left <= q.x < clip.right
                                                              and clip.top <= q.y < clip.bottom):
             return True
-        return not _u32.MonitorFromPoint(q, 0)   # MONITOR_DEFAULTTONULL : hors de tout écran
+        return not _u32.MonitorFromPoint(q, 0)   # MONITOR_DEFAULTTONULL: outside every screen
 
     def _on_hook(self, code: int, wparam: int, lparam: int) -> int:
         try:
             if code == 0 and (self.state.engaged or self.wheel_only):
-                if time.monotonic() - self._beat > self.WATCHDOG_S:   # l'interface ne répond plus
+                if time.monotonic() - self._beat > self.WATCHDOG_S:   # the interface no longer responds
                     with self._lock:
                         self.state.engaged = self.state.draining = False
                     self.wheel_only = False
@@ -421,7 +421,7 @@ class MouseLayer(threading.Thread):
                 elif self.state.engaged:
                     if self._handle(int(wparam), MSLLHOOKSTRUCT.from_address(lparam)):
                         return 1
-                elif int(wparam) == WM_MOUSEWHEEL:   # molette seule : retenue et signalée, le reste passe
+                elif int(wparam) == WM_MOUSEWHEEL:   # wheel alone: held and reported, the rest goes through
                     info = MSLLHOOKSTRUCT.from_address(lparam)
                     delta = (info.mouseData >> 16) & 0xFFFF
                     with self._lock:
@@ -429,7 +429,7 @@ class MouseLayer(threading.Thread):
                                                   info.pt.x, info.pt.y))
                     self._signal()
                     return 1
-        except Exception:  # noqa: BLE001 — en cas de souci, l'évènement passe normalement
+        except Exception:  # noqa: BLE001 — if anything goes wrong, the event goes through normally
             pass
         return _u32.CallNextHookEx(None, code, wparam, lparam)
 
@@ -449,8 +449,8 @@ class MouseLayer(threading.Thread):
             done = not self.state.engaged
             left = done and self.state.left
         if left:
-            # le vrai curseur va sous le pointeur d'Ukiyomi ; la molette passe telle quelle, le clic est retenu puis
-            # rejoué une fois le crochet sorti (Windows l'enverrait sinon à la place du curseur figé)
+            # the real cursor goes under Ukiyomi's pointer; the wheel goes through as is, the click is held then
+            # replayed once the hook has exited (otherwise Windows would send it at the frozen cursor's place)
             x, y = self.state.pos
             _u32.SetPhysicalCursorPos(x, y)
             if self.state.replay is not None:
@@ -463,8 +463,8 @@ class MouseLayer(threading.Thread):
         return block
 
     def _replay(self) -> None:
-        """Renvoie le clic de sortie : il part de la place actuelle du curseur, sous le pointeur d'Ukiyomi. Son
-        relâchement, lui, vient de la vraie souris (le calque ne le retient plus)."""
+        """Sends the exit click: it starts at the cursor's current place, under Ukiyomi's pointer. Its
+        release comes from the real mouse (the overlay no longer holds it)."""
         replay, self.state.replay = self.state.replay, None
         if replay is None:
             return

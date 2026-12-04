@@ -1,4 +1,4 @@
-"""Pont de l'API Yomitan fourni par Ukiyomi : protocole avec l'extension, relais HTTP, installation."""
+"""Yomitan API bridge shipped with Ukiyomi: protocol with the extension, HTTP relay, installation."""
 import json
 import os
 import socket
@@ -15,7 +15,7 @@ import pytest
 from ukiyomi.bridge import CHROME_ORIGINS, FIREFOX_IDS, HOST_NAME, manifest
 
 IS_WINDOWS = sys.platform == "win32"
-if IS_WINDOWS:   # enregistrement auprès des navigateurs : propre à Windows (registre)
+if IS_WINDOWS:   # registration with the browsers: Windows-specific (registry)
     from ukiyomi.native.windows.browsers import BROWSERS, launcher_text
     from ukiyomi.native.windows.browsers import bridge_registered as registered
     from ukiyomi.native.windows.browsers import install_bridge as install
@@ -30,7 +30,7 @@ def free_port() -> int:
 
 
 class FakeExtension:
-    """Joue l'extension Yomitan : lit les demandes du pont, répond avec le mot demandé."""
+    """Plays the Yomitan extension: reads the bridge's requests, answers with the requested word."""
 
     def __init__(self, proc):
         self.proc, self.seen = proc, []
@@ -49,12 +49,12 @@ class FakeExtension:
             try:
                 inp.write(struct.pack("@I", len(data.encode())) + data.encode())
                 inp.flush()
-            except (OSError, ValueError):     # dialogue fermé par le test (navigateur fermé)
+            except (OSError, ValueError):     # dialogue closed by the test (browser closed)
                 return
 
 
 def start_bridge(port, tmp):
-    env = dict(os.environ, UKIYOMI_BRIDGE_PORT=str(port), LOCALAPPDATA=str(tmp))   # journal hors du vrai dossier
+    env = dict(os.environ, UKIYOMI_BRIDGE_PORT=str(port), LOCALAPPDATA=str(tmp))   # log outside the real folder
     if sys.platform != "win32":
         env["HOME"] = str(tmp)                                     # macOS : journal sous ~/Library
     proc = subprocess.Popen([sys.executable, "-u", "-m", "ukiyomi", "bridge"], stdin=subprocess.PIPE,
@@ -82,11 +82,11 @@ def test_bridge_relays_requests_and_a_new_bridge_takes_over_the_port(tmp_path):
     try:
         assert post(port, "termEntries", {"term": "食べる"}) == {"action": "termEntries", "text": "食べる"}
         assert ext.seen[0]["action"] == "termEntries" and ext.seen[0]["params"] == {}
-        second, ext2 = start_bridge(port, tmp_path)                    # navigateur relancé : le nouveau pont prend le port
+        second, ext2 = start_bridge(port, tmp_path)                    # browser restarted: the new bridge takes the port
         try:
-            assert first.wait(timeout=5) == 0                # l'ancien s'est arrêté de lui-même
-            # le nouveau prend le port au plus 0,25 s plus tard (Windows réessaie seul une connexion refusée,
-            # macOS non : on attend qu'il réponde)
+            assert first.wait(timeout=5) == 0                # the old one stopped by itself
+            # the new one takes the port at most 0.25 s later (Windows retries a refused connection by itself,
+            # macOS does not: we wait for it to answer)
             for _ in range(40):
                 try:
                     answer = post(port, "termEntries", {"term": "読む"})
@@ -177,20 +177,20 @@ def test_a_web_page_cannot_stop_the_bridge_and_a_closed_browser_frees_the_port(t
     proc, ext = start_bridge(port, tmp_path)
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{port}/ukiyomiBridgeQuit", data=b"", method="POST")
-        with pytest.raises(urllib.error.HTTPError) as refused:     # requête « simple » d'une page web : refusée
+        with pytest.raises(urllib.error.HTTPError) as refused:     # "simple" request from a web page: refused
             urllib.request.urlopen(req, timeout=3)
         assert refused.value.code == 403 and proc.poll() is None
-        proc.stdin.close()                                          # le navigateur ferme le dialogue
+        proc.stdin.close()                                          # the browser closes the dialogue
         with pytest.raises(OSError):
             post(port, "termEntries", {"term": "猫"})
-        assert proc.wait(timeout=5) == 0                            # pont arrêté : port libéré
+        assert proc.wait(timeout=5) == 0                            # bridge stopped: port released
     finally:
         proc.kill()
 
 
 def test_web_pages_cannot_use_the_bridge(tmp_path):
-    """Une page web (origine http(s), « null », ou nom qui pointe vers 127.0.0.1) ne lit rien et n'apprend
-    même pas que le pont existe ; programmes de ce PC et extensions du navigateur : acceptés."""
+    """A web page (http(s) origin, "null", or a name pointing to 127.0.0.1) reads nothing and does not even
+    learn that the bridge exists; programs on this PC and browser extensions: accepted."""
     port = free_port()
     proc, ext = start_bridge(port, tmp_path)
     try:
@@ -206,7 +206,7 @@ def test_web_pages_cannot_use_the_bridge(tmp_path):
                         {"Host": f"evil.example:{port}"}, {"Host": f"[::1]:{port}"},
                         {"Content-Length": "99999999"}):
             assert ask(headers) in (403, 413), headers
-        assert ext.seen == []                                       # rien n'est arrivé à l'extension
+        assert ext.seen == []                                       # nothing reached the extension
         assert ask({}) == 200 and ask({"Host": f"localhost:{port}"}) == 200
         assert ask({"Origin": "chrome-extension://abcdefghijklmnop"}) == 200
     finally:

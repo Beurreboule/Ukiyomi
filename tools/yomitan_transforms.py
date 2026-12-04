@@ -1,13 +1,13 @@
-"""Convertit les règles de désinflexion japonaises de Yomitan en JSON pour Ukiyomi (mode hors ligne).
+"""Converts Yomitan's Japanese deinflection rules to JSON for Ukiyomi (offline mode).
 
-Source : ext/js/language/ja/japanese-transforms.js de Yomitan (https://github.com/yomidevs/yomitan),
-GPL-3.0-or-later, comme Ukiyomi. Le fichier JavaScript est lu comme du texte (jamais exécuté) : chaque règle
-y est un appel suffixInflection('…', '…', […], […]) (ou wholeWordInflection / prefixInflection), plus deux
-fonctions d'aide dont on refait ici le calcul.
+Source: ext/js/language/ja/japanese-transforms.js from Yomitan (https://github.com/yomidevs/yomitan),
+GPL-3.0-or-later, like Ukiyomi. The JavaScript file is read as text (never run): each rule
+there is a call suffixInflection('…', '…', […], […]) (or wholeWordInflection / prefixInflection), plus two
+helper functions whose computation is redone here.
 
-À relancer quand Yomitan change ses règles :
-    python tools/yomitan_transforms.py chemin/vers/japanese-transforms.js
-écrit ukiyomi/dictionary/ja_transforms.json.
+Run again when Yomitan changes its rules:
+    python tools/yomitan_transforms.py path/to/japanese-transforms.js
+writes ukiyomi/dictionary/ja_transforms.json.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def strings(src: str) -> list[str]:
 
 
 def const_list(js: str, name: str) -> list:
-    """Valeur d'une constante tableau du fichier (tableau de textes, ou de paires de textes)."""
+    """Value of an array constant of the file (array of texts, or of pairs of texts)."""
     m = re.search(rf"^const {name} = \[(.*?)\];", js, re.S | re.M)
     if not m:
         raise ValueError(f"constante introuvable : {name}")

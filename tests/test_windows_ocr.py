@@ -1,4 +1,4 @@
-"""OCR intégré à Windows : secours automatique quand OneOCR (Outil Capture) manque."""
+"""Windows' built-in OCR: automatic fallback when OneOCR (Snipping Tool) is missing."""
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
@@ -18,9 +18,9 @@ def test_windows_ocr_reads_japanese_with_character_boxes():
     raw = engines.WindowsOcrEngine().recognize(img)
     page = build_page(raw, img.width, img.height)
     text = "".join(b.text for b in page.blocks)
-    assert "日本語の勉強は楽しい" in text and " " not in text          # pas d'espaces entre les mots japonais
+    assert "日本語の勉強は楽しい" in text and " " not in text          # no spaces between Japanese words
     first = page.blocks[0].chars[0]
-    assert 30 < first.box.cx < 110 and 60 < first.box.cy < 140          # cadres dans le repère de l'image
+    assert 30 < first.box.cx < 110 and 60 < first.box.cy < 140          # boxes in the image's frame
 
 
 def test_latin_words_keep_their_spaces_japanese_ones_do_not():
@@ -46,7 +46,7 @@ def test_missing_oneocr_falls_back_to_windows_then_reports_both_reasons(monkeypa
     with pytest.raises(OcrError, match="Outil Capture introuvable. Japonais absent."):
         open_engine("oneocr")
     with pytest.raises(OcrError):
-        open_engine("windows")                                              # demandé explicitement : pas de repli
+        open_engine("windows")                                              # explicitly requested: no fallback
 
 
 def test_an_engine_this_system_does_not_have_gives_its_best_one_silently(monkeypatch):
@@ -54,14 +54,14 @@ def test_an_engine_this_system_does_not_have_gives_its_best_one_silently(monkeyp
         name = "oneocr"
 
     monkeypatch.setitem(engines.ENGINES, "oneocr", FakeBest)
-    engine, why = open_engine("vision")                                     # réglage venu d'un autre système
+    engine, why = open_engine("vision")                                     # setting coming from another system
     assert isinstance(engine, FakeBest) and why is None
 
 
 def test_an_old_snipping_tool_without_ocr_gets_a_clear_message(tmp_path, monkeypatch):
     import subprocess
 
-    (tmp_path / "SnippingTool").mkdir()                                      # installé, mais sans oneocr.dll
+    (tmp_path / "SnippingTool").mkdir()                                      # installed, but without oneocr.dll
     monkeypatch.setattr(engines, "ONEOCR_DIR", tmp_path / "copy")
     monkeypatch.setattr(engines.subprocess, "run",
                         lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=str(tmp_path)))

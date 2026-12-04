@@ -1,12 +1,12 @@
-"""Met à jour les fichiers de traduction ukiyomi/locale/*.po à partir des textes du code.
+"""Updates the translation files ukiyomi/locale/*.po from the texts in the code.
 
-    python tools/update_po.py            # tous les .po
-    python tools/update_po.py fr         # seulement fr.po
+    python tools/update_po.py            # all .po files
+    python tools/update_po.py fr         # only fr.po
 
-Les textes à traduire sont les tr("...") et N_("...") du dossier ukiyomi/. Les traductions existantes sont
-gardées ; un texte nouveau arrive avec une traduction vide (à remplir, par exemple avec Poedit) ; un texte qui
-n'est plus dans le code est retiré. Pour une nouvelle langue : copier fr.po sous le nom de la langue (de.po…),
-vider les msgstr, puis traduire.
+The texts to translate are the tr("...") and N_("...") of the ukiyomi/ folder. Existing translations are
+kept; a new text arrives with an empty translation (to fill in, for example with Poedit); a text that
+is no longer in the code is removed. For a new language: copy fr.po under the language's name (de.po…),
+empty the msgstr, then translate.
 """
 from __future__ import annotations
 
@@ -28,9 +28,9 @@ msgstr ""
 
 
 def extract(package: Path = ROOT / "ukiyomi") -> dict[str, list[str]]:
-    """Textes à traduire du code -> emplacements (« app.py:42 »), dans l'ordre du code."""
+    """Texts to translate from the code -> locations ("app.py:42"), in code order."""
     found: dict[str, list[str]] = {}
-    for path in sorted(package.rglob("*.py")):     # native/<système>/ compris
+    for path in sorted(package.rglob("*.py")):     # native/<system>/ included
         tree = ast.parse(path.read_text(encoding="utf-8"))
         where = path.relative_to(package).as_posix()
         for node in ast.walk(tree):
@@ -42,7 +42,7 @@ def extract(package: Path = ROOT / "ukiyomi") -> dict[str, list[str]]:
 
 
 def quote(text: str) -> str:
-    """Chaîne .po, coupée après chaque retour à la ligne."""
+    """.po string, split after each line break."""
     esc = text.replace("\\", "\\\\").replace('"', '\\"').replace("\t", "\\t")
     parts = esc.split("\n")
     lines = [p + "\\n" for p in parts[:-1]] + ([parts[-1]] if parts[-1] else [])

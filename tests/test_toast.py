@@ -1,4 +1,4 @@
-"""Notifications au nom d'Ukiyomi : raccourci du menu Démarrer, contenu, retour aux bulles."""
+"""Notifications in Ukiyomi's name: Start menu shortcut, content, fallback to balloons."""
 import json
 import sys
 
@@ -20,7 +20,7 @@ def test_fresh_shortcut_waits_before_windows_notifications(monkeypatch):
     monkeypatch.setattr(toast.time, "monotonic", lambda: now[0])
     t = Toaster(fresh=True)
     t._notifier = None
-    assert not t.show("Prêt") and not t.broken          # bulles en attendant que Windows voie le raccourci
+    assert not t.show("Prêt") and not t.broken          # balloons while waiting for Windows to see the shortcut
 
 
 def test_notify_falls_back_to_the_tray_bubble():
@@ -34,7 +34,7 @@ def test_notify_falls_back_to_the_tray_bubble():
     shown.clear()
     app.toaster = type("T", (), {"show": lambda self, *a, **k: True})()
     app.notify("Prêt")
-    assert not shown                                      # notification Windows envoyée : pas de bulle
+    assert not shown                                      # Windows notification sent: no balloon
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="raccourci Windows")
@@ -45,11 +45,11 @@ def test_start_menu_shortcut_is_written_once_with_the_app_id(tmp_path):
     pythonw = root / ".venv" / "Scripts" / "pythonw.exe"
     assert ensure_identity(root, pythonw, stamp, lnk) and lnk.exists()
     assert json.loads(stamp.read_text(encoding="utf-8"))["id"] == APP_ID
-    assert not ensure_identity(root, pythonw, stamp, lnk)             # déjà là : pas réécrit
+    assert not ensure_identity(root, pythonw, stamp, lnk)             # already there: not rewritten
     out = subprocess.run(["powershell", "-NoProfile", "-Command",
                           f"$f=(New-Object -ComObject Shell.Application).NameSpace('{lnk.parent}').ParseName('{lnk.name}');"
                           "$f.ExtendedProperty('System.AppUserModel.ID')"], capture_output=True, text=True)
     assert out.stdout.strip() == APP_ID
     moved = tmp_path / "ailleurs"
     (moved / "assets").mkdir(parents=True)
-    assert ensure_identity(moved, pythonw, stamp, lnk)               # dossier déplacé : raccourci refait
+    assert ensure_identity(moved, pythonw, stamp, lnk)               # folder moved: shortcut remade

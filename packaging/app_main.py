@@ -1,4 +1,4 @@
-"""Point d'entrée d'Ukiyomi.exe : sans argument, lance l'application (sinon, mêmes commandes que python -m ukiyomi)."""
+"""Entry point of Ukiyomi.exe: without arguments, launches the application (otherwise, same commands as python -m ukiyomi)."""
 import sys
 
 from ukiyomi.__main__ import main

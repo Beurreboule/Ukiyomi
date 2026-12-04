@@ -1,12 +1,12 @@
-"""Calque transparent posé sur l'écran (surlignage du mot survolé) et fiche courte interactive.
+"""Transparent overlay laid on the screen (highlight of the hovered word) and short interactive card.
 
-Le calque laisse passer la souris et le clavier (il ne prend jamais le focus). La fiche, elle, est une
-petite fenêtre séparée qui accepte la souris : on peut y sélectionner et copier du texte, et cliquer sur
-« ＋ » pour ajouter le mot à Anki. Les deux peuvent être exclus des captures d'écran, ce qui permet de
-relire l'écran sans les masquer.
+The overlay lets the mouse and keyboard through (it never takes focus). The card, however, is a
+small separate window that accepts the mouse: text can be selected and copied there, and clicking
+"＋" adds the word to Anki. Both can be excluded from screen captures, which allows
+re-reading the screen without hiding them.
 
-Avec la souris sur le calque (mouse_layer.py), le vrai curseur est figé : un petit pointeur dessiné par
-Ukiyomi le remplace, et les clics sur la fiche lui sont transmis par des évènements Qt simulés.
+With the mouse on the overlay (mouse_layer.py), the real cursor is frozen: a small pointer drawn by
+Ukiyomi replaces it, and clicks on the card are passed to it through simulated Qt events.
 """
 from __future__ import annotations
 
@@ -25,35 +25,35 @@ from .native import exclude_from_capture, keep_passive
 POPUP_WIDTH = 420
 POPUP_PAD = 10
 POPUP_GAP = 8
-# place à prévoir sous le mot pour la fiche dépliée (section des kanji) : hauteur mesurée × ROOM_FACTOR
-# + ROOM_EXTRA pixels (× taille du texte), pour les kanji aux lectures ou aux sens plus longs que prévu
+# room to keep below the word for the unfolded card (kanji section): measured height × ROOM_FACTOR
+# + ROOM_EXTRA pixels (× text size), for kanji with longer readings or meanings than expected
 ROOM_FACTOR, ROOM_EXTRA = 1.15, 40
 SPAN_FILL = QColor(255, 196, 0, 70)
 SPAN_EDGE = QColor(255, 170, 0, 230)
-SELECT_FILL = QColor(80, 160, 255, 70)     # sélection à copier (Alt) : bleu, la recherche (Maj) reste jaune
+SELECT_FILL = QColor(80, 160, 255, 70)     # selection to copy (Alt): blue, the lookup (Shift) stays yellow
 SELECT_EDGE = QColor(60, 140, 255, 235)
-COPIED_FILL = QColor(90, 210, 120, 80)     # bref éclair vert : texte sélectionné copié
+COPIED_FILL = QColor(90, 210, 120, 80)     # brief green flash: selected text copied
 COPIED_EDGE = QColor(60, 190, 100, 235)
 HOVER_EDGE = QColor(80, 160, 255, 220)
 POPUP_BG = QColor(26, 26, 32, 244)
 POPUP_EDGE = QColor(255, 255, 255, 40)
 POPUP_TEXT = QColor(236, 236, 236)
-# fond, bordure et texte de la fiche selon le thème (réglage « Thème de la fiche »)
+# background, border and text of the card depending on the theme ("Card theme" setting)
 POPUP_THEMES = {"dark": (POPUP_BG, POPUP_EDGE, POPUP_TEXT),
                 "light": (QColor(250, 250, 247, 248), QColor(0, 0, 0, 55), QColor(30, 30, 30))}
 BANNER_BG = QColor(26, 26, 32, 225)        # messages : pastille sombre, sobre
 BANNER_TEXT = QColor(236, 236, 236)
-BANNER_WARN = QColor(255, 170, 0, 210)     # erreur : seulement un liseré ambre
-BANNER_TOP = 12                            # sous le haut de la zone utile de l'écran (barre des menus du Mac…)
-ICON_BACK = QColor(0x3A, 0x3D, 0x4A)       # cadre des boutons de la fiche, le même dans les deux thèmes
+BANNER_WARN = QColor(255, 170, 0, 210)     # error: only an amber edge
+BANNER_TOP = 12                            # below the top of the usable area of the screen (Mac menu bar…)
+ICON_BACK = QColor(0x3A, 0x3D, 0x4A)       # frame of the card's buttons, the same in both themes
 ICON_COLORS = {"play": QColor(0x8F, 0xC1, 0xFF), "add": QColor(0xFE, 0xFE, 0xFE), "open": QColor(0xCF, 0xE0, 0xFF)}
-# ✓ (déjà dans Anki) et … (ajout en cours), sans cadre : posés sur le fond de la fiche, selon son thème
+# ✓ (already in Anki) and … (being added), without frame: drawn on the card's background, according to its theme
 ICON_MARKS = {("done", "dark"): QColor(0x7F, 0xD3, 0x8A), ("done", "light"): QColor(0x1E, 0x7B, 0x34),
               ("busy", "dark"): QColor(0x9A, 0x9A, 0x9A), ("busy", "light"): QColor(0x66, 0x66, 0x66)}
 
 
 def draw_pill(p: QPainter, rect: QRectF, text: str, warn: bool = False, wrap: bool = False) -> None:
-    """Message dans une pastille arrondie (bandeau du calque : une ligne ; messages du Mac : `wrap`)."""
+    """Message in a rounded pill (overlay banner: one line; Mac messages: `wrap`)."""
     path = QPainterPath()
     radius = min(15.0, rect.height() / 2)
     path.addRoundedRect(rect, radius, radius)
@@ -68,15 +68,15 @@ def draw_pill(p: QPainter, rect: QRectF, text: str, warn: bool = False, wrap: bo
 
 @functools.lru_cache(maxsize=32)
 def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> QImage:
-    """Bouton de la fiche (card.icon_button) : cadre arrondi de `size` pixels de côté, symbole au centre, dessiné
-    à la netteté de l'écran (`ratio` : pixels physiques par pixel). ▶ écouter, ＋ ajouter, ↗ ouvrir dans Anki ;
-    sans cadre, aux couleurs du thème : ✓ déjà dans Anki, … ajout en cours."""
+    """Card button (card.icon_button): rounded frame `size` pixels wide, symbol in the center, drawn
+    at the screen's sharpness (`ratio`: physical pixels per pixel). ▶ listen, ＋ add, ↗ open in Anki;
+    without frame, in the theme's colors: ✓ already in Anki, … being added."""
     px = max(1, round(size * ratio))
     img = QImage(px, px, QImage.Format.Format_ARGB32_Premultiplied)
-    img.fill(Qt.GlobalColor.transparent)   # pas de devicePixelRatio : la fiche la pose sur `size` pixels (balise)
+    img.fill(Qt.GlobalColor.transparent)   # no devicePixelRatio: the card draws it on `size` pixels (tag)
     p = QPainter(img)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.scale(px / 22.0, px / 22.0)            # dessin sur une grille de 22 × 22, centre en (11, 11)
+    p.scale(px / 22.0, px / 22.0)            # drawn on a 22 × 22 grid, center at (11, 11)
     mark = ICON_MARKS.get((name, theme if theme == "light" else "dark"))
     if mark is None:
         p.setPen(Qt.PenStyle.NoPen)
@@ -92,22 +92,22 @@ def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> 
         p.setBrush(color)
         for x in (6.5, 11.0, 15.5):
             p.drawEllipse(QPointF(x, 11.0), 1.4, 1.4)
-    elif name == "play":    # ▶ : un peu à droite du milieu, à mi-chemin du centre de gravité (sinon il paraît à gauche)
+    elif name == "play":    # ▶: slightly right of the middle, halfway to the center of gravity (otherwise it looks shifted left)
         h = 10.0
         w = h * 0.9
         left = 11 - w / 2 + w / 12
         p.setBrush(color)
         p.setPen(QPen(color, 1.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.drawPolygon(QPolygonF([QPointF(left, 11 - h / 2), QPointF(left, 11 + h / 2), QPointF(left + w, 11)]))
-    elif name == "add":   # ＋ : deux barres de même épaisseur
+    elif name == "add":   # ＋: two bars of the same thickness
         bar, length = 2.2, 11.0
         path = QPainterPath()
         path.setFillRule(Qt.FillRule.WindingFill)
         path.addRect(QRectF(11 - length / 2, 11 - bar / 2, length, bar))
         path.addRect(QRectF(11 - bar / 2, 11 - length / 2, bar, length))
         p.fillPath(path, color)
-    else:                 # ↗ : trait et pointe, centrés sur le cadre
-        lo, hi, head = 6.5, 15.5, 5.5        # de (lo, hi) en bas à gauche à (hi, lo) en haut à droite
+    else:                 # ↗: line and tip, centered in the frame
+        lo, hi, head = 6.5, 15.5, 5.5        # from (lo, hi) bottom left to (hi, lo) top right
         p.setPen(QPen(color, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawLine(QPointF(lo, hi), QPointF(hi, lo))
@@ -117,10 +117,10 @@ def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> 
 
 
 def place_popup(anchor: QRectF, size: QSizeF, area: QRectF, vertical: bool, room: float = 0.0) -> QPointF:
-    """Position de la fiche : sous le mot (texte horizontal) ou à côté (texte vertical), sans sortir de l'écran.
-    `room` : hauteur à prévoir sous le mot (fiche avec la section des kanji dépliée). Si elle n'y tient pas, la
-    fiche se met d'emblée au-dessus du mot : un clic sur un kanji la fait grandir vers le haut, sans qu'elle saute
-    sur le mot (la souris le quitterait et la fiche se fermerait)."""
+    """Position of the card: below the word (horizontal text) or beside it (vertical text), without leaving the screen.
+    `room`: height to keep below the word (card with the kanji section unfolded). If it does not fit, the
+    card goes above the word right away: a click on a kanji makes it grow upwards, without it jumping
+    onto the word (the mouse would leave it and the card would close)."""
     w, h = size.width(), size.height()
     if vertical:
         x = anchor.left() - POPUP_GAP - w
@@ -138,7 +138,7 @@ def place_popup(anchor: QRectF, size: QSizeF, area: QRectF, vertical: bool, room
 
 
 def runs(chars: list[Char]) -> list[list[Char]]:
-    """Découpe une suite de caractères en morceaux contigus (un morceau par ligne ou colonne)."""
+    """Splits a run of characters into contiguous pieces (one piece per line or column)."""
     out: list[list[Char]] = []
     for c in chars:
         if out:
@@ -153,7 +153,7 @@ def runs(chars: list[Char]) -> list[list[Char]]:
 
 
 class CardPopup(QWidget):
-    """Fiche courte : fenêtre sans bordure, texte sélectionnable (Ctrl+C, clic droit → Copier), liens cliquables."""
+    """Short card: borderless window, selectable text (Ctrl+C, right click → Copy), clickable links."""
     link_clicked = Signal(str)
 
     def __init__(self, exclude_capture: bool = True) -> None:
@@ -165,7 +165,7 @@ class CardPopup(QWidget):
         self.exclude_capture = exclude_capture
         self.excluded = False
         self.html: Optional[str] = None
-        self.room = 0   # hauteur à prévoir sous le mot (fiche dépliée), voir set_card
+        self.room = 0   # height to keep below the word (unfolded card), see set_card
         v = self.view = QTextBrowser(self)
         v.setFrameShape(QFrame.Shape.NoFrame)
         v.setOpenLinks(False)
@@ -177,7 +177,7 @@ class CardPopup(QWidget):
         v.viewport().setAutoFillBackground(False)
         v.setStyleSheet("QTextBrowser { background: transparent; border: none; }")
         pal = v.palette()
-        for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive):  # fiche non active : même bleu
+        for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive):  # inactive card: same blue
             pal.setColor(group, QPalette.ColorRole.Text, POPUP_TEXT)
             pal.setColor(group, QPalette.ColorRole.Highlight, QColor(74, 120, 194))
             pal.setColor(group, QPalette.ColorRole.HighlightedText, QColor(255, 255, 255))
@@ -185,11 +185,11 @@ class CardPopup(QWidget):
         v.document().setDocumentMargin(0)
         v.anchorClicked.connect(lambda url: self.link_clicked.emit(url.toString()))
         self.scale, self.theme = 1.0, "dark"
-        self.icon_ratio: Optional[float] = None   # écran de la fiche (Overlay.cover) : netteté de ses boutons
+        self.icon_ratio: Optional[float] = None   # screen of the card (Overlay.cover): sharpness of its buttons
 
     def _add_icons(self, doc: QTextDocument) -> None:
-        """Images des boutons ▶ ＋ ↗ et des marques ✓ … (card.icon_image), à la taille du texte, à la netteté de
-        l'écran et au thème."""
+        """Images of the ▶ ＋ ↗ buttons and of the ✓ … marks (card.icon_image), at the text size, at the screen's
+        sharpness and in the theme."""
         from .card import ICON_NAMES, ICON_SCHEME, icon_size
         size, ratio = icon_size(self.scale), self.icon_ratio or self.devicePixelRatioF() or 1.0
         for name in ICON_NAMES:
@@ -197,7 +197,7 @@ class CardPopup(QWidget):
                             card_icon(name, size, float(ratio), self.theme))
 
     def set_style(self, scale: float = 1.0, theme: str = "dark") -> None:
-        """Taille du texte (1,15 = 115 %) et thème (« dark », « light ») de la fiche, choisis dans les réglages."""
+        """Text size (1.15 = 115 %) and theme ("dark", "light") of the card, chosen in the settings."""
         self.scale, self.theme = scale, theme if theme in POPUP_THEMES else "dark"
         pal = self.view.palette()
         for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive):
@@ -206,8 +206,8 @@ class CardPopup(QWidget):
         self.update()
 
     def set_card(self, html: Optional[str], width: Optional[int] = None, unfolded: Optional[str] = None) -> None:
-        """`unfolded` : la même fiche avec la section des kanji dépliée ; sa hauteur (`room`) sert à placer la
-        fiche là où elle tiendra encore une fois dépliée."""
+        """`unfolded`: the same card with the kanji section unfolded; its height (`room`) is used to place the
+        card where it will still fit once unfolded."""
         from .card import styled_card
         self.html = html
         self.room = 0
@@ -222,8 +222,8 @@ class CardPopup(QWidget):
             self._add_icons(doc)
             doc.setHtml(styled_card(unfolded, self.scale, self.theme))
             doc.setTextWidth(inner)
-            # marge de sécurité : les vrais kanji ont souvent plus de lectures ou des sens plus longs que les
-            # lectures factices mesurées ici (une ligne de plus par kanji, ou « reading of the whole word »)
+            # safety margin: real kanji often have more readings or longer meanings than the
+            # dummy readings measured here (one more line per kanji, or "reading of the whole word")
             measured = math.ceil(doc.size().height()) + 2 + 2 * POPUP_PAD
             self.room = int(measured * ROOM_FACTOR + ROOM_EXTRA * self.scale)
         self._add_icons(self.view.document())
@@ -235,7 +235,7 @@ class CardPopup(QWidget):
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
-        keep_passive(int(self.winId()))   # cliquée, elle ne prend pas la main au logiciel lu
+        keep_passive(int(self.winId()))   # when clicked, it does not take focus from the software being read
         if self.exclude_capture:
             self.excluded = exclude_from_capture(int(self.winId()), True)
 
@@ -243,9 +243,9 @@ class CardPopup(QWidget):
                      "move": QEvent.Type.MouseMove, "release": QEvent.Type.MouseButtonRelease}
 
     def send_mouse(self, kind: str, global_pos: QPointF) -> None:
-        """Clic gauche simulé sur le texte de la fiche (souris sur le calque : le vrai curseur est figé) :
-        « press », « double », « move » (bouton tenu) ou « release ». Liens et sélection marchent comme avec
-        la vraie souris."""
+        """Simulated left click on the card's text (mouse on the overlay: the real cursor is frozen):
+        "press", "double", "move" (button held) or "release". Links and selection work as with
+        the real mouse."""
         vp = self.view.viewport()
         left, none = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
         button = none if kind == "move" else left
@@ -256,7 +256,7 @@ class CardPopup(QWidget):
 
     def selected_text(self) -> str:
         text = self.view.textCursor().selectedText().replace(" ", "\n").replace(" ", "\n")
-        return text.replace("\ufffc", "")   # boutons (images) : rien à copier
+        return text.replace("\ufffc", "")   # buttons (images): nothing to copy
 
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
@@ -270,12 +270,12 @@ class CardPopup(QWidget):
         p.end()
 
 
-# Flèche classique de Windows, pointe en (0, 0), en pixels logiques
+# Classic Windows arrow, tip at (0, 0), in logical pixels
 ARROW = ((0, 0), (0, 17), (4, 13), (7, 20), (10, 19), (7, 12), (12, 12))
 
 
 class PointerWindow(QWidget):
-    """Pointeur d'Ukiyomi quand la souris est sur le calque : une flèche, là où serait la souris."""
+    """Ukiyomi's pointer when the mouse is on the overlay: an arrow, where the mouse would be."""
 
     MARGIN = 2
 
@@ -290,14 +290,14 @@ class PointerWindow(QWidget):
         self.resize(14 + 2 * self.MARGIN, 22 + 2 * self.MARGIN)
 
     def place(self, tip: QPoint) -> None:
-        """Met la pointe de la flèche sur `tip` (coordonnées globales Qt)."""
+        """Puts the arrow's tip on `tip` (Qt global coordinates)."""
         self.move(tip - QPoint(self.MARGIN, self.MARGIN))
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
-        keep_passive(int(self.winId()))   # cliquée, elle ne prend pas la main au logiciel lu
+        keep_passive(int(self.winId()))   # when clicked, it does not take focus from the software being read
         if self.exclude_capture:
-            exclude_from_capture(int(self.winId()), True)   # ni dans la lecture, ni dans le guet du texte
+            exclude_from_capture(int(self.winId()), True)   # neither in the reading nor in the text watch
 
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
@@ -318,17 +318,17 @@ class Overlay(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac : visible, Ukiyomi jamais actif
         self.exclude_capture = exclude_capture
-        self.excluded = False          # vrai si Windows a bien exclu le calque des captures
-        self.show_boxes = False        # mise au point : dessine tous les cadres OCR
+        self.excluded = False          # true if Windows did exclude the overlay from captures
+        self.show_boxes = False        # debugging: draws all the OCR boxes
         self.page: Optional[Page] = None
-        self._origin = (0, 0)          # origine physique de l'écran couvert
+        self._origin = (0, 0)          # physical origin of the covered screen
         self._dpr = 1.0
-        self._top_inset = 0             # haut de l'écran pris par le système (voir cover)
+        self._top_inset = 0             # top of the screen taken by the system (see cover)
         self.hover: Optional[Char] = None
         self.span: list[Char] = []
         self.vertical = False
-        self.copied = False            # surlignage vert : la sélection vient d'être copiée
-        self.selecting = False         # surlignage bleu : sélection en cours
+        self.copied = False            # green highlight: the selection has just been copied
+        self.selecting = False         # blue highlight: selection in progress
         self.popup = CardPopup(exclude_capture)
         self.pointer = PointerWindow(exclude_capture)
         self._banner: Optional[str] = None
@@ -336,22 +336,22 @@ class Overlay(QWidget):
 
     # ------------------------------------------------------------ placement
     def cover(self, geometry, dpr: float, phys_origin: tuple[int, int]) -> None:
-        """Couvre l'écran donné (géométrie Qt logique) dont l'origine physique est phys_origin."""
+        """Covers the given screen (logical Qt geometry) whose physical origin is phys_origin."""
         self.setGeometry(geometry)
         self._dpr, self._origin = dpr or 1.0, phys_origin
-        self.popup.icon_ratio = self._dpr   # la fiche s'affiche sur cet écran : ses boutons à sa netteté
-        # haut de l'écran pris par le système (barre des menus du Mac, barre des tâches en haut) : le bandeau
-        # se met dessous, sinon il serait caché
+        self.popup.icon_ratio = self._dpr   # the card shows on this screen: its buttons at its sharpness
+        # top of the screen taken by the system (Mac menu bar, taskbar at the top): the banner
+        # goes below it, otherwise it would be hidden
         screen = QGuiApplication.screenAt(geometry.center())
         self._top_inset = max(0, screen.availableGeometry().top() - geometry.top()) if screen else 0
-        # partie de l'écran que la fiche peut occuper : sans la barre des tâches (ni la barre des menus du Mac),
-        # qui la cacherait. Dans le repère du calque.
+        # part of the screen the card may take: without the taskbar (or the Mac menu bar),
+        # which would hide it. In the overlay's frame.
         avail = screen.availableGeometry().intersected(geometry) if screen else geometry
         self._usable = QRectF(avail.translated(-geometry.topLeft())) if not avail.isEmpty() else None
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
-        keep_passive(int(self.winId()))   # cliquée, elle ne prend pas la main au logiciel lu
+        keep_passive(int(self.winId()))   # when clicked, it does not take focus from the software being read
         if self.exclude_capture:
             self.excluded = exclude_from_capture(int(self.winId()), True)
         self._sync_popup()
@@ -365,10 +365,10 @@ class Overlay(QWidget):
         return QPointF((x - self._origin[0]) / self._dpr, (y - self._origin[1]) / self._dpr)
 
     def global_point(self, x: float, y: float) -> QPointF:
-        """Point physique de l'écran -> coordonnées globales de Qt."""
+        """Physical screen point -> Qt global coordinates."""
         return QPointF(self.geometry().topLeft()) + self.to_widget(x, y)
 
-    # ------------------------------------------------------------ pointeur (souris sur le calque)
+    # ------------------------------------------------------------ pointer (mouse on the overlay)
     def show_pointer(self, x: float, y: float) -> None:
         if not self.isVisible():
             return
@@ -381,7 +381,7 @@ class Overlay(QWidget):
         self.pointer.hide()
 
     def on_popup(self, x: float, y: float) -> bool:
-        """Vrai si le point physique est sur la fiche affichée."""
+        """True if the physical point is on the displayed card."""
         r = self.popup_rect()
         return bool(r is not None and self.popup.isVisible() and r.contains(self.to_widget(x, y)))
 
@@ -395,7 +395,7 @@ class Overlay(QWidget):
         b = self.to_widget(max(xs1) + grow, max(ys1) + grow)
         return QRectF(a, b)
 
-    # ------------------------------------------------------------ état
+    # ------------------------------------------------------------ state
     def set_page(self, page: Optional[Page]) -> None:
         self.page = page
         self.clear_hover()
@@ -407,7 +407,7 @@ class Overlay(QWidget):
 
     def set_hover(self, hover: Optional[Char], span: list[Char], card: Optional[str], vertical: bool,
                   unfolded: Optional[str] = None) -> None:
-        """`unfolded` : la fiche avec la section des kanji dépliée (voir CardPopup.set_card)."""
+        """`unfolded`: the card with the kanji section unfolded (see CardPopup.set_card)."""
         self.hover, self.span, self.vertical = hover, span, vertical
         self.copied = self.selecting = False
         self.popup.set_card(card, unfolded=unfolded)
@@ -415,7 +415,7 @@ class Overlay(QWidget):
         self.update()
 
     def _sync_popup(self) -> None:
-        """Place la fenêtre de la fiche à côté du mot (seulement si le calque est affiché)."""
+        """Places the card window beside the word (only if the overlay is shown)."""
         r = self.popup_rect()
         if r is None or not self.isVisible():
             self.popup.hide()
@@ -425,16 +425,16 @@ class Overlay(QWidget):
             self.popup.show()
         self.popup.raise_()
         if self.pointer.isVisible():
-            self.pointer.raise_()   # le pointeur reste au-dessus de la fiche
+            self.pointer.raise_()   # the pointer stays above the card
 
     def show_selection(self, span: list[Char], vertical: bool) -> None:
-        """Surligne en bleu le texte en cours de sélection (sans fiche)."""
+        """Highlights in blue the text being selected (without card)."""
         self.set_hover(None, span, None, vertical)
         self.selecting = True
         self.update()
 
     def flash_copied(self, span: list[Char], vertical: bool) -> None:
-        """Surligne en vert le texte qui vient d'être copié (sans fiche)."""
+        """Highlights in green the text that was just copied (without card)."""
         self.set_hover(None, span, None, vertical)
         self.copied = True
         self.update()
@@ -444,7 +444,7 @@ class Overlay(QWidget):
         return self.popup.html is not None
 
     def near_hover(self, x: float, y: float, margin_chars: float = 1.0) -> bool:
-        """Vrai si le point physique est sur le mot surligné (ou tout près) ou sur la fiche."""
+        """True if the physical point is on the highlighted word (or very close) or on the card."""
         chars = self.span or ([self.hover] if self.hover else [])
         p = self.to_widget(x, y)
         if chars:
@@ -468,7 +468,7 @@ class Overlay(QWidget):
 
     # ------------------------------------------------------------ dessin
     def popup_zone(self, margin: float = 6.0) -> Optional[tuple[int, int, int, int]]:
-        """La fiche affichée en pixels physiques de l'écran (gauche, haut, largeur, hauteur), un peu agrandie."""
+        """The displayed card in physical screen pixels (left, top, width, height), slightly enlarged."""
         r = self.popup_rect()
         if r is None or not self.popup.isVisible():
             return None
@@ -477,7 +477,7 @@ class Overlay(QWidget):
         return int(x), int(y), int(round(r.width() * self._dpr)), int(round(r.height() * self._dpr))
 
     def popup_rect(self) -> Optional[QRectF]:
-        """Emplacement de la fiche dans le repère du calque."""
+        """Position of the card in the overlay's frame."""
         if self.popup.html is None:
             return None
         anchor_chars = self.span or ([self.hover] if self.hover else [])
@@ -492,7 +492,7 @@ class Overlay(QWidget):
         return QRectF(pos, size)
 
     def render_all(self, painter: QPainter) -> None:
-        """Rendu du calque et de la fiche sur un QPainter (mode démonstration, tests)."""
+        """Rendering of the overlay and the card on a QPainter (demo mode, tests)."""
         flags = QWidget.RenderFlag.DrawChildren
         self.render(painter, QPoint(), QRegion(), flags)
         r = self.popup_rect()
@@ -532,9 +532,9 @@ class Overlay(QWidget):
 
 
 class NoticeWindow(QWidget):
-    """Message bref et discret en haut de l'écran où est la souris, sous la barre des menus : la même pastille que
-    le bandeau du calque, qui s'efface seule. Sert aux messages d'Ukiyomi là où les notifications du système ne
-    portent pas son nom (Mac). Ne prend ni la souris ni le focus, absent des captures d'écran."""
+    """Brief, discreet message at the top of the screen where the mouse is, below the menu bar: the same pill as
+    the overlay banner, which fades by itself. Used for Ukiyomi's messages where the system's notifications do not
+    carry its name (Mac). Takes neither the mouse nor the focus, absent from screen captures."""
 
     MAX_WIDTH = 560
 
@@ -556,7 +556,7 @@ class NoticeWindow(QWidget):
         fm = QFontMetrics(self.font())
         lines = fm.boundingRect(0, 0, self.MAX_WIDTH - 28, 10_000,
                                 int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap), text)
-        w, h = min(lines.width() + 30, self.MAX_WIDTH), max(lines.height() + 14, 30)   # +2 : jamais coupé
+        w, h = min(lines.width() + 30, self.MAX_WIDTH), max(lines.height() + 14, 30)   # +2: never cut
         screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
         area = screen.availableGeometry()
         self.setGeometry(area.left() + (area.width() - w) // 2, area.top() + BANNER_TOP, w, h)
@@ -567,8 +567,8 @@ class NoticeWindow(QWidget):
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
-        keep_passive(int(self.winId()))   # cliquée, elle ne prend pas la main au logiciel lu
-        exclude_from_capture(int(self.winId()), True)   # jamais lu par l'OCR, ni pris pour un texte changé
+        keep_passive(int(self.winId()))   # when clicked, it does not take focus from the software being read
+        exclude_from_capture(int(self.winId()), True)   # never read by the OCR, nor taken for changed text
 
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
@@ -581,7 +581,7 @@ _NOTICE: Optional[NoticeWindow] = None
 
 
 def show_notice(text: str, warn: bool = False, ms: int = 3500) -> None:
-    """Affiche un message bref (une seule fenêtre : le nouveau message remplace l'ancien)."""
+    """Shows a brief message (a single window: the new message replaces the old one)."""
     global _NOTICE
     if _NOTICE is None:
         _NOTICE = NoticeWindow()

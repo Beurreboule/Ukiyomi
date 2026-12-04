@@ -1,8 +1,8 @@
-"""Icône d'Ukiyomi (lanterne de papier allumée sur l'eau, la nuit) : zone de notification et raccourci du bureau.
+"""Ukiyomi's icon (a paper lantern glowing on the water, at night): notification area and desktop shortcut.
 
-Dessin source : assets/ukiyomi.svg. Ses images (assets/ukiyomi.ico, une image nette par taille de 16 à 256 px,
-et assets/ukiyomi_512.png) sont produites par  python bench/render_icon.py  (rendu par Edge, avec la police
-Kaisei Decol du logo).
+Source drawing: assets/ukiyomi.svg. Its images (assets/ukiyomi.ico, one sharp image per size from 16 to 256 px,
+and assets/ukiyomi_512.png) are made by  python bench/render_icon.py  (rendered by Edge, with the logo's
+Kaisei Decol font).
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
 def ico_bytes(pngs: dict[int, bytes]) -> bytes:
-    """Fichier .ico fait d'une image PNG par taille (format accepté depuis Windows Vista)."""
+    """.ico file made of one PNG image per size (format accepted since Windows Vista)."""
     items = sorted(pngs.items())
     header = struct.pack("<HHH", 0, 1, len(items))
     offset = 6 + 16 * len(items)
@@ -30,7 +30,7 @@ def ico_bytes(pngs: dict[int, bytes]) -> bytes:
 
 
 def read_ico(data: bytes) -> dict[int, bytes]:
-    """Images PNG d'un .ico écrit par ico_bytes(), par taille."""
+    """PNG images of an .ico written by ico_bytes(), per size."""
     _, kind, count = struct.unpack_from("<HHH", data, 0)
     if kind != 1:
         raise ValueError("pas un fichier .ico")
@@ -75,7 +75,7 @@ def menu_bar_icon():
 
 
 def app_icon():
-    """Icône de la zone de notification et des fenêtres (vide si assets/ukiyomi.ico manque)."""
+    """Icon of the notification area and of the windows (empty if assets/ukiyomi.ico is missing)."""
     from PySide6.QtGui import QIcon, QPixmap
     icon = QIcon()
     try:

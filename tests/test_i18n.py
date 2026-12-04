@@ -1,4 +1,4 @@
-"""Interface traduisible : textes anglais dans le code, traductions dans ukiyomi/locale/*.po."""
+"""Translatable interface: English texts in the code, translations in ukiyomi/locale/*.po."""
 import re
 import sys
 from pathlib import Path
@@ -27,7 +27,7 @@ def test_language_follows_the_setting_then_windows_and_falls_back_to_english():
     assert set_language("fr") == "fr" and tr("Whole screen") == "Écran entier"
     assert tr(CAPTURE_MODES["window"]) == "Fenêtre sous la souris"
     assert set_language("en") == "en" and tr("Whole screen") == "Whole screen"
-    assert set_language("xx") == "en" and current_language() == "en"     # langue sans fichier : anglais
+    assert set_language("xx") == "en" and current_language() == "en"     # language without a file: English
     assert tr("Not in any file") == "Not in any file"
     assert set_language("") == (system_language() if system_language() in available_languages() else "en")
 
@@ -37,9 +37,9 @@ def test_po_files_round_trip(tmp_path):
     tr_ = {"One\nTwo": "Un\nDeux", 'Say "hi"': "Dis « salut »", "Path C:\\x": "Chemin C:\\x"}
     path = tmp_path / "xx.po"
     assert update_po.write_po(path, texts, tr_) == (4, 1)
-    assert read_po(path) == tr_                                              # « Empty » : pas traduit
+    assert read_po(path) == tr_                                              # "Empty": not translated
     path.write_text(path.read_text(encoding="utf-8").replace("#: a.py:2", "#, fuzzy\n#: a.py:2"), encoding="utf-8")
-    assert 'Say "hi"' not in read_po(path)                                   # à revoir : ignorée
+    assert 'Say "hi"' not in read_po(path)                                   # needs review: ignored
 
 
 def test_missing_ocr_engine_is_reported_at_startup():

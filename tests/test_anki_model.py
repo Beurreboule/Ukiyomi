@@ -1,4 +1,4 @@
-"""Type de note Ukiyomi : création / mise à jour dans Anki, champs, phrase de l'écran."""
+"""Ukiyomi note type: creation / update in Anki, fields, sentence from the screen."""
 from ukiyomi import anki_model
 from ukiyomi.anki import AnkiAdder, kanji_html, ocr_fields, sentence_parts
 from ukiyomi.engines import RawLine, RawWord
@@ -72,7 +72,7 @@ class FakeAnki:
         if action == "modelNames":
             return self.models
         if action == "modelFieldNames":
-            return anki_model.FIELDS[:-1]   # un champ manque : il doit être ajouté
+            return anki_model.FIELDS[:-1]   # a field is missing: it must be added
         if action == "modelStyling":
             return {"css": self.css}
         if action == "createModel":
@@ -102,11 +102,11 @@ def test_ensure_model_creates_then_updates_only_when_version_changes():
 
 
 def test_old_note_type_name_is_used_until_renamed_in_anki():
-    assert anki_model.model_name(["Basic", "OCR_jpn"]) == "OCR_jpn"          # pas encore renommé dans Anki
+    assert anki_model.model_name(["Basic", "OCR_jpn"]) == "OCR_jpn"          # not yet renamed in Anki
     assert anki_model.model_name(["OCR_jpn", "Ukiyomi"]) == "Ukiyomi"
     assert anki_model.model_name(None) == "Ukiyomi"
     old = FakeAnki(models=["OCR_jpn"], css="/* ancienne version */")
-    assert anki_model.ensure_model(old) == "updated" and old.models == ["OCR_jpn"]  # pas de second type de note
+    assert anki_model.ensure_model(old) == "updated" and old.models == ["OCR_jpn"]  # no second note type
     assert dict(old.calls)["updateModelStyling"]["model"]["name"] == "OCR_jpn"
     anki = FakeAnki(models=["OCR_jpn"], css=anki_model.CSS)
     res = AnkiAdder(FakeYomitan(), anki).add("出来ませんでした。", block_of("何も出来ませんでした。"), 2, 8)
@@ -132,8 +132,8 @@ def test_adder_with_own_model_creates_type_and_adds_note():
     anki = FakeAnki()
     b = block_of("何も出来ませんでした。")
     res = AnkiAdder(FakeYomitan(), anki).add("出来ませんでした。", b, 2, 8)
-    assert res.status == "added" and res.deck == "Japanese::Yomitan"   # paquet du modèle Yomitan par défaut
-    assert res.note_ids == [1]                                          # pour le bouton ↗
+    assert res.status == "added" and res.deck == "Japanese::Yomitan"   # deck of the default Yomitan template
+    assert res.note_ids == [1]                                          # for the ↗ button
     note = anki.added[0]
     assert note["modelName"] == anki_model.MODEL_NAME and note["fields"]["Word"] == "出来る"
     assert note["fields"]["Sentence"] == "何も<b>出来ませんでした</b>。"
@@ -166,7 +166,7 @@ def test_old_meaningfr_field_is_kept_and_filled_never_renamed():
     adder = AnkiAdder(FakeYomitan(), anki, deck="Ukiyomi")
     adder.add("出来ませんでした。", block_of("何も出来ませんでした。"), 2, 8, force=True)
     actions = [c[0] for c in anki.calls]
-    assert "modelFieldAdd" not in actions and "modelFieldRename" not in actions   # pas de changement de structure
+    assert "modelFieldAdd" not in actions and "modelFieldRename" not in actions   # no structure change
     back = dict(anki.calls)["updateModelTemplates"]["model"]["templates"]["Recognition"]["Back"]
     assert "{{MeaningFR}}" in back and "Meaning2" not in back
     fields = anki.added[0]["fields"]
@@ -174,8 +174,8 @@ def test_old_meaningfr_field_is_kept_and_filled_never_renamed():
 
 
 def test_dictionary_text_cannot_inject_html_into_anki_cards():
-    """Anki affiche les champs en HTML (et y exécute le JavaScript) : un dictionnaire importé piégé, ou du texte
-    lu à l'écran, n'y entre qu'échappé."""
+    """Anki shows fields as HTML (and runs JavaScript in them): a booby-trapped imported dictionary, or text
+    read on screen, only gets in escaped."""
     evil = {"headwords": [{"term": "<img src=x onerror=alert(1)>", "reading": "<b>x</b>"}],
             "definitions": ENTRY.get("definitions", [])}
     f = ocr_fields(evil, "", ("<script>", "x&y", ""), [], None)

@@ -1,7 +1,7 @@
-"""Mots déjà présents dans Anki, quel que soit le type de note (index de la collection)."""
+"""Words already in Anki, whatever the note type (collection index)."""
 from ukiyomi.anki import AnkiAdder, AnkiResult, KnownWords, field_role, field_words
 
-NOTES = [  # échantillon calqué sur la collection réelle (types de note, noms de champs, formats)
+NOTES = [  # sample modelled on the real collection (note types, field names, formats)
     {"modelName": "Japanese sentences+", "fields": {
         "SentKanji": {"value": "木村先生は時々<b>厳しい</b>です。", "order": 0},
         "VocabKanji": {"value": "厳しい", "order": 4},
@@ -63,7 +63,7 @@ def test_field_words_cleaning():
     assert field_words("(〜を)運ぶ") == ["運ぶ"]
     assert field_words("｛そんな / こんな / あんな｝N") == ["そんな", "こんな", "あんな"]
     assert field_words("ありがとう。") == ["ありがとう"]
-    assert field_words("x" * 50 + "長い定義のような文章") == []      # champ trop long : pas un mot
+    assert field_words("x" * 50 + "長い定義のような文章") == []      # field too long: not a word
 
 
 def test_index_finds_words_from_any_note_type_without_false_positives():
@@ -74,9 +74,9 @@ def test_index_finds_words_from_any_note_type_without_false_positives():
     assert k.find("ボロボロ") == "Basic (optional reversed card)"
     assert k.find("こんな") == "Basic (and reversed card)+"
     assert k.find("背負い投げ") == "Lexique personnel"
-    assert k.find("夏") == "Ukiyomi"                                       # pas via la carte de kanji RTK
+    assert k.find("夏") == "Ukiyomi"                                       # not through the RTK kanji card
     assert k.find("ありがとう", "ありがとう", usually_kana=True) == "Genki Decks"
-    assert k.find("でも") is None                                          # présent seulement dans des phrases / définitions
+    assert k.find("でも") is None                                          # present only in sentences / definitions
     assert k.find("ぼろ") is None and k.find("木村") is None
     assert k.find("こと") is None and k.find("紙", "かみ") is None
 
@@ -91,7 +91,7 @@ def test_adder_blocks_known_words_then_allows_forcing():
     assert adder.add("厳しい", None, 0, 3, entries, force=True).status == "added"
     new = [{"headwords": [{"term": "似顔絵", "reading": "にがおえ"}], "definitions": []}]
     assert adder.add("似顔絵", None, 0, 3, new).status == "added"
-    assert adder.known.match("似顔絵") == ("Ukiyomi", [42])                # ajouté à l'index, avec sa note
+    assert adder.known.match("似顔絵") == ("Ukiyomi", [42])                # added to the index, with its note
 
 
 def test_index_keeps_the_notes_of_each_word_for_the_open_button():
@@ -100,7 +100,7 @@ def test_index_keeps_the_notes_of_each_word_for_the_open_button():
     assert k.match("厳しい") == ("Japanese sentences+", [1000])
     assert k.match("今年", "ことし") == ("Genki Decks", [1002])
     assert k.match("ありがとう", "ありがとう", usually_kana=True) == ("Genki Decks", [1001])
-    assert k.match("夏") == ("Ukiyomi", [1007])                              # la carte RTK (1004) est ignorée
+    assert k.match("夏") == ("Ukiyomi", [1007])                              # the RTK card (1004) is ignored
     assert k.match("でも") is None
     k.add("夏", "Ukiyomi", "なつ", note_id=99)
     assert k.match("夏")[1] == [1007, 99] and k.match("なつ")[1] == [99]
@@ -122,12 +122,12 @@ def test_known_words_only_in_the_chosen_deck():
     anki = FakeAnki()
     srs = AnkiAdder(yomitan=None, anki=anki, deck="Japanese::Vocab::Yomitan", known_query="deck:Japanese::Vocab")
     srs.refresh_known(force=True)
-    assert anki.queries == ["deck:Japanese::Vocab"]                          # index limité au paquet Vocab
-    opts = srs._ocr_note({"Word": "夏"})["options"]                         # contrôle d'Anki : même paquet
+    assert anki.queries == ["deck:Japanese::Vocab"]                          # index limited to the Vocab deck
+    opts = srs._ocr_note({"Word": "夏"})["options"]                         # Anki check: same deck
     assert opts["duplicateScope"] == "deck"
     assert opts["duplicateScopeOptions"] == {"deckName": "Japanese::Vocab", "checkChildren": True,
                                              "checkAllModels": False}
-    srs.find_note_ids("OCR_jpn", "Word", "夏")                               # ancien nom du type de note
-    assert anki.queries[-1] == r'"note:OCR\_jpn" "Word:夏" "deck:Japanese::Vocab"'  # _ : joker d'Anki, échappé
+    srs.find_note_ids("OCR_jpn", "Word", "夏")                               # old name of the note type
+    assert anki.queries[-1] == r'"note:OCR\_jpn" "Word:夏" "deck:Japanese::Vocab"'  # _: Anki wildcard, escaped
     everywhere = AnkiAdder(yomitan=None, anki=FakeAnki(), deck="Japanese::Vocab::Yomitan")
     assert everywhere._ocr_note({"Word": "夏"})["options"]["duplicateScope"] == "collection"

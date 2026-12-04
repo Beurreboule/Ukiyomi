@@ -1,4 +1,4 @@
-"""Sélection au survol (Alt maintenu) pour copier le texte lu par l'OCR."""
+"""Selection by hovering (Alt held) to copy the text read by the OCR."""
 import pytest
 
 from ukiyomi.engines import RawLine, RawWord
@@ -6,7 +6,7 @@ from ukiyomi.layout import build_page
 from ukiyomi.model import Box
 from ukiyomi.selection import Pos, Selection, pos_of, preview
 
-LINES = [("教室を出たところで、", 0), ("女の子とぶつかった。", 1), ("次の場面", 8)]   # (texte, rangée)
+LINES = [("教室を出たところで、", 0), ("女の子とぶつかった。", 1), ("次の場面", 8)]   # (text, row)
 
 
 def make_page():
@@ -19,7 +19,7 @@ def make_page():
 
 
 def at(row, i):
-    """Centre du i-ème caractère de la rangée."""
+    """Center of the i-th character of the row."""
     return 120 + 40 * i, 120 + 60 * row
 
 
@@ -28,19 +28,19 @@ def test_selection_follows_reading_order_across_lines_and_blocks():
     assert [b.text for b in page.blocks] == ["教室を出たところで、女の子とぶつかった。", "次の場面"]
     a = pos_of(page, page.hit(*at(0, 2)))
     sel = Selection(page, a, a)
-    assert sel.move(a) is False and not sel.active                        # pas encore bougé
+    assert sel.move(a) is False and not sel.active                        # not moved yet
     assert sel.move(pos_of(page, page.hit(*at(1, 3)))) is True            # devient visible
-    assert sel.text() == "を出たところで、女の子と"                           # une phrase, sans retour à la ligne
-    sel.move(None)                                                          # entre deux lignes : inchangé
+    assert sel.text() == "を出たところで、女の子と"                           # one sentence, without a line break
+    sel.move(None)                                                          # between two lines: unchanged
     assert sel.text() == "を出たところで、女の子と"
     sel.move(pos_of(page, page.hit(*at(8, 1))))
-    assert sel.text() == "を出たところで、女の子とぶつかった。\n次の"         # un bloc par ligne
-    back = Selection(page, a, Pos(0, 0), active=True)                       # vers l'arrière : même résultat
+    assert sel.text() == "を出たところで、女の子とぶつかった。\n次の"         # one block per line
+    back = Selection(page, a, Pos(0, 0), active=True)                       # backwards: same result
     assert back.text() == "教室を" and len(back.chars()) == 3
     assert preview("あ" * 30) == "あ" * 24 + "…" and preview("一\n二") == "一 / 二"
 
 
-# ------------------------------------------------------------------ dans l'application
+# ------------------------------------------------------------------ in the application
 class Overlay:
     def __init__(self):
         self.span, self.copied, self.selecting, self.banner, self.hover = [], False, False, None, None
@@ -87,29 +87,29 @@ def step(app, row, i, alt=True, other=False):
 
 
 def test_alt_glide_then_release_copies_the_text(app):
-    assert step(app, 0, 4) is False                         # Alt sur le mot : rien de visible encore
-    assert step(app, 0, 8) is True and app.masked == [True]  # glissé : sélection visible, menu neutralisé
-    assert len(app.overlay.span) == 5 and app.overlay.selecting and not app.overlay.copied   # en bleu
+    assert step(app, 0, 4) is False                         # Alt on the word: nothing visible yet
+    assert step(app, 0, 8) is True and app.masked == [True]  # dragged: selection visible, menu neutralized
+    assert len(app.overlay.span) == 5 and app.overlay.selecting and not app.overlay.copied   # in blue
     assert step(app, 1, 1) is True and len(app.overlay.span) == 8
-    assert step(app, 1, 1, alt=False) is True               # relâché : copié
+    assert step(app, 1, 1, alt=False) is True               # released: copied
     assert app.copied == ["たところで、女の"] and app.overlay.copied
     assert app.overlay.banner == "Copié : たところで、女の" and app.sel is None
 
 
 def test_alt_without_gliding_or_with_another_key_copies_nothing(app):
     step(app, 0, 4)
-    step(app, 0, 4, alt=False)                              # Alt seul (ou Alt+A sur le mot) : pas de copie
+    step(app, 0, 4, alt=False)                              # Alt alone (or Alt+A on the word): no copy
     assert app.copied == [] and app.masked == []
     step(app, 0, 1)
-    step(app, 0, 6)                                         # sélection visible…
-    step(app, 0, 6, other=True)                             # … puis Tab / A / F4 : annulée
+    step(app, 0, 6)                                         # selection visible…
+    step(app, 0, 6, other=True)                             # … then Tab / A / F4: cancelled
     step(app, 0, 9)
     step(app, 0, 9, alt=False)
     assert app.copied == [] and app.overlay.span == []
 
 
 def test_alt_still_held_from_the_read_shortcut_is_ignored(app):
-    app._sel_press = "stale"                                # Alt+S : Alt encore enfoncé à l'ouverture
+    app._sel_press = "stale"                                # Alt+S: Alt still held when opening
     step(app, 0, 1)
     assert step(app, 0, 7) is False and app.sel is None
     step(app, 0, 7, alt=False)

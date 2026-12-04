@@ -1,4 +1,4 @@
-"""Sélection à la souris de la zone fixe à lire (par ex. la boîte de dialogue d'un jeu)."""
+"""Mouse selection of the fixed area to read (e.g. a game's dialogue box)."""
 from __future__ import annotations
 
 from typing import Optional
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QWidget
 
 from .i18n import tr
 
-MIN_SIZE = 20  # pixels : en dessous, on considère que c'est un clic, pas une zone
+MIN_SIZE = 20  # pixels: below this, it is taken as a click, not an area
 
 
 def to_physical(rect: QRect, dpr: float, origin: tuple[int, int]) -> tuple[int, int, int, int]:
@@ -18,8 +18,8 @@ def to_physical(rect: QRect, dpr: float, origin: tuple[int, int]) -> tuple[int, 
 
 
 class RegionPicker(QWidget):
-    """Voile sombre plein écran : on trace un rectangle ; Échap annule."""
-    picked = Signal(object)  # (gauche, haut, largeur, hauteur) physiques, ou None si annulé
+    """Full-screen dark veil: a rectangle is drawn; Esc cancels."""
+    picked = Signal(object)  # physical (left, top, width, height), or None if cancelled
 
     def __init__(self, geometry: QRect, dpr: float, phys_origin: tuple[int, int],
                  current: Optional[tuple[int, int, int, int]] = None) -> None:
@@ -27,7 +27,7 @@ class RegionPicker(QWidget):
                          | Qt.WindowType.Tool)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac : visible même inactif
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac: visible even when inactive
         self.setCursor(Qt.CursorShape.CrossCursor)
         self.setGeometry(geometry)
         self._dpr, self._origin = dpr or 1.0, phys_origin
@@ -48,7 +48,7 @@ class RegionPicker(QWidget):
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
         from .native import bring_to_front
-        bring_to_front()   # Échap et clic droit pour annuler : la zone à dessiner prend le clavier
+        bring_to_front()   # Esc and right click to cancel: the area to draw takes the keyboard
         self.activateWindow()
         self.raise_()
         self.setFocus()
@@ -95,7 +95,7 @@ class RegionPicker(QWidget):
         sel = self.selection() or self._current
         if sel is not None:
             p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
-            p.fillRect(sel, QColor(255, 255, 255, 6))  # quasi transparent mais reçoit encore la souris
+            p.fillRect(sel, QColor(255, 255, 255, 6))  # almost transparent but still receives the mouse
             p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
             p.setPen(QPen(QColor(255, 196, 0) if self.selection() else QColor(255, 255, 255, 140), 2,
                           Qt.PenStyle.SolidLine if self.selection() else Qt.PenStyle.DashLine))

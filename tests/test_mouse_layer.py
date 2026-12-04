@@ -1,4 +1,4 @@
-"""Souris sur le calque : décisions du crochet, clics sur la fiche, et (sur demande) vrai crochet Windows."""
+"""Mouse on the overlay: hook decisions, clicks on the card, and (on request) the real Windows hook."""
 import os
 import time
 
@@ -18,17 +18,17 @@ def engaged(start=(500, 400), gain=1.0):
 
 def test_moves_are_held_back_and_drive_the_virtual_pointer():
     s = engaged()
-    real = (500, 400)                                   # le vrai curseur ne bouge jamais
+    real = (500, 400)                                   # the real cursor never moves
     assert s.handle(WM_MOUSEMOVE, (507, 395), real=real) is True
     assert s.pos == (507, 395)
-    assert s.handle(WM_MOUSEMOVE, (503, 410), real=real) is True    # chaque mouvement part du curseur figé
+    assert s.handle(WM_MOUSEMOVE, (503, 410), real=real) is True    # each movement starts from the frozen cursor
     assert s.pos == (510, 405)
     for _ in range(50):
         s.handle(WM_MOUSEMOVE, (600, 400), real=real)
-    assert s.pos == (1919, 405)                         # pas au-delà de l'écran lu
+    assert s.pos == (1919, 405)                         # not beyond the screen being read
     assert s.handle(WM_MOUSEWHEEL, (500, 400), data=120 << 16) is True      # molette retenue aussi…
     assert s.handle(WM_MOUSEWHEEL, (500, 400), data=(0x10000 - 240) << 16) is True
-    assert list(s.events) == [("wheel", 120, 1919, 405), ("wheel", -240, 1919, 405)]   # … et signalée
+    assert list(s.events) == [("wheel", 120, 1919, 405), ("wheel", -240, 1919, 405)]   # … and reported
 
 
 def test_pointer_starts_in_the_middle_when_the_mouse_is_on_another_screen():
@@ -38,15 +38,15 @@ def test_pointer_starts_in_the_middle_when_the_mouse_is_on_another_screen():
 
 
 def test_cursor_stuck_against_the_screen_edge_uses_the_raw_movement():
-    s = engaged(start=(1919, 1079), gain=1.5)          # souris rangée dans le coin avant Alt+S
+    s = engaged(start=(1919, 1079), gain=1.5)          # mouse parked in the corner before Alt+S
     real = (1919, 1079)
     edge = lambda p, sx, sy: (sx > 0 and p[0] >= 1919) or (sy > 0 and p[1] >= 1079)
     s.handle(WM_MOUSEMOVE, (1819, 979), real=real, raw=(-100, -100, False), edge=edge)
     assert s.pos == (1819, 979)
-    # retour vers le coin : Windows bloque le curseur au bord (pt == curseur), le mouvement brut prend le relais
+    # back towards the corner: Windows blocks the cursor at the edge (pt == cursor), the raw movement takes over
     s.handle(WM_MOUSEMOVE, (1919, 1079), real=real, raw=(20, 10, False), edge=edge)
-    assert s.pos == (1819 + 30, 979 + 15)               # à la vitesse du pointeur réglée dans Windows (1,5)
-    # mouvement trop petit pour Windows (sous le pixel), loin du bord : rien n'est ajouté
+    assert s.pos == (1819 + 30, 979 + 15)               # at the pointer speed set in Windows (1.5)
+    # movement too small for Windows (sub-pixel), far from the edge: nothing is added
     s2 = engaged()
     s2.handle(WM_MOUSEMOVE, (500, 400), real=(500, 400), raw=(1, 0, False), edge=lambda p, sx, sy: False)
     assert s2.pos == (500, 400)
@@ -60,7 +60,7 @@ def test_absolute_devices_place_the_pointer_directly():
 
 def test_clicks_are_held_back_and_reported_but_earlier_presses_are_released_normally():
     s = engaged()
-    assert s.handle(LUP, (500, 400)) is False          # bouton appuyé avant Alt+S : son relâchement passe
+    assert s.handle(LUP, (500, 400)) is False          # button pressed before Alt+S: its release goes through
     assert s.handle(LDOWN, (500, 400)) is True and s.handle(LUP, (500, 400)) is True
     assert s.handle(XDOWN, (0, 0), data=2 << 16) is True
     assert list(s.events) == [("down", "left", 500, 400), ("up", "left", 500, 400), ("down", "x2", 500, 400)]
@@ -69,11 +69,11 @@ def test_clicks_are_held_back_and_reported_but_earlier_presses_are_released_norm
 def test_release_keeps_holding_the_button_pressed_on_the_layer_until_it_goes_up():
     s = engaged()
     s.handle(RDOWN, (500, 400))
-    s.release()                                         # le clic droit a fermé le calque…
+    s.release()                                         # the right click closed the overlay…
     assert s.engaged and not s.active
-    assert s.handle(WM_MOUSEMOVE, (510, 400), real=(500, 400)) is False   # la souris est rendue…
+    assert s.handle(WM_MOUSEMOVE, (510, 400), real=(500, 400)) is False   # the mouse is given back…
     assert s.handle(LDOWN, (510, 400)) is False
-    assert s.handle(RUP, (510, 400)) is True            # … mais ce relâchement n'atteint pas le jeu
+    assert s.handle(RUP, (510, 400)) is True            # … but this release does not reach the game
     assert not s.engaged
     s2 = engaged()
     s2.release()
@@ -82,27 +82,27 @@ def test_release_keeps_holding_the_button_pressed_on_the_layer_until_it_goes_up(
 
 def test_click_outside_the_card_ends_the_layer_and_reaches_the_game():
     s = engaged()
-    s.pass_clicks, s.keep = True, [(400, 300, 200, 100)]          # la fiche
-    s.handle(WM_MOUSEMOVE, (450, 320), real=(500, 400))           # pointeur sur la fiche : (450, 320)
-    assert s.handle(LDOWN, (500, 400)) is True and s.handle(LUP, (500, 400)) is True   # clic pour la fiche
+    s.pass_clicks, s.keep = True, [(400, 300, 200, 100)]          # the card
+    s.handle(WM_MOUSEMOVE, (450, 320), real=(500, 400))           # pointer on the card: (450, 320)
+    assert s.handle(LDOWN, (500, 400)) is True and s.handle(LUP, (500, 400)) is True   # click for the card
     assert s.engaged and not s.left
-    s.handle(WM_MOUSEMOVE, (300, 400), real=(500, 400))           # hors de la fiche
-    # le clic est retenu (Windows l'enverrait à la place du curseur figé) pour être rejoué sous le pointeur…
+    s.handle(WM_MOUSEMOVE, (300, 400), real=(500, 400))           # outside the card
+    # the click is held (Windows would send it at the frozen cursor's place) to be replayed under the pointer…
     assert s.handle(RDOWN, (500, 400)) is True and s.replay == (RDOWN, 0)
-    assert not s.engaged and s.left and not s.events              # … et le calque se termine sur place
-    assert s.handle(RUP, (500, 400)) is False and s.handle(WM_MOUSEMOVE, (510, 400)) is False   # la souris est rendue
+    assert not s.engaged and s.left and not s.events              # … and the overlay ends on the spot
+    assert s.handle(RUP, (500, 400)) is False and s.handle(WM_MOUSEMOVE, (510, 400)) is False   # the mouse is given back
     s.engage((0, 0), SCREEN)
     assert s.replay is None and not s.left
-    off = engaged()                                               # réglage par défaut (Mac) : tout est retenu
+    off = engaged()                                               # default setting (Mac): everything is held
     assert off.handle(LDOWN, (500, 400)) is True and off.engaged and not off.left
 
 
 def test_wheel_on_the_word_adjusts_it_elsewhere_it_scrolls_the_game():
     s = engaged()
-    s.pass_wheel, s.wheel_zone = True, True                       # pointeur sur le mot surligné
+    s.pass_wheel, s.wheel_zone = True, True                       # pointer on the highlighted word
     assert s.handle(WM_MOUSEWHEEL, (500, 400), data=120 << 16) is True
     assert s.engaged and list(s.events) == [("wheel", 120, 500, 400)]
-    s.wheel_zone = False                                          # ailleurs : le jeu défile, le calque part
+    s.wheel_zone = False                                          # elsewhere: the game scrolls, the overlay goes away
     assert s.handle(WM_MOUSEWHEEL, (500, 400), data=120 << 16) is False
     assert not s.engaged and s.left
 
@@ -111,13 +111,13 @@ def test_no_exit_while_a_button_is_held_on_the_card():
     s = engaged()
     s.pass_clicks, s.pass_wheel, s.keep = True, True, [(400, 300, 200, 100)]
     s.handle(WM_MOUSEMOVE, (450, 320), real=(500, 400))
-    s.handle(LDOWN, (500, 400))                                   # sélection commencée sur la fiche…
-    s.handle(WM_MOUSEMOVE, (300, 400), real=(500, 400))           # … qui déborde
+    s.handle(LDOWN, (500, 400))                                   # selection started on the card…
+    s.handle(WM_MOUSEMOVE, (300, 400), real=(500, 400))           # … that spills over
     assert s.handle(RDOWN, (500, 400)) is True and s.handle(WM_MOUSEWHEEL, (0, 0), data=120 << 16) is True
     assert s.engaged and not s.left
 
 
-# ---------------------------------------------------------------- dans l'application
+# ---------------------------------------------------------------- in the application
 class FakeLayer:
     def __init__(self, pos=(300, 200)):
         self.active, self.pos, self.state = True, pos, type("S", (), {"engaged": True})()
@@ -153,7 +153,7 @@ def app(monkeypatch):
 
 
 def card(app, html):
-    """Fiche placée en (400, 300) sur un calque qui couvre l'écran à l'échelle 1 (pixels physiques = Qt)."""
+    """Card placed at (400, 300) on an overlay covering the screen at scale 1 (physical pixels = Qt)."""
     from PySide6.QtCore import QRect
     app.overlay.cover(QRect(0, 0, 1920, 1080), 1.0, (0, 0))
     popup = app.overlay.popup
@@ -161,7 +161,7 @@ def card(app, html):
     popup.move(400, 300)
 
     def at_text(fragment, end=False, shift=0):
-        """Point de l'écran sur le texte `fragment` de la fiche (début, ou fin si `end`)."""
+        """Screen point on the text `fragment` of the card (start, or end if `end`)."""
         i = popup.view.document().toPlainText().index(fragment) + (len(fragment) if end else 0)
         cur = popup.view.textCursor()
         cur.setPosition(i)
@@ -181,7 +181,7 @@ def test_layer_left_by_a_passed_click_closes_the_overlay_where_the_pointer_is(ap
     app.layer.take_left = lambda: True
     app.layer.events = [("down", "left", 50, 50)]
     app._on_pointer()
-    assert app.closed == [True] and app.layer.events == [("down", "left", 50, 50)]   # rien d'autre n'est traité
+    assert app.closed == [True] and app.layer.events == [("down", "left", 50, 50)]   # nothing else is handled
 
 
 def test_card_zone_is_given_in_physical_pixels(app):
@@ -189,7 +189,7 @@ def test_card_zone_is_given_in_physical_pixels(app):
     from ukiyomi.card import card_html
     entry = {"headwords": [{"term": "食べる", "reading": "たべる"}],
              "definitions": [{"dictionary": "Jitendex.org", "entries": ["to eat"]}]}
-    app.overlay.cover(QRect(0, 0, 960, 540), 2.0, (1920, 0))     # second écran, mis à l'échelle 200 %
+    app.overlay.cover(QRect(0, 0, 960, 540), 2.0, (1920, 0))     # second screen, scaled to 200 %
     app.overlay.popup.set_card(card_html([entry]))
     app.overlay.popup_rect = lambda: QRectF(10, 20, 100, 50)
     app.overlay.popup.isVisible = lambda: True
@@ -204,18 +204,18 @@ def test_clicks_on_the_card_reach_its_links_and_selection_is_copied(app):
     entry = {"headwords": [{"term": "食べる", "reading": "たべる"}],
              "definitions": [{"dictionary": "Jitendex.org", "entries": ["to eat something"]}]}
     at_text = card(app, card_html([entry], anki_button_shown=True))
-    app.overlay.on_popup = lambda x, y: True                   # (la fiche n'est pas montrée pendant les tests)
+    app.overlay.on_popup = lambda x, y: True                   # (the card is not shown during tests)
     links = []
     popup.link_clicked.connect(links.append)
-    plus = at_text("\ufffc", shift=11)                         # au milieu du bouton ＋ (une image de 22 px)
+    plus = at_text("\ufffc", shift=11)                         # in the middle of the ＋ button (a 22 px image)
     app._on_layer_button("down", "left", *plus)
     app._on_layer_button("up", "left", *plus)
     assert links == [ADD_LINK] and app.copied == [] and app.closed == []
     start, end = at_text("to eat"), at_text("to eat", end=True)
-    app._on_layer_button("down", "left", *start)               # glisser sur « to eat » …
+    app._on_layer_button("down", "left", *start)               # drag over "to eat" …
     app.layer.pos = end
     app._on_pointer()
-    app._on_layer_button("up", "left", *end)                   # … et relâcher : copié
+    app._on_layer_button("up", "left", *end)                   # … and release: copied
     assert app.copied == ["to eat"] and app.overlay._banner == "Copié : to eat"
     assert links == [ADD_LINK] and app.closed == []
 
@@ -228,7 +228,7 @@ def test_pointer_position_replaces_the_real_mouse_while_on_the_layer(app, monkey
     assert app._pointer_pos() == (1, 1)
 
 
-# ---------------------------------------------------------------- vrai crochet Windows (sur demande)
+# ---------------------------------------------------------------- real Windows hook (on request)
 @pytest.mark.skipif(os.environ.get("UKIYOMI_LIVE_MOUSE") != "1",
                     reason="bloque la vraie souris une seconde : UKIYOMI_LIVE_MOUSE=1 pour le lancer")
 def test_live_hook_freezes_the_real_cursor(tmp_path):
@@ -265,29 +265,29 @@ def test_live_hook_freezes_the_real_cursor(tmp_path):
     mon = (start[0] - 400, start[1] - 400, 800, 800)
     try:
         assert layer.engage(start, mon)
-        assert marker.exists()                                   # curseurs masqués
+        assert marker.exists()                                   # cursors hidden
         send(0x1, 30, -20)                                       # mouvement relatif
         send(0x1, 5, 5)
         send(0x2), send(0x4)                                     # clic gauche
-        send(0x0800, data=120)                                   # un cran de molette vers le haut
+        send(0x0800, data=120)                                   # one wheel notch upwards
         time.sleep(0.1)
-        assert cursor() == start                                 # le vrai curseur n'a pas bougé
-        assert layer.pos[0] > start[0] + 20                      # le pointeur d'Ukiyomi, lui, a bougé
-        events = [e[:2] for e in layer.take_events()]            # (la vraie souris peut s'y ajouter)
+        assert cursor() == start                                 # the real cursor did not move
+        assert layer.pos[0] > start[0] + 20                      # Ukiyomi's pointer, however, did move
+        events = [e[:2] for e in layer.take_events()]            # (the real mouse may add to it)
         assert ("down", "left") in events and ("up", "left") in events
         assert ("wheel", 120) in events
         assert notes
         pointer = layer.pos
     finally:
-        layer.release(warp=layer.pos)                            # réglage « là où est le pointeur »
+        layer.release(warp=layer.pos)                            # "where the pointer is" setting
         time.sleep(0.1)
     assert not marker.exists()                                   # curseurs rendus
-    assert cursor() == pointer                                   # le curseur réapparaît sur le pointeur
+    assert cursor() == pointer                                   # the cursor reappears on the pointer
     send(0x1, 3, 0)
     moved = cursor()
-    u32.SetPhysicalCursorPos(*start)                             # remis où il était avant le test
+    u32.SetPhysicalCursorPos(*start)                             # put back where it was before the test
     layer.stop()
-    assert moved != pointer                                      # la souris est rendue
+    assert moved != pointer                                      # the mouse is given back
 
 
 @pytest.mark.skipif(os.environ.get("UKIYOMI_LIVE_MOUSE") != "1",
@@ -323,18 +323,18 @@ def test_live_wheel_only_capture_leaves_the_mouse_free():
         layer.capture_wheel(True)
         time.sleep(0.1)
         start = cursor()
-        send(0x0800, data=(-120) & 0xFFFFFFFF)                   # un cran vers le bas : retenu et signalé
-        send(0x1, 4, 0)                                          # la souris, elle, bouge normalement
+        send(0x0800, data=(-120) & 0xFFFFFFFF)                   # one notch down: held and reported
+        send(0x1, 4, 0)                                          # the mouse itself moves normally
         moved = cursor()
         send(0x1, -4, 0)
         assert moved != start and not layer.active
         assert [e[:2] for e in layer.take_events()] == [("wheel", -120)]
-        assert not layer._raw_on                                 # molette seule : pas de mouvements bruts
+        assert not layer._raw_on                                 # wheel alone: no raw movements
         layer.capture_wheel(False)
         time.sleep(0.1)
-        assert layer._hook is None                               # crochet retiré
+        assert layer._hook is None                               # hook removed
         assert layer.engage(cursor(), (0, 0, 800, 600), hide_cursor=False)
-        assert layer._raw_on                                     # calque : mouvements bruts (bord de l'écran)
+        assert layer._raw_on                                     # overlay: raw movements (screen edge)
         layer.release()
         time.sleep(0.1)
         assert layer._hook is None and not layer._raw_on
@@ -360,7 +360,7 @@ def test_engaging_the_layer_follows_the_click_and_wheel_options(app):
 
     app._set_wheel_capture = lambda on: None
     app.beat_timer = type("T", (), {"start": lambda self: None, "stop": lambda self: None})()
-    app.s.mouse_layer = True                # désactivée par défaut sur Mac
+    app.s.mouse_layer = True                # disabled by default on Mac
     for click, close, wheel, passes in ((True, True, True, (True, True)), (False, True, False, (False, False)),
                                         (True, False, True, (False, True))):
         app.layer = Layer()
@@ -409,7 +409,7 @@ def test_live_click_outside_the_card_lands_under_ukiyomis_pointer():
 
     presses = []
 
-    class Game(QWidget):   # « le jeu » : tout l'écran où est la souris
+    class Game(QWidget):   # "the game": the whole screen where the mouse is
         def mousePressEvent(self, e):
             presses.append(e.globalPosition().toPoint())
 
@@ -430,11 +430,11 @@ def test_live_click_outside_the_card_lands_under_ukiyomis_pointer():
             send(0x1, -10, 10 if frozen[1] < g.center().y() * dpr else -10)
         pointer = layer.pos
         assert pointer != frozen
-        send(0x2), send(0x4)                                     # clic gauche hors de la fiche
+        send(0x2), send(0x4)                                     # left click outside the card
         pump(0.3)
-        assert not layer.active and layer.take_left()            # le calque est terminé…
-        assert cursor() == pointer                               # … le curseur est sous le pointeur…
-        assert len(presses) == 1                                 # … et le clic y est arrivé, pas au curseur figé
+        assert not layer.active and layer.take_left()            # the overlay has ended…
+        assert cursor() == pointer                               # … the cursor is under the pointer…
+        assert len(presses) == 1                                 # … and the click arrived there, not at the frozen cursor
         assert (round(presses[0].x() * dpr), round(presses[0].y() * dpr)) == pointer
     finally:
         layer.stop()

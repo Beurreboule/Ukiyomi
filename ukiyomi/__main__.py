@@ -1,9 +1,9 @@
-"""Ligne de commande (outil de développement : messages en anglais, sans traduction).
+"""Command line (development tool: messages in English, not translated).
 
   python -m ukiyomi ocr IMAGE [--engine NAME] [--json F] [--debug F]
   python -m ukiyomi capture [--delay S] [--region L,T,W,H] [--save F] [--json F] [--debug F]
   python -m ukiyomi lookup IMAGE --at X,Y
-  python -m ukiyomi run                      (application : Alt+S, Maj + survol, Échap)
+  python -m ukiyomi run                      (application: Alt+S, hover, Esc)
   python -m ukiyomi demo IMAGE --at X,Y --out PREFIX
 """
 from __future__ import annotations
@@ -76,7 +76,7 @@ def cmd_lookup(args) -> None:
         print("No text at this point.")
         return
     text = hit.text(args.len)
-    source = make_source(Settings.load())   # Yomitan ou dictionnaire intégré, comme dans les réglages
+    source = make_source(Settings.load())   # Yomitan or built-in dictionary, as in the settings
     name = "the built-in dictionary" if builtin(source) else "Yomitan"
     print(f"Hovered character: “{hit.char.text}” — text sent to {name}: “{text}”")
     try:
@@ -116,7 +116,7 @@ def cmd_bridge(args) -> None:
 
 
 def cmd_dict(args) -> None:
-    """Dictionnaire intégré (mode hors ligne) : liste, import, recherche d'un texte."""
+    """Built-in dictionary (offline mode): list, import, look up a text."""
     import time
     from .source import local_dictionary
     from .yomitan import YomitanError, inflection_rules, summarize
@@ -156,7 +156,7 @@ def cmd_diagnose(args) -> None:
 
 def main(argv=None) -> None:
     argv = sys.argv[1:] if argv is None else argv
-    if argv[:1] == ["bridge"]:   # la sortie standard sert au dialogue avec le navigateur : rien d'autre dessus
+    if argv[:1] == ["bridge"]:   # standard output is the channel to the browser: nothing else goes there
         cmd_bridge(None)
     if sys.stdout is not None:  # absent sous pythonw
         sys.stdout.reconfigure(encoding="utf-8")

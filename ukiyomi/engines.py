@@ -1,8 +1,8 @@
-"""Moteurs OCR interchangeables.
+"""Interchangeable OCR engines.
 
-Chaque moteur renvoie des RawLine (texte, cadre, mots) en pixels de l'image fournie.
-- moteurs du système : native/<système>/ocr.py (Windows : "oneocr", l'Outil Capture, puis "windows")
-- "screenai", "ndlocrlite", "meikiocr" : via la bibliothèque owocr (solutions de secours, à installer à part)
+Each engine returns RawLines (text, box, words) in pixels of the given image.
+- system engines: native/<system>/ocr.py (Windows: "oneocr", the Snipping Tool, then "windows")
+- "screenai", "ndlocrlite", "meikiocr": through the owocr library (fallbacks, installed separately)
 """
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ class OwocrEngine:
 
 
 def native_engines() -> dict:
-    """Moteurs du système, le meilleur d'abord (vide si ce système n'en a pas encore)."""
+    """System engines, the best first (empty if this system has none yet)."""
     try:
         from .native import ocr_engines
     except NotImplementedError:
@@ -99,9 +99,9 @@ def engine_names() -> tuple[str, ...]:
 
 
 def open_engine(name: str = "oneocr") -> tuple[OcrEngine, Optional[str]]:
-    """Moteur demandé ; s'il ne démarre pas (Windows : pas d'Outil Capture), les moteurs suivants du système.
-    Renvoie le moteur et, en cas de repli, la raison (à signaler). OcrError si aucun n'est disponible.
-    Un moteur que ce système n'a pas (réglages venus d'un autre système) : son meilleur moteur, sans message."""
+    """Requested engine; if it does not start (Windows: no Snipping Tool), the next engines of the system.
+    Returns the engine and, on fallback, the reason (to report). OcrError if none is available.
+    An engine this system does not have (settings from another system): its best engine, without a message."""
     natives = native_engines()
     if name not in natives and name not in _OWOCR and natives:
         name = next(iter(natives))

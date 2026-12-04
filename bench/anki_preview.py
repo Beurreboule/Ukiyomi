@@ -1,7 +1,7 @@
-"""Aperçu HTML du type de note Ukiyomi (recto / verso, clair / sombre) avec de vrais mots des captures.
+"""HTML preview of the Ukiyomi note type (front / back, light / dark) with real words from the captures.
 
-Rien n'est envoyé à Anki : les champs sont construits avec Yomitan, puis les modèles sont rendus ici.
-Usage : .venv/Scripts/python.exe bench/anki_preview.py  ->  bench/out/anki_preview.html
+Nothing is sent to Anki: the fields are built with Yomitan, then the templates are rendered here.
+Usage: .venv/Scripts/python.exe bench/anki_preview.py  ->  bench/out/anki_preview.html
 """
 from __future__ import annotations
 

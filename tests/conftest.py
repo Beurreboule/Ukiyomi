@@ -1,4 +1,4 @@
-"""Les tests vérifient les textes de l'interface en français, quelle que soit la langue de Windows du PC."""
+"""The tests check the interface texts in French, whatever the PC's Windows language."""
 import pytest
 
 from ukiyomi.i18n import set_language
