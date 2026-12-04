@@ -6,11 +6,17 @@
 
 <h1 align="center">Ukiyomi</h1>
 
-*浮き読み, "floating reading"*: on-demand screen OCR for reading Japanese in games, visual novels and scanned
-books on Windows (and macOS, from source). Press **Alt+S**, rest the mouse on a word, and its dictionary card
-appears right next to it. Dictionaries are the free [Yomitan](https://github.com/yomidevs/yomitan) ones (Jitendex,
-JMdict, KANJIDIC…), imported once and used offline, or looked up through Yomitan in your browser if you already
-use it. One more key adds the word to **Anki**, with the sentence it was found in.
+**You're playing a Japanese game, or reading a scanned manga. A kanji you don't know appears. Now what?**
+Copy it? You can't, it's an image. Draw it in a handwriting app? Alt-tab out of fullscreen, lose your place, come
+back, forget the sentence…
+
+**With Ukiyomi:** press **Alt+S**, rest your mouse on the word, and its meaning appears right next to it. One more
+key sends it to **Anki**, with the sentence you found it in.
+
+- 🏮 **Works anywhere**: games, visual novels, manga, scanned PDFs, any window, even text in images.
+- 🔒 **100% local**: the screen is read on your PC and words are looked up in dictionaries stored on your PC. No
+  account, no cloud, no internet needed, nothing leaves your computer.
+- ⚡ **Instant**: a fraction of a second from key press to card.
 
 ![Ukiyomi reading a visual-novel dialogue box: hovering words shows their dictionary cards](docs/demo.gif)
 
