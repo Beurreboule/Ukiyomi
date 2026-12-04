@@ -1,6 +1,8 @@
-<img src="assets/ukiyomi_512.png" alt="Ukiyomi logo: a paper lantern glowing on the water" width="96" align="right">
+<p align="center">
+  <img src="assets/ukiyomi_512.png" alt="Ukiyomi logo: a paper lantern glowing on the water" width="96">
+</p>
 
-# Ukiyomi
+<h1 align="center">Ukiyomi</h1>
 
 *浮き読み, "floating reading"*: on-demand screen OCR for reading Japanese in games, visual novels and scanned
 books on Windows (and macOS, from source). Press **Alt+S**, rest the mouse on a word, and its dictionary card
