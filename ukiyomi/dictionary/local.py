@@ -6,12 +6,18 @@ with the same word and reading are grouped, one "definition" per dictionary entr
 """
 from __future__ import annotations
 
+import errno
 import json
+import logging
+import os
+import shutil
+import sqlite3
 import unicodedata
 from pathlib import Path
 from typing import Optional
 
 from ..i18n import tr
+from ..textutil import to_hiragana, to_katakana
 from ..yomitan import YomitanError
 from .deinflect import Deinflector, conditions_match, default_deinflector
 from .furigana import furigana_html
@@ -20,22 +26,56 @@ from .store import Store, unpack
 DB_NAME = "dictionaries.sqlite"
 MAX_RESULTS = 32          # as in Yomitan ("Maximum number of results")
 
+log = logging.getLogger(__name__)
+
 
 class LocalDictionaryError(YomitanError):
     """Error of the built-in dictionary (same base class: app.py and anki.py show it the same way)."""
 
 
 def default_path() -> Path:
-    from ..native import CONFIG_DIR
-    return CONFIG_DIR / DB_NAME
+    """dictionaries.sqlite in DATA_DIR (Windows: AppData\\Local, too big to roam with the settings). A database
+    left in the settings folder by an earlier version is moved there first."""
+    from ..native import CONFIG_DIR, DATA_DIR
+    return moved_database(CONFIG_DIR / DB_NAME, DATA_DIR / DB_NAME)
 
 
-def hiragana(text: str) -> str:
-    return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in text)
-
-
-def katakana(text: str) -> str:
-    return "".join(chr(ord(c) + 0x60) if "ぁ" <= c <= "ゖ" else c for c in text)
+def moved_database(old: Path, new: Path) -> Path:
+    """Moves the database from `old` to `new` if only `old` exists, and returns the path to use: `old` if it
+    cannot be moved (in use by another program, for example), so that no dictionary is ever lost."""
+    if old == new or new.exists() or not old.is_file():
+        return new
+    try:
+        conn = sqlite3.connect(old, timeout=1)
+        try:   # pending changes (write-ahead log) into the database file itself, which then moves alone
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        finally:
+            conn.close()
+        new.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.replace(old, new)              # same disk: a simple rename (refused while the file is open)
+        except OSError as e:
+            if e.errno != errno.EXDEV:
+                raise
+            shutil.move(old, new)             # another disk (redirected folders): a copy
+    except (OSError, sqlite3.Error) as e:
+        log.warning("dictionaries left in %s: %s", old.parent, e)
+        if not old.is_file():
+            return new
+        try:
+            new.unlink(missing_ok=True)       # a copy cut short (other disk): the database stays where it was
+        except OSError:
+            pass
+        return old
+    for suffix in ("-wal", "-shm"):           # empty leftovers of the write-ahead log
+        rest = old.with_name(old.name + suffix)
+        try:
+            if rest.exists() and (suffix == "-shm" or rest.stat().st_size == 0):
+                rest.unlink()
+        except OSError:
+            pass
+    log.info("dictionaries moved to %s", new.parent)
+    return new
 
 
 def full_width(text: str) -> str:
@@ -50,7 +90,7 @@ def variants(text: str) -> dict[str, int]:
     out: dict[str, int] = {text: 0}
     base = full_width(text)
     out.setdefault(base, 1)
-    for v in (hiragana(base), katakana(base)):
+    for v in (to_hiragana(base), to_katakana(base)):
         out.setdefault(v, out[base] + 1)
     return out
 

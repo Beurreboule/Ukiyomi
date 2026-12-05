@@ -4,7 +4,8 @@
 ;
 ; Installs for the current user only (no administrator rights) in %LOCALAPPDATA%\Programs\Ukiyomi;
 ; Start menu shortcut carrying Ukiyomi's notification identity; desktop shortcut and start with Windows
-; optional. Uninstalling removes Ukiyomi's Yomitan bridge but keeps the settings (AppData\Roaming\Ukiyomi).
+; optional. Uninstalling removes Ukiyomi's Yomitan bridge but keeps the settings (AppData\Roaming\Ukiyomi) and
+; the imported dictionaries (AppData\Local\Ukiyomi).
 
 #ifndef AppVersion
   #define AppVersion "1.0.0"

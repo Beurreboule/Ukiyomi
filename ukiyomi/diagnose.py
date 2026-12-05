@@ -38,7 +38,7 @@ def report() -> str:
     from . import __version__
     from .config import CONFIG_DIR, LOG_DIR, Settings
     from .i18n import current_language, qt_translations_dir
-    from .native import bridge_registered, ocr_summary
+    from .native import DATA_DIR, bridge_registered, ocr_summary
     from .runtime import FROZEN, resources
     from .yomitan import listening
     settings = Settings.load()
@@ -50,7 +50,7 @@ def report() -> str:
         f"Interface language: {current_language()} (setting: {settings.language or 'system'}); "
         f"Qt translations: {_short(qt_dir) if qt_dir else 'missing'}",
         f"App files: {_short(resources())}",
-        f"Settings: {_short(CONFIG_DIR)}; log: {_short(LOG_DIR)}",
+        f"Settings: {_short(CONFIG_DIR)}; dictionaries: {_short(DATA_DIR)}; log: {_short(LOG_DIR)}",
         f"OCR: {ocr_summary()}; engine setting: {settings.engine}",
         f"Yomitan: API {'answers' if listening(settings.yomitan_url) else 'does not answer'}; "
         f"bridge registered for: {browsers}",

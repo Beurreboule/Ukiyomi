@@ -88,7 +88,10 @@ check has a button to that page, and tells you when it is missing).
    **Check again**.
 6. Continue with **[First steps](#first-steps)** below.
 
-To uninstall: Windows **Settings › Apps**, find **Ukiyomi** in the list, then **Uninstall**.
+To uninstall: Windows **Settings › Apps**, find **Ukiyomi** in the list, then **Uninstall**. Your settings and
+imported dictionaries are kept for a later reinstall; to remove them too, delete the folders `%APPDATA%\Ukiyomi`
+and `%LOCALAPPDATA%\Ukiyomi` (paste each path into File Explorer's address bar), and `%USERPROFILE%\.config\oneocr`
+(the copy of the Snipping Tool's text recognition).
 
 ## Installation on macOS
 
@@ -316,8 +319,8 @@ statistics and never checks anything online by itself. The only thing that can b
 word's writing and reading, to JapanesePod101, to fetch its pronunciation, and only if you turn it on: the ▶
 button (**Settings › Card**) sends the word when you click it, the Anki pronunciation (**Settings › Anki**) when
 you add a card. Both are off by default. Ukiyomi's bridge to Yomitan only answers programs of your own computer,
-never web pages. Settings are in `%APPDATA%\Ukiyomi`, the log in `%LOCALAPPDATA%\Ukiyomi\logs` (on a Mac:
-`~/Library/Application Support/Ukiyomi`).
+never web pages. Settings are in `%APPDATA%\Ukiyomi`, imported dictionaries and the log in
+`%LOCALAPPDATA%\Ukiyomi` (on a Mac, everything is in `~/Library/Application Support/Ukiyomi`).
 
 ## Reporting a problem
 

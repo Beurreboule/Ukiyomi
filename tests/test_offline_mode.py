@@ -2,6 +2,8 @@
 built-in dictionary, installation check, Dictionary tab of the settings."""
 from __future__ import annotations
 
+import sys
+
 import pytest
 from test_anki_model import FakeAnki, block_of
 from test_dictionary import FREQ, FRENCH, KANJI, TERMS, make_zip
@@ -151,3 +153,29 @@ def test_app_switches_source_and_forgets_results(local, monkeypatch):
     assert not app.cache and not app.kanji_cache and not app.seen_dictionaries
     assert app._yomitan_down_until == 0.0 and app.links["yomitan"] is None
     assert app._known_dictionaries() == ["Jitendex.org", "JMdict (French)"]
+
+
+def test_dictionaries_move_out_of_the_settings_folder_once(tmp_path):
+    from ukiyomi.dictionary.local import moved_database
+    old, new = tmp_path / "Roaming" / "dictionaries.sqlite", tmp_path / "Local" / "dictionaries.sqlite"
+    d = LocalDictionary(old)
+    d.store.import_zip(make_zip(tmp_path / "j.zip", "Jitendex.org [2026-01-01]", TERMS))
+    d.store.close()
+    assert moved_database(old, new) == new and new.is_file()
+    assert not list(old.parent.iterdir())                         # nothing left behind, write-ahead log included
+    moved = LocalDictionary(new)
+    assert [i.title for i in moved.dictionaries()] == ["Jitendex.org [2026-01-01]"]
+    moved.store.close()
+    assert moved_database(old, new) == new                        # done once: nothing more to move
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows refuses to move an open file")
+def test_dictionaries_in_use_stay_where_they_are(tmp_path):
+    from ukiyomi.dictionary.local import moved_database
+    old, new = tmp_path / "Roaming" / "dictionaries.sqlite", tmp_path / "Local" / "dictionaries.sqlite"
+    d = LocalDictionary(old)
+    d.store.import_zip(make_zip(tmp_path / "j.zip", "Jitendex.org [2026-01-01]", TERMS))
+    try:
+        assert moved_database(old, new) == old and old.is_file() and not new.exists()   # moved at a later start
+    finally:
+        d.store.close()

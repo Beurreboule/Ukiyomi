@@ -60,6 +60,7 @@ API = {
     "ensure_identity": "notify",      # start menu entry and app identity; True if just created
     # system.py: folders, language, keyboard layout, start with the system, screen scaling
     "CONFIG_DIR": "system",           # settings folder
+    "DATA_DIR": "system",             # big local data: imported dictionaries (on Windows, not roamed)
     "LOG_DIR": "system",              # log folder
     "system_language": "system",      # interface language of the system: "fr", "en"…
     "physical_key": "system",         # letter at the place of this QWERTY letter on the user's keyboard
