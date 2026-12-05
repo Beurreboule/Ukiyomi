@@ -36,7 +36,7 @@ def test_installed_app_runs_its_own_executables(tmp_path, monkeypatch):
 
 
 def test_installed_bridge_manifest_points_to_the_bridge_executable(tmp_path, monkeypatch):
-    pytest.importorskip("winreg")  # Windows uniquement
+    pytest.importorskip("winreg")  # Windows only
     from ukiyomi import bridge
     from ukiyomi.native.windows import browsers
     monkeypatch.setattr(runtime, "FROZEN", True)

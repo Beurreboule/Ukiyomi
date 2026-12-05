@@ -40,7 +40,7 @@ class OcrEngine(Protocol):
     def recognize(self, image: Image.Image) -> list[RawLine]: ...
 
 
-# ---------------------------------------------------------------- owocr (secours)
+# ---------------------------------------------------------------- owocr (fallback)
 _OWOCR = {
     "screenai": lambda ocr: ocr.ChromeScreenAI(),
     "ndlocrlite": lambda ocr: ocr.NDLOCRLite(),
@@ -129,4 +129,4 @@ def get_engine(name: str = "oneocr") -> OcrEngine:
         return natives[name]()
     if name in _OWOCR:
         return OwocrEngine(name)
-    raise ValueError(f"Moteur inconnu : {name} (choix : {', '.join(engine_names())})")
+    raise ValueError(f"Unknown engine: {name} (choices: {', '.join(engine_names())})")

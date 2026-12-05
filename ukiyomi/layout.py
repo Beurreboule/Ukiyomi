@@ -19,7 +19,7 @@ SENTENCE_MAX_GAP = 2.0      # a sentence still goes from a paragraph to the next
 OPENERS, CLOSING = "「『（(〔", "」』）)〕"
 
 
-# ------------------------------------------------------------------ lignes
+# ------------------------------------------------------------------ lines
 def _guess_vertical(box: Box, words: list[RawWord], text: str) -> Optional[bool]:
     pts = [box.to_local(w.box.cx, w.box.cy) for w in words if w.text.strip()]
     if len(pts) >= 2:
@@ -252,7 +252,7 @@ def mark_furigana(lines: list[Line]) -> None:
             f.is_furigana, f.base = True, best[1]
 
 
-# ------------------------------------------------------------------ blocs
+# ------------------------------------------------------------------ blocks
 def _joins(a: Line, b: Line, vertical: bool, max_gap: float = JOIN_MAX_GAP) -> bool:
     """True if b continues a (or the other way round) in the same paragraph."""
     sa, sb = a.size, b.size

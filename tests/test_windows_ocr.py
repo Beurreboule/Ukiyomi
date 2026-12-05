@@ -2,7 +2,7 @@
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
-pytest.importorskip("winreg")                                              # Windows uniquement
+pytest.importorskip("winreg")                                              # Windows only
 from ukiyomi.engines import OcrError, open_engine                          # noqa: E402
 from ukiyomi.native.windows import ocr as engines                          # noqa: E402
 from ukiyomi.native.windows.ocr import windows_ocr_available                # noqa: E402
@@ -11,7 +11,7 @@ from ukiyomi.layout import build_page                                         # 
 FONT = "C:/Windows/Fonts/YuGothM.ttc"
 
 
-@pytest.mark.skipif(not windows_ocr_available(), reason="OCR japonais de Windows absent")
+@pytest.mark.skipif(not windows_ocr_available(), reason="Windows' Japanese OCR missing")
 def test_windows_ocr_reads_japanese_with_character_boxes():
     img = Image.new("RGB", (900, 200), "white")
     ImageDraw.Draw(img).text((40, 60), "日本語の勉強は楽しいです。", fill="black", font=ImageFont.truetype(FONT, 48))

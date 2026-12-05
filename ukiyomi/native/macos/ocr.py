@@ -802,14 +802,14 @@ class LiveTextEngine:
         try:
             bodies = self._ask_bodies(image, gray, lines)          # read by Live Text while Vision reads the holes
         except OcrError:
-            log.warning("kanji relus sans furigana : échec", exc_info=True)
+            log.warning("reading the kanji again without furigana failed", exc_info=True)
         holes = sorted(holes[:_MAX_READS], key=lambda x: (x[0], -x[1].at))   # last first: `at` stays true
         reads = self._read_holes(image, [h for _k, h in holes])
         if bodies is not None:
             try:
                 self._swap_bodies(bodies, gray, lines)            # same characters: the holes' places stay true
             except OcrError:
-                log.warning("kanji relus sans furigana : échec", exc_info=True)
+                log.warning("reading the kanji again without furigana failed", exc_info=True)
         for (k, hole), read in zip(holes, reads):
             words = _fill(lines[k].words, hole, read)
             if words is not lines[k].words:

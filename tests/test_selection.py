@@ -29,7 +29,7 @@ def test_selection_follows_reading_order_across_lines_and_blocks():
     a = pos_of(page, page.hit(*at(0, 2)))
     sel = Selection(page, a, a)
     assert sel.move(a) is False and not sel.active                        # not moved yet
-    assert sel.move(pos_of(page, page.hit(*at(1, 3)))) is True            # devient visible
+    assert sel.move(pos_of(page, page.hit(*at(1, 3)))) is True            # becomes visible
     assert sel.text() == "を出たところで、女の子と"                           # one sentence, without a line break
     sel.move(None)                                                          # between two lines: unchanged
     assert sel.text() == "を出たところで、女の子と"
@@ -114,7 +114,7 @@ def test_alt_still_held_from_the_read_shortcut_is_ignored(app):
     assert step(app, 0, 7) is False and app.sel is None
     step(app, 0, 7, alt=False)
     assert app.copied == []
-    step(app, 0, 0)                                         # appui suivant : normal
+    step(app, 0, 0)                                         # next press: normal
     step(app, 0, 3)
     step(app, 0, 3, alt=False)
     assert app.copied == ["教室を出"]

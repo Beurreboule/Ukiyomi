@@ -9,7 +9,7 @@ class Recorder:
         self.tasks = []
 
     def submit(self, fn, *args):
-        self.tasks.append(getattr(fn, "__name__", "tâche"))
+        self.tasks.append(getattr(fn, "__name__", "task"))
 
 
 class ClosedAnki:
@@ -39,6 +39,6 @@ def test_closed_anki_is_not_asked_again_for_every_word():
     app._probe_task(app.shown)
     app._probe_task(app.shown)                       # next word, a few seconds later
     assert app.adder.asked == 1 and got == ["absent"]
-    app._anki_down_until = 0.0                       # 30 s plus tard : nouvel essai
+    app._anki_down_until = 0.0                       # 30 s later: new attempt
     app._probe_task(app.shown)
     assert app.adder.asked == 2

@@ -33,7 +33,7 @@ def read_ico(data: bytes) -> dict[int, bytes]:
     """PNG images of an .ico written by ico_bytes(), per size."""
     _, kind, count = struct.unpack_from("<HHH", data, 0)
     if kind != 1:
-        raise ValueError("pas un fichier .ico")
+        raise ValueError("not an .ico file")
     out = {}
     for i in range(count):
         w, _, _, _, _, _, length, offset = struct.unpack_from("<BBBBHHII", data, 6 + 16 * i)

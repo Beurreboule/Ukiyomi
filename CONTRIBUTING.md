@@ -92,7 +92,7 @@ mouse with a Quartz event tap (Accessibility permission, off by default). On a M
 (VisionKit, vertical text included), with the Vision framework as a fallback; `tests/test_macos.py` covers that
 folder.
 
-Code comments are mostly in French (the project started that way); new code and comments in English are welcome.
+Code, comments, log messages and the command line are in English; only the interface is translated (see below).
 
 ## Translations
 

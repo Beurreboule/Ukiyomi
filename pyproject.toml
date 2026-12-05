@@ -1,23 +1,23 @@
 [build-system]
-requires = ["setuptools>=77"]   # licence au format SPDX
+requires = ["setuptools>=77"]   # license given as an SPDX expression
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "ukiyomi"
 version = "1.0.0"
-description = "OCR de l'écran à la demande, survol du texte japonais et recherche via Yomitan"
+description = "Read Japanese anywhere on your screen with a hover dictionary and one-key Anki cards"
 requires-python = ">=3.11"
-license = "GPL-3.0-or-later"   # texte complet : LICENSE ; composants tiers : THIRD_PARTY.md
+license = "GPL-3.0-or-later"   # full text: LICENSE; third-party components: THIRD_PARTY.md
 dependencies = [
     "pillow>=10",
     "numpy",
-    "mss>=10; sys_platform == 'win32'",   # capture d'écran (le Mac capture par Quartz, en Retina)
+    "mss>=10; sys_platform == 'win32'",   # screen capture (the Mac captures through Quartz, in Retina)
     "PySide6-Essentials>=6.8",
     "oneocr>=1.0.12; sys_platform == 'win32'",
-    # notifications Windows au nom d'Ukiyomi (sinon : bulles de l'icône, au nom de « Python »)
+    # Windows notifications in Ukiyomi's name (otherwise: icon balloons, in the name of "Python")
     "winrt-Windows.UI.Notifications>=3; sys_platform == 'win32'",
     "winrt-Windows.Data.Xml.Dom>=3; sys_platform == 'win32'",
-    # OCR intégré à Windows : secours quand l'Outil Capture (OneOCR) manque
+    # Windows' built-in OCR: fallback when the Snipping Tool (OneOCR) is missing, and the engine of Windows 10
     "winrt-Windows.Media.Ocr>=3; sys_platform == 'win32'",
     "winrt-Windows.Graphics.Imaging>=3; sys_platform == 'win32'",
     "winrt-Windows.Globalization>=3; sys_platform == 'win32'",
@@ -28,20 +28,24 @@ dependencies = [
     "pyobjc-framework-Cocoa>=10; sys_platform == 'darwin'",
 ]
 
+[project.urls]
+Homepage = "https://github.com/JosiolaMenace/Ukiyomi"
+Issues = "https://github.com/JosiolaMenace/Ukiyomi/issues"
+
 [project.optional-dependencies]
 dev = ["pytest>=8"]
-# Construction de Ukiyomi.exe (packaging/build.ps1)
+# Building Ukiyomi.exe / Ukiyomi.app (packaging/build.ps1, packaging/build_mac.sh)
 build = ["pyinstaller>=6"]
-# Autres moteurs OCR, pour le banc d'essai (bench/run_bench.py) : plusieurs Go (PyTorch…).
-# pip install -e ".[bench]"
-bench = ["owocr[screenai,ndlocrlite,meikiocr]>=1.26"]
+# Other OCR engines through owocr, to compare them from the command line
+# (python -m ukiyomi ocr IMAGE --engine screenai): several GB (PyTorch…). pip install -e ".[owocr]"
+owocr = ["owocr[screenai,ndlocrlite,meikiocr]>=1.26"]
 
 [tool.setuptools.packages.find]
-include = ["ukiyomi*"]   # ukiyomi et tous ses sous-paquets : dictionary/, native/, native/windows/, native/macos/
+include = ["ukiyomi*"]   # ukiyomi and all its subpackages: dictionary/, native/, native/windows/, native/macos/
 
 [tool.setuptools.package-data]
-ukiyomi = ["locale/*.po"]   # traductions de l'interface
-"ukiyomi.dictionary" = ["ja_transforms.json"]   # règles de désinflexion (mode hors ligne)
+ukiyomi = ["locale/*.po"]   # interface translations
+"ukiyomi.dictionary" = ["ja_transforms.json"]   # deinflection rules (offline mode)
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

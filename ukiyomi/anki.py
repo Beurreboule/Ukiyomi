@@ -74,7 +74,7 @@ class AnkiClient:
         except AnkiError as e:
             if "unsupported" not in str(e).lower():
                 raise
-            return bool((self.invoke("canAddNotes", notes=[note]) or [False])[0])  # ancien AnkiConnect
+            return bool((self.invoke("canAddNotes", notes=[note]) or [False])[0])  # older AnkiConnect
         if detail.get("canAdd"):
             return True
         error = str(detail.get("error") or "")
@@ -272,7 +272,7 @@ class KnownWords:
         self.words: dict[str, str] = {}      # written form -> note type it appears in
         self.readings: dict[str, str] = {}   # reading (kana) -> note type
         self.word_ids: dict[str, list[int]] = {}     # written form -> notes that contain it
-        self.reading_ids: dict[str, list[int]] = {}  # lecture -> notes
+        self.reading_ids: dict[str, list[int]] = {}  # reading -> notes
         self.notes = 0
         self.loaded = False
         self.last_try = 0.0
@@ -607,7 +607,7 @@ class AnkiAdder:
                 if not audio:
                     raise
                 # Anki's question declined or left unanswered: the note stays as it is, without audio
-                log.warning("champ Audio non ajouté au type de note : %s", e)
+                log.warning("Audio field not added to the note type: %s", e)
                 self._audio_refused = True
                 self._tell(tr("Anki did not add the Audio field to the Ukiyomi note type: cards are added without "
                               "audio. Turn the audio option off and on again to retry."))

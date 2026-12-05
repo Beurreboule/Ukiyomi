@@ -86,7 +86,7 @@ class LocalDictionary:
             raise LocalDictionaryError(tr("No dictionary is imported yet: import one in the settings "
                                           "(a Yomitan .zip file, such as Jitendex)."))
 
-    # ------------------------------------------------------------ mots
+    # ------------------------------------------------------------ words
     def term_entries(self, text: str) -> list[dict]:
         self._check()
         try:

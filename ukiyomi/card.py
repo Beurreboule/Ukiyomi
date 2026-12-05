@@ -19,9 +19,9 @@ from .kanji import is_own_kanji, section_html
 from .yomitan import Example, Sense, extract_senses, frequency_rank, inflection_rules, word_tags
 
 MAX_SENSES = 3          # English meanings shown
-MAX_GLOSSES = 3         # traductions par sens
+MAX_GLOSSES = 3         # translations per sense
 MAX_SECOND = 3          # translations in the second language
-MAX_ALTERNATIVES = 2    # autres mots possibles
+MAX_ALTERNATIVES = 2    # other possible words
 CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩"
 # Language of a dictionary from its name ("JMdict (French)"): automatic choice of the second language
 # (the interface's) and label of its line on the card ("FR")
@@ -90,9 +90,9 @@ def short_dict(name: str) -> str:
 
 def rank_color(rank: int) -> str:
     if rank <= 5000:
-        return "#2E7D32"   # courant
+        return "#2E7D32"   # common
     if rank <= 20000:
-        return "#9A6B00"   # moins courant
+        return "#9A6B00"   # less common
     return "#5A5A5A"       # rare
 
 
@@ -285,7 +285,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
     if kanji:  # readings of the word's kanji (opened by a click on a kanji)
         parts.append(section_html(term, reading, kanji))
 
-    # 2. anglais
+    # 2. English
     rows = []
     for i, s in enumerate(main[:MAX_SENSES]):
         num = f"<span class='num'>{CIRCLED[i]}</span> " if len(main) > 1 else ""
@@ -294,7 +294,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
         rows.append(f"<div class='more'>+ {len(main) - MAX_SENSES} more</div>")
     parts.append("".join(rows))
 
-    # 3. exemple
+    # 3. example
     ex = first_example(main)
     if ex:
         en = f"<div class='exen'>{html.escape(ex.en)}</div>" if ex.en else ""
@@ -302,7 +302,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
                      "<td width='3' bgcolor='#4A78C2'></td><td width='8'></td>"
                      f"<td><div class='exjp'>{ex.jp_html}</div>{en}</td></tr></table>")
 
-    # 4. seconde langue
+    # 4. second language
     fr = []
     for s in backup:
         for g in s.glosses:
@@ -313,7 +313,7 @@ def card_html(entries: list[dict], jlpt: Optional[JlptIndex] = None,
         parts.append(f"<div class='fr' style='margin-top:7px;'><span class='lbl'>{html.escape(second_label)}"
                      f"&nbsp;&nbsp;</span>{html.escape(' · '.join(fr[:MAX_SECOND]))}{more}</div>")
 
-    # 5. autres mots possibles
+    # 5. other possible words
     alts: list[tuple[str, int]] = []
     for i, other in enumerate(entries[1:], 1):
         ohw = (other.get("headwords") or [{}])[0]

@@ -1,11 +1,11 @@
-# Listes de vocabulaire JLPT (N5 à N1)
+# JLPT vocabulary lists (N5 to N1)
 
-Fichiers `n1.csv` … `n5.csv` (colonnes `jmdict_seq,kana,kanji,waller_definition`), téléchargés le 2026-11-14 depuis
+Files `n1.csv` … `n5.csv` (columns `jmdict_seq,kana,kanji,waller_definition`), downloaded on 2026-11-14 from
 <https://github.com/stephenmk/yomitan-jlpt-vocab/tree/main/original_data>.
 
-- Données d'origine : listes de Jonathan Waller, <http://www.tanos.co.uk/jlpt/> (licence Creative Commons BY).
-- Mise en forme et numéros JMdict : projet yomitan-jlpt-vocab de stephenmk, licence CC BY-SA 4.0.
+- Original data: Jonathan Waller's lists, <http://www.tanos.co.uk/jlpt/> (Creative Commons BY license).
+- Formatting and JMdict numbers: the yomitan-jlpt-vocab project by stephenmk, CC BY-SA 4.0 license.
 
-Il n'existe pas de liste officielle : depuis la réforme de 2010, les organisateurs du JLPT ne publient plus de
-listes de vocabulaire. Ces listes reprennent les anciennes listes officielles (4 niveaux) réparties sur N5–N1 :
-le niveau affiché est donc une estimation largement utilisée, pas une donnée officielle.
+There is no official list: since the 2010 reform, the JLPT organizers no longer publish vocabulary lists. These
+lists take the former official lists (4 levels) and spread them over N5–N1: the level shown is therefore a widely
+used estimate, not official data.

@@ -72,7 +72,7 @@ def main(languages: list[str]) -> int:
     for path in paths:
         old = read_po(path) if path.exists() else {}
         total, missing = write_po(path, texts, old)
-        print(f"{path.name} : {total} textes, {missing} sans traduction")
+        print(f"{path.name}: {total} texts, {missing} without translation")
     return 0
 
 

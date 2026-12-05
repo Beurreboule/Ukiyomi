@@ -61,7 +61,7 @@ def download(term: str, reading: str, timeout: float = 6.0, opener=None) -> tupl
         with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
             data = r.read(MAX_BYTES + 1)
     except (urllib.error.URLError, TimeoutError, ConnectionError, OSError, ValueError) as e:
-        log.warning("audio du mot indisponible (%s) : %s", SOURCE_NAME, e)
+        log.warning("word audio unavailable (%s): %s", SOURCE_NAME, e)
         return UNREACHABLE, None
     if not data or len(data) > MAX_BYTES or hashlib.md5(data).hexdigest() == JPOD_MISSING_MD5:
         return MISSING, None

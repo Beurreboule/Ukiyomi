@@ -10,7 +10,7 @@ from ukiyomi.native.windows.input import IS_WINDOWS, MOD_ALT, MOD_CONTROL, parse
 from ukiyomi.yomitan import extract_senses
 
 
-# ------------------------------------------------------------------ raccourcis
+# ------------------------------------------------------------------ shortcuts
 def test_parse_hotkey():
     assert parse_hotkey("alt+s") == (MOD_ALT, ord("S"))
     assert parse_hotkey("Ctrl + Alt + F12") == (MOD_CONTROL | MOD_ALT, 0x7B)
@@ -127,14 +127,14 @@ def _frame(text_color=0, clock="12:00", shift=0):
 
 
 def test_change_detector_ignores_small_changes_but_sees_new_text():
-    regions = [(50, 290, 700, 340), (735, 5, 790, 25)]  # dialogue + horloge
+    regions = [(50, 290, 700, 340), (735, 5, 790, 25)]  # dialogue + clock
     det = ChangeDetector(_frame(), regions)
-    assert not det.changed(_frame())                       # identique
-    assert not det.changed(_frame(clock="12:01"))          # seule l'horloge change
+    assert not det.changed(_frame())                       # identical
+    assert not det.changed(_frame(clock="12:01"))          # only the clock changes
     assert det.changed(_frame(shift=40))                   # the text moved (scrolling / new line of dialogue)
 
 
-# ------------------------------------------------------------------ calque
+# ------------------------------------------------------------------ overlay
 def test_place_popup_and_runs():
     from PySide6.QtCore import QPointF, QRectF, QSizeF
 
@@ -174,7 +174,7 @@ def test_overlay_renders_highlight_and_popup():
     assert hl.red() > 200 and hl.blue() < 230
     popup = img.pixelColor(400, 140)         # in the card (below the word): dark background
     assert popup.red() < 80
-    assert img.pixelColor(700, 500) == QColor("white")  # ailleurs : transparent
+    assert img.pixelColor(700, 500) == QColor("white")  # elsewhere: transparent
 
 
 def test_card_popup_is_selectable_and_plus_link_emits():
@@ -211,7 +211,7 @@ def test_popup_goes_above_when_unfolded_kanji_would_not_fit_below():
 
     from ukiyomi.overlay import place_popup
     area, word = QRectF(0, 0, 1000, 800), QRectF(100, 500, 60, 30)
-    assert place_popup(word, QSizeF(300, 200), area, vertical=False).y() == 538            # tient : dessous
+    assert place_popup(word, QSizeF(300, 200), area, vertical=False).y() == 538            # fits: below
     above = place_popup(word, QSizeF(300, 200), area, vertical=False, room=300)            # 538 + 300 > 800
     assert above.y() == 500 - 8 - 200
     grown = place_popup(word, QSizeF(300, 300), area, vertical=False, room=300)            # unfolded: upwards

@@ -115,7 +115,7 @@ def test_ready_notification_only_when_wanted():
         app.shutdown = lambda: None
         app.start()
         assert bool(notes) == wanted
-        app._register_hotkeys = lambda: ["Alt+S"]                                  # raccourci pris : toujours dit
+        app._register_hotkeys = lambda: ["Alt+S"]                                  # shortcut taken: always said
         notes.clear()
         app.start()
         assert notes and notes[0][1] is True

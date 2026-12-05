@@ -8,8 +8,8 @@ from ukiyomi import diagnose
 def test_report_lists_the_installation_without_personal_data(monkeypatch, tmp_path):
     monkeypatch.setenv("LOCALAPPDATA", r"C:\Users\Someone\AppData\Local")
     assert diagnose._short(r"C:\Users\Someone\AppData\Local\Ukiyomi\logs") == r"%LOCALAPPDATA%\Ukiyomi\logs"
-    line = r"INFO carte Anki ajoutée : 削除 (Japanese::Vocab) C:\Users\Someone\AppData\Local\x"
-    assert diagnose._redact(line) == r"INFO carte Anki ajoutée : … (Japanese::Vocab) %LOCALAPPDATA%\x"
+    line = r"INFO Anki card added: 削除 (Japanese::Vocab) C:\Users\Someone\AppData\Local\x"
+    assert diagnose._redact(line) == r"INFO Anki card added: … (Japanese::Vocab) %LOCALAPPDATA%\x"
     text = diagnose.report()
     ocr = "OCR: OneOCR" if sys.platform == "win32" else "OCR: Live Text"
     for needed in ("Ukiyomi ", "Interface language:", ocr, "Yomitan: API", "Anki: AnkiConnect"):

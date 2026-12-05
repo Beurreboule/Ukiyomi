@@ -23,7 +23,7 @@ def test_listening_answers_fast_whether_the_port_is_open_or_closed():
     t0 = time.perf_counter()
     assert not listening(f"http://127.0.0.1:{port}")            # nobody there any more: refused…
     assert time.perf_counter() - t0 < 1.0                        # … without Windows' ~2 s
-    assert not listening("pas une adresse")
+    assert not listening("not an address")
 
 
 class Service:
@@ -89,7 +89,7 @@ def test_settings_lists_without_asking_closed_programs(up):
     if up:
         assert (formats, decks, dictionaries) == (["Ukiyomi"], ["Japanese"], ["Jitendex", "JMdict"])
     else:
-        assert (formats, decks, dictionaries) == ([], [], ["Jitendex"])     # listes vides, comme avant…
+        assert (formats, decks, dictionaries) == ([], [], ["Jitendex"])     # empty lists, as before…
         assert anki.asked == yomitan.asked == []                            # … without asking anything
 
 
@@ -112,7 +112,7 @@ def test_settings_window_does_not_block_ukiyomi_and_keeps_what_changed_meanwhile
     assert not app.hotkeys.on & {HK_READ, HK_REGION}
     app._on_focus_changed(dlg.read_key, dlg.mode)                         # field left: active again
     assert {HK_READ, HK_REGION} <= app.hotkeys.on
-    app.s.region = [10, 20, 300, 200]                                     # zone fixe choisie entre-temps
+    app.s.region = [10, 20, 300, 200]                                     # fixed area chosen meanwhile
     dlg.mode.setCurrentIndex(dlg.mode.findData("screen"))
     dlg.card_scale.setCurrentIndex(dlg.card_scale.findData(130))
     dlg.card_theme.setCurrentIndex(dlg.card_theme.findData("light"))

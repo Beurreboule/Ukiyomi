@@ -22,8 +22,8 @@ def test_choose_capture_rect():
     assert choose_capture_rect("window", MONITOR, (100, 100, 800, 600), None) == (100, 100, 800, 600)
     # maximized window spilling over the screen (shadows): limited to the screen
     assert choose_capture_rect("window", MONITOR, (-8, -8, 2576, 1456), None) == MONITOR
-    assert choose_capture_rect("window", MONITOR, (10, 10, 50, 30), None) == MONITOR   # trop petite
-    assert choose_capture_rect("window", MONITOR, None, None) == MONITOR                # bureau
+    assert choose_capture_rect("window", MONITOR, (10, 10, 50, 30), None) == MONITOR   # too small
+    assert choose_capture_rect("window", MONITOR, None, None) == MONITOR                # desktop
     assert choose_capture_rect("region", MONITOR, None, (100, 1000, 1500, 300)) == (100, 1000, 1500, 300)
     assert choose_capture_rect("region", MONITOR, None, None) == MONITOR                 # not chosen yet
 
@@ -33,7 +33,7 @@ def test_settings_roundtrip_and_sanitizing(tmp_path):
     s = Settings(hotkey="ctrl+alt+s", capture_mode="region", region=[1, 2, 300, 400], lookup_key="ctrl")
     s.save(path)
     assert Settings.load(path) == s
-    path.write_text(json.dumps({"capture_mode": "nimporte", "lookup_key": "hyper", "inconnu": 1}), encoding="utf-8")
+    path.write_text(json.dumps({"capture_mode": "nonsense", "lookup_key": "hyper", "unknown": 1}), encoding="utf-8")
     loaded = Settings.load(path)
     assert loaded.capture_mode == "window" and loaded.lookup_key == "none"           # default: simple hover
     assert Settings.load(tmp_path / "absent.json") == Settings()

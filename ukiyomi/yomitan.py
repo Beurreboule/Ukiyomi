@@ -129,13 +129,13 @@ def flatten(node: Any) -> str:
 @dataclass
 class Example:
     jp_html: str   # Japanese sentence (escaped HTML), keyword wrapped in <span class='kw'>
-    en: str        # traduction
+    en: str        # translation
 
 
 @dataclass
 class Sense:
     tags: list[str] = field(default_factory=list)      # e.g. "1-dan", "transitive"
-    glosses: list[str] = field(default_factory=list)   # traductions
+    glosses: list[str] = field(default_factory=list)   # translations
     examples: list[Example] = field(default_factory=list)
     codes: list[str] = field(default_factory=list)     # JMdict codes of the tags (e.g. "v1", "uk")
 

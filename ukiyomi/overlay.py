@@ -41,7 +41,7 @@ POPUP_TEXT = QColor(236, 236, 236)
 # background, border and text of the card depending on the theme ("Card theme" setting)
 POPUP_THEMES = {"dark": (POPUP_BG, POPUP_EDGE, POPUP_TEXT),
                 "light": (QColor(250, 250, 247, 248), QColor(0, 0, 0, 55), QColor(30, 30, 30))}
-BANNER_BG = QColor(26, 26, 32, 225)        # messages : pastille sombre, sobre
+BANNER_BG = QColor(26, 26, 32, 225)        # messages: plain dark pill
 BANNER_TEXT = QColor(236, 236, 236)
 BANNER_WARN = QColor(255, 170, 0, 210)     # error: only an amber edge
 BANNER_TOP = 12                            # below the top of the usable area of the screen (Mac menu bar…)
@@ -87,7 +87,7 @@ def card_icon(name: str, size: int, ratio: float = 1.0, theme: str = "dark") -> 
         p.setPen(QPen(color, 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPolyline(QPolygonF([QPointF(6.0, 11.5), QPointF(9.5, 15.0), QPointF(16.0, 7.5)]))
-    elif name == "busy":  # … : trois points
+    elif name == "busy":  # …: three dots
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(color)
         for x in (6.5, 11.0, 15.5):
@@ -161,7 +161,7 @@ class CardPopup(QWidget):
                          | Qt.WindowType.Tool)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac : visible, Ukiyomi jamais actif
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac: visible, Ukiyomi never active
         self.exclude_capture = exclude_capture
         self.excluded = False
         self.html: Optional[str] = None
@@ -285,7 +285,7 @@ class PointerWindow(QWidget):
         super().__init__(None, flags)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac : visible, Ukiyomi jamais actif
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac: visible, Ukiyomi never active
         self.exclude_capture = exclude_capture
         self.resize(14 + 2 * self.MARGIN, 22 + 2 * self.MARGIN)
 
@@ -316,7 +316,7 @@ class Overlay(QWidget):
         super().__init__(None, flags)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac : visible, Ukiyomi jamais actif
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)   # Mac: visible, Ukiyomi never active
         self.exclude_capture = exclude_capture
         self.excluded = False          # true if Windows did exclude the overlay from captures
         self.show_boxes = False        # debugging: draws all the OCR boxes
@@ -466,7 +466,7 @@ class Overlay(QWidget):
         self._banner = None
         self.update()
 
-    # ------------------------------------------------------------ dessin
+    # ------------------------------------------------------------ drawing
     def popup_zone(self, margin: float = 6.0) -> Optional[tuple[int, int, int, int]]:
         """The displayed card in physical screen pixels (left, top, width, height), slightly enlarged."""
         r = self.popup_rect()

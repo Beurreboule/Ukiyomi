@@ -158,7 +158,7 @@ def main(argv=None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["bridge"]:   # standard output is the channel to the browser: nothing else goes there
         cmd_bridge(None)
-    if sys.stdout is not None:  # absent sous pythonw
+    if sys.stdout is not None:  # None under pythonw
         sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(prog="ukiyomi", description="Japanese screen OCR + Yomitan")
     sub = p.add_subparsers(dest="cmd", required=True)

@@ -173,7 +173,7 @@ def test_duplicate_is_refused_before_downloading_anything(monkeypatch):
 
 
 @pytest.mark.skipif(os.environ.get("UKIYOMI_LIVE_NET") != "1",
-                    reason="interroge JapanesePod101 : UKIYOMI_LIVE_NET=1 pour le lancer")
+                    reason="queries JapanesePod101: set UKIYOMI_LIVE_NET=1 to run it")
 def test_live_japanesepod101_has_common_words_and_reports_missing_ones():
     mp3 = audio.fetch_word_audio("猫", "ねこ")
     assert mp3[:3] == b"ID3" or (mp3[0] == 0xFF and mp3[1] & 0xE0 == 0xE0)    # MP3 header or frame

@@ -37,7 +37,7 @@ def test_notify_falls_back_to_the_tray_bubble():
     assert not shown                                      # Windows notification sent: no balloon
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="raccourci Windows")
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows shortcut")
 def test_start_menu_shortcut_is_written_once_with_the_app_id(tmp_path):
     import subprocess
     root, lnk, stamp = tmp_path / "projet", tmp_path / "menu" / "Ukiyomi.lnk", tmp_path / "raccourci.json"

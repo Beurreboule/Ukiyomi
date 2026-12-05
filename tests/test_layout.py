@@ -31,7 +31,7 @@ def test_box_from_quad_and_contains_rotated():
     assert n.contains(0, 45) and not n.contains(45, 0)
 
 
-# ------------------------------------------------------------------ lignes
+# ------------------------------------------------------------------ lines
 def test_multichar_word_is_split_and_spaces_kept():
     raw = RawLine("ab cd", Box(60, 10, 120, 20), [
         RawWord("ab", Box(20, 10, 40, 20)), RawWord("cd", Box(100, 10, 40, 20))])
@@ -96,12 +96,12 @@ def test_latin_lines_get_a_space_between_them():
     assert page.blocks[0].text == "in addition"
 
 
-# ------------------------------------------------------------------ survol
+# ------------------------------------------------------------------ hover
 def test_hit_returns_offset_in_block_across_lines():
     page = build_page([hline("日本はロボッ", 100, 100, 40), hline("トの国", 100, 150, 40)], 800, 600)
     hit = page.hit(100 + 3.5 * 40, 120)  # on "ロ"
     assert hit.char.text == "ロ" and hit.text(5) == "ロボットの"
-    assert page.hit(100 + 0.2 * 40, 170).char.text == "ト"   # 2e ligne
+    assert page.hit(100 + 0.2 * 40, 170).char.text == "ト"   # 2nd line
     assert page.hit(700, 500) is None
 
 

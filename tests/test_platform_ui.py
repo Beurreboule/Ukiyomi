@@ -17,6 +17,6 @@ def test_mac_shortcuts_use_symbols_in_apple_order():
     assert key_label("ctrl+alt+f1", mac=True) == "⌥⌘F1"             # ctrl: Command (Qt names)
     assert key_label("win+shift+q", mac=True) == "⌃⇧Q"              # win / meta: Control
     assert key_label("esc", mac=True) == "Échap" and key_label("q", mac=True) == "Q"
-    assert key_label("shift", mac=True) == "⇧ Maj"                   # touche tenue seule : son nom
+    assert key_label("shift", mac=True) == "⇧ Maj"                   # key held alone: its name
     assert key_label("ctrl", mac=True) == "⌘ Commande" and key_label("alt", mac=True) == "⌥ Option"
     assert modifier_label("alt", mac=True) == "⌥ Option"

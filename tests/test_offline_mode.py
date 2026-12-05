@@ -79,7 +79,7 @@ def test_setup_check_shows_imported_dictionaries(local, tmp_path):
     assert row.state == OK and "4" in row.detail and "Jitendex" in row.detail
     row.actions[0][1]()
     assert imported == [1]
-    empty = LocalDictionary(tmp_path / "vide.sqlite")
+    empty = LocalDictionary(tmp_path / "empty.sqlite")
     row = dictionary_row(empty, lambda: None)
     assert row.state == BAD and len(row.actions) == 2   # import, find dictionaries
 
@@ -91,7 +91,7 @@ def test_setup_rows_and_first_run_in_offline_mode(local, tmp_path, monkeypatch):
     assert keys[1].key == "yomitan" and keys[1].title == "Dictionnaires"
     monkeypatch.setattr(native, "ocr_ready", lambda: True)
     assert not needs_setup(local)
-    assert needs_setup(LocalDictionary(tmp_path / "vide.sqlite"))
+    assert needs_setup(LocalDictionary(tmp_path / "empty.sqlite"))
 
 
 def test_settings_dictionary_tab_manages_the_list(local, monkeypatch):
@@ -107,7 +107,7 @@ def test_settings_dictionary_tab_manages_the_list(local, monkeypatch):
     titles = [dlg.dict_list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(dlg.dict_list.count())]
     assert titles == ["Jitendex.org [2026-01-01]", "JMdict (French)", "BCCWJ", "KANJIDIC"]
     dlg.dict_list.setCurrentRow(1)
-    dlg._move_dictionary(-1)                                      # JMdict (French) monte
+    dlg._move_dictionary(-1)                                      # JMdict (French) moves up
     assert [d.title for d in local.dictionaries()][:2] == ["JMdict (French)", "Jitendex.org [2026-01-01]"]
     assert dlg.dict_list.currentRow() == 0
     dlg.dict_list.item(0).setCheckState(Qt.CheckState.Unchecked)  # disabled

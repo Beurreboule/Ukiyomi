@@ -43,15 +43,15 @@ def parse_hotkey(spec: str) -> tuple[int, int]:
     """"alt+s" -> (MOD_ALT, VK_S). Raises ValueError if the combination is invalid."""
     parts = [p.strip().lower() for p in spec.split("+") if p.strip()]
     if not parts:
-        raise ValueError("raccourci vide")
+        raise ValueError("empty shortcut")
     *mods, key = parts
     mask = 0
     for m in mods:
         if m not in MODS:
-            raise ValueError(f"modificateur inconnu : {m}")
+            raise ValueError(f"unknown modifier: {m}")
         mask |= MODS[m]
     if key not in VK:
-        raise ValueError(f"touche inconnue : {key}")
+        raise ValueError(f"unknown key: {key}")
     return mask, VK[key]
 
 
@@ -191,7 +191,7 @@ class HotkeyThread(threading.Thread):
     """
 
     def __init__(self, callback: Callable[[int], None]) -> None:
-        super().__init__(name="raccourcis", daemon=True)
+        super().__init__(name="shortcuts", daemon=True)
         self.callback = callback
         self._tid = 0
         self._ready = threading.Event()
