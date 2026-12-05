@@ -49,7 +49,8 @@ select. If you can see it on your screen, you can look it up.
 ## What you need
 
 - **A computer with one of these systems:**
-  - **Windows 10 or 11** (64-bit): ready-made installer, nothing else to install.
+  - **Windows 10 or 11** (64-bit): ready-made installer, nothing else to install (on Windows 10, add the
+    Japanese language to Windows, see *Text recognition* below).
   - **macOS 13 Ventura or later**, on a Mac with an Apple chip (M1 or later): ready-made app, nothing else to
     install. On a Mac with an Intel processor, Ukiyomi is installed from its source code in a few Terminal
     commands (step by step below, no programming knowledge needed).
@@ -64,7 +65,10 @@ select. If you can see it on your screen, you can look it up.
 
 **Text recognition** comes with your system, nothing to download: on Windows 11, the one of the **Snipping Tool**
 (fast and very accurate; without it, Ukiyomi falls back to Windows' own text recognition, which makes more
-mistakes); on a Mac, **Live Text**.
+mistakes); on a Mac, **Live Text**. **On Windows 10**, the Snipping Tool cannot read text: Ukiyomi uses Windows'
+own text recognition, which needs the Japanese language. In Windows **Settings › Time & Language › Language**,
+click **Add a language**, choose **Japanese** and keep its **Optical character recognition** feature (the setup
+check has a button to that page, and tells you when it is missing).
 
 ## Installation on Windows
 
@@ -79,7 +83,9 @@ mistakes); on a Mac, **Live Text**.
 4. Ukiyomi's **lantern icon** appears next to the clock (if you don't see it, click the small **^** arrow next to
    the clock). The first time, the **Setup check** window opens by itself.
 5. In the setup check, look at the **Text recognition** line. If it shows ✗ or !, click **Copy the files** (or
-   **Get Snipping Tool** if it is missing, then **Check again**).
+   **Get Snipping Tool** if it is missing, then **Check again**). On Windows 10, the line asks for the Japanese
+   language instead: click **Language settings**, add Japanese (see [What you need](#what-you-need)), then
+   **Check again**.
 6. Continue with **[First steps](#first-steps)** below.
 
 To uninstall: Windows **Settings › Apps**, find **Ukiyomi** in the list, then **Uninstall**.

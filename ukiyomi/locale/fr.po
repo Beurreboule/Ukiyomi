@@ -19,23 +19,23 @@ msgstr "Paquet Anki introuvable : {deck} — choisissez le paquet dans Réglages
 msgid "Anki: {error}"
 msgstr "Anki : {error}"
 
-#: anki.py:580
+#: anki.py:581
 msgid "No Anki card model is set up in Yomitan."
 msgstr "Aucun modèle de carte Anki n'est configuré dans Yomitan."
 
-#: anki.py:611
+#: anki.py:612
 msgid "Anki did not add the Audio field to the Ukiyomi note type: cards are added without audio. Turn the audio option off and on again to retry."
 msgstr "Anki n'a pas ajouté le champ Audio au type de note Ukiyomi : les cartes sont ajoutées sans audio. Décochez puis recochez l'option audio pour réessayer."
 
-#: anki.py:628
+#: anki.py:629
 msgid "For the audio, Ukiyomi adds an Audio field to the Ukiyomi note type. Anki may ask you to confirm it (a full sync follows): answer in the Anki window."
 msgstr "Pour l'audio, Ukiyomi ajoute un champ Audio au type de note Ukiyomi. Anki peut vous demander de le confirmer (une synchronisation complète suivra) : répondez dans la fenêtre d'Anki."
 
-#: anki.py:729
+#: anki.py:731
 msgid "The built-in dictionary does not find this word."
 msgstr "Le dictionnaire intégré ne trouve pas ce mot."
 
-#: anki.py:730
+#: anki.py:732
 msgid "Yomitan does not find this word."
 msgstr "Yomitan ne trouve pas ce mot."
 
@@ -63,7 +63,7 @@ msgstr "✗ Aucun dictionnaire importé : voir les Réglages"
 msgid "Shortcut(s) already taken by another program: {keys}. Change them in Settings (lantern icon)."
 msgstr "Raccourci(s) déjà pris par un autre programme : {keys}. Changez-les dans Réglages (icône lanterne)."
 
-#: app.py:334 app.py:934 setup_check.py:111
+#: app.py:334 app.py:940 setup_check.py:111
 msgid "{key} + hover"
 msgstr "{key} + survol"
 
@@ -75,151 +75,151 @@ msgstr "survol"
 msgid "Ready. {read}: read ({mode}). {how}: look up. {close}: close."
 msgstr "Prêt. {read} : lire ({mode}). {how} : chercher. {close} : fermer."
 
-#: app.py:422 app.py:483
+#: app.py:425 app.py:486
 msgid "Captured area"
 msgstr "Zone lue"
 
-#: app.py:428
+#: app.py:431
 msgid "Setup check…"
 msgstr "Vérifier l'installation…"
 
-#: app.py:429
+#: app.py:432
 msgid "Copy the diagnostic (for a bug report)"
 msgstr "Copier le diagnostic (pour signaler un problème)"
 
-#: app.py:430
+#: app.py:433
 msgid "Settings…"
 msgstr "Réglages…"
 
-#: app.py:431 config.py:47
+#: app.py:434 config.py:47
 msgid "Close the overlay"
 msgstr "Fermer le calque"
 
-#: app.py:433
+#: app.py:436
 msgid "Quit"
 msgstr "Quitter"
 
-#: app.py:457
+#: app.py:460
 msgid "Mouse on the overlay"
 msgstr "Souris sur le calque"
 
-#: app.py:459
+#: app.py:462
 msgid "While reading, the game or program underneath no longer sees the mouse"
 msgstr "Pendant la lecture, le jeu ou le logiciel dessous ne voit plus la souris"
 
-#: app.py:474
+#: app.py:477
 msgid "Mouse return"
 msgstr "Retour de la souris"
 
-#: app.py:489
+#: app.py:492
 msgid "Connections"
 msgstr "Connexions"
 
-#: app.py:496
+#: app.py:499
 msgid "Lookup key"
 msgstr "Touche pour chercher"
 
-#: app.py:567
+#: app.py:570
 msgid "Read the screen ({key})"
 msgstr "Lire l'écran ({key})"
 
-#: app.py:568
+#: app.py:571
 msgid "Choose the fixed area… ({key})"
 msgstr "Choisir la zone fixe… ({key})"
 
-#: app.py:577
+#: app.py:580
 msgid "  (used to copy)"
 msgstr "  (sert à copier)"
 
-#: app.py:584
+#: app.py:587
 msgid "Ukiyomi — {key}: read ({mode})"
 msgstr "Ukiyomi — {key} : lire ({mode})"
 
-#: app.py:649
+#: app.py:652
 msgid "Fixed area saved ({w} × {h}). {key} will now read this area; change the mode from the icon (Captured area)."
 msgstr "Zone fixe enregistrée ({w} × {h}). {key} lira désormais cette zone ; changez de mode depuis l'icône (Zone lue)."
 
-#: app.py:674
+#: app.py:677
 msgid "Diagnostic copied: paste it into your bug report (it contains no text you read)."
 msgstr "Diagnostic copié : collez-le dans votre signalement (il ne contient aucun texte lu)."
 
-#: app.py:790
+#: app.py:794
 msgid "Opening at login not changed: {error}"
 msgstr "Ouverture à la connexion non modifiée : {error}"
 
-#: app.py:791
+#: app.py:795
 msgid "Start with Windows not changed: {error}"
 msgstr "Démarrage automatique non modifié : {error}"
 
-#: app.py:799
+#: app.py:803
 msgid "Shortcut(s) already taken: {keys}. Previous shortcuts restored."
 msgstr "Raccourci(s) déjà pris : {keys}. Anciens raccourcis rétablis."
 
-#: app.py:816
+#: app.py:820
 msgid "Text recognition is not available: {error}"
 msgstr "La reconnaissance de texte n'est pas disponible : {error}"
 
-#: app.py:879
+#: app.py:885
 msgid "Reading the screen…"
 msgstr "Lecture de l'écran…"
 
-#: app.py:913
+#: app.py:919
 msgid "Could not read the screen: {error}"
 msgstr "Échec de la lecture de l'écran : {error}"
 
-#: app.py:935
+#: app.py:941
 msgid "Hover"
 msgstr "Survol"
 
-#: app.py:936
+#: app.py:942
 msgid "{key} + drag: copy · "
 msgstr "{key} + glisser : copier · "
 
-#: app.py:937
+#: app.py:943
 msgid "{n} characters read · {how} to look up · {copy}{anki}: Anki · {close} to close"
 msgstr "{n} caractères lus · {how} pour chercher · {copy}{anki} : Anki · {close} pour fermer"
 
-#: app.py:942
+#: app.py:948
 msgid "No text found"
 msgstr "Aucun texte trouvé"
 
-#: app.py:975
+#: app.py:981
 msgid "{key} or scroll"
 msgstr "{key} ou défilement"
 
-#: app.py:1266 app.py:1159
+#: app.py:1275 app.py:1168
 msgid "Copied: {text}"
 msgstr "Copié : {text}"
 
-#: app.py:1405
+#: app.py:1430
 msgid "No shorter word"
 msgstr "Pas de mot plus court"
 
-#: app.py:1405
+#: app.py:1430
 msgid "No longer word"
 msgstr "Pas de mot plus long"
 
-#: app.py:1531
+#: app.py:1556
 msgid "No recording of this word on JapanesePod101."
 msgstr "Pas d'enregistrement de ce mot sur JapanesePod101."
 
-#: app.py:1533
+#: app.py:1558
 msgid "JapanesePod101 does not answer: check the Internet connection."
 msgstr "JapanesePod101 ne répond pas : vérifiez la connexion Internet."
 
-#: app.py:1535
+#: app.py:1560
 msgid "The pronunciation could not be played."
 msgstr "La prononciation n'a pas pu être jouée."
 
-#: app.py:1566
+#: app.py:1591
 msgid "This note is no longer in Anki."
 msgstr "Cette note n'est plus dans Anki."
 
-#: app.py:1866
+#: app.py:1893
 msgid "Ukiyomi is already running: its icon (a lantern) is in the menu bar."
 msgstr "Ukiyomi est déjà lancé : son icône (une lanterne) est dans la barre des menus."
 
-#: app.py:1867
+#: app.py:1894
 msgid "Ukiyomi is already running: its icon (a lantern) is next to the clock."
 msgstr "Ukiyomi est déjà lancé : son icône (une lanterne) est près de l'horloge."
 
@@ -299,31 +299,31 @@ msgstr "Aucun dictionnaire n'est encore importé : importez-en un dans les régl
 msgid "The built-in dictionary failed: {error}"
 msgstr "Le dictionnaire intégré a échoué : {error}"
 
-#: dictionary_ui.py:22
+#: dictionary_ui.py:27
 msgid "{file}: not imported ({error})"
 msgstr "{file} : pas importé ({error})"
 
-#: dictionary_ui.py:24
+#: dictionary_ui.py:29
 msgid "{title}: imported"
 msgstr "{title} : importé"
 
-#: dictionary_ui.py:33 dictionary_ui.py:44
+#: dictionary_ui.py:38 dictionary_ui.py:49
 msgid "Import Yomitan dictionaries"
 msgstr "Importer des dictionnaires Yomitan"
 
-#: dictionary_ui.py:34
+#: dictionary_ui.py:39
 msgid "Yomitan dictionaries (*.zip)"
 msgstr "Dictionnaires Yomitan (*.zip)"
 
-#: dictionary_ui.py:43
+#: dictionary_ui.py:48
 msgid "Importing…"
 msgstr "Import en cours…"
 
-#: dictionary_ui.py:51
+#: dictionary_ui.py:56
 msgid "Importing {file}…"
 msgstr "Import de {file}…"
 
-#: dictionary_ui.py:64
+#: dictionary_ui.py:69
 msgid "Import failed: {error}"
 msgstr "L'import a échoué : {error}"
 
@@ -367,7 +367,7 @@ msgstr "Autoriser l'accès à l'écran"
 msgid "Ready (Live Text of macOS)."
 msgstr "Prête (Texte en direct de macOS)."
 
-#: native/macos/ocr.py:993 native/macos/ocr.py:990 native/macos/ocr.py:992 native/windows/ocr.py:204 native/windows/ocr.py:191
+#: native/macos/ocr.py:993 native/macos/ocr.py:990 native/macos/ocr.py:992 native/windows/ocr.py:235 native/windows/ocr.py:212 native/windows/ocr.py:218 native/windows/ocr.py:215
 msgid "Text recognition"
 msgstr "Reconnaissance de texte"
 
@@ -383,55 +383,71 @@ msgstr "Ukiyomi : lire le japonais à l'écran (Alt+S)"
 msgid "Warning"
 msgstr "Attention"
 
-#: native/windows/ocr.py:35
+#: native/windows/ocr.py:42
+msgid "The Snipping Tool reads text only on Windows 11."
+msgstr "L'Outil Capture ne lit le texte que sous Windows 11."
+
+#: native/windows/ocr.py:50
 msgid "Snipping Tool not found ({error})"
 msgstr "Outil Capture introuvable ({error})"
 
-#: native/windows/ocr.py:38
+#: native/windows/ocr.py:53
 msgid "Ukiyomi reads the screen with the text recognition of Windows' Snipping Tool, which is not installed: install “Snipping Tool” from the Microsoft Store, then restart Ukiyomi."
 msgstr "Ukiyomi lit l'écran avec la reconnaissance de texte de l'Outil Capture de Windows, qui n'est pas installé : installez « Outil Capture » depuis le Microsoft Store, puis relancez Ukiyomi."
 
-#: native/windows/ocr.py:41
+#: native/windows/ocr.py:56
 msgid "This version of Snipping Tool has no text recognition yet: update it in the Microsoft Store (Library › Get updates), then restart Ukiyomi."
 msgstr "Cette version de l'Outil Capture n'a pas encore la reconnaissance de texte : mettez-la à jour dans le Microsoft Store (Bibliothèque › Obtenir les mises à jour), puis relancez Ukiyomi."
 
-#: native/windows/ocr.py:48
+#: native/windows/ocr.py:63
 msgid "The files of Snipping Tool could not be copied: {error}"
 msgstr "Les fichiers de l'Outil Capture n'ont pas pu être copiés : {error}"
 
-#: native/windows/ocr.py:65
+#: native/windows/ocr.py:80
 msgid "OneOCR could not start: {error}"
 msgstr "OneOCR n'a pas pu démarrer : {error}"
 
-#: native/windows/ocr.py:103
+#: native/windows/ocr.py:118
 msgid "Windows text recognition is not available ({error})."
 msgstr "La reconnaissance de texte de Windows n'est pas disponible ({error})."
 
-#: native/windows/ocr.py:105
+#: native/windows/ocr.py:120
 msgid "Windows' Japanese text recognition is not installed: in Windows settings, add the Japanese language with its “Optical character recognition” feature."
 msgstr "La reconnaissance de texte japonais de Windows n'est pas installée : dans les paramètres de Windows, ajoutez la langue japonaise avec sa fonctionnalité « Reconnaissance optique de caractères »."
 
-#: native/windows/ocr.py:180
+#: native/windows/ocr.py:201
 msgid "Using Windows' text recognition, which is less accurate. For better results, install Snipping Tool from the Microsoft Store, then restart Ukiyomi."
 msgstr "Ukiyomi utilise la reconnaissance de texte de Windows, moins précise. Pour de meilleurs résultats, installez l'Outil Capture depuis le Microsoft Store, puis relancez Ukiyomi."
 
-#: native/windows/ocr.py:191
+#: native/windows/ocr.py:212
 msgid "Ready (files of Windows' Snipping Tool)."
 msgstr "Prête (fichiers de l'Outil Capture de Windows)."
 
-#: native/windows/ocr.py:200
+#: native/windows/ocr.py:216
+msgid "Ready (Windows' own text recognition; the Snipping Tool's, more accurate, needs Windows 11)."
+msgstr "Prête (reconnaissance de texte de Windows ; celle de l'Outil Capture, plus précise, demande Windows 11)."
+
+#: native/windows/ocr.py:219
+msgid "On Windows 10, Ukiyomi reads the screen with Windows' own text recognition, which needs the Japanese language: in Windows settings › Time & Language › Language, add Japanese with its “Optical character recognition” feature, then click Check again."
+msgstr "Sous Windows 10, Ukiyomi lit l'écran avec la reconnaissance de texte de Windows, qui demande la langue japonaise : dans les paramètres de Windows › Heure et langue › Langue, ajoutez le japonais avec sa fonctionnalité « Reconnaissance optique de caractères », puis cliquez sur Vérifier à nouveau."
+
+#: native/windows/ocr.py:222
+msgid "Language settings"
+msgstr "Paramètres de langue"
+
+#: native/windows/ocr.py:231
 msgid "Ukiyomi uses the text recognition of Windows' Snipping Tool; its files are not copied yet."
 msgstr "Ukiyomi utilise la reconnaissance de texte de l'Outil Capture de Windows ; ses fichiers ne sont pas encore copiés."
 
-#: native/windows/ocr.py:203
+#: native/windows/ocr.py:234
 msgid "Meanwhile, Windows' own text recognition is used: it works, but makes more mistakes."
 msgstr "En attendant, la reconnaissance de texte de Windows prend le relais : elle fonctionne, mais fait plus d'erreurs."
 
-#: native/windows/ocr.py:205
+#: native/windows/ocr.py:236
 msgid "Copy the files"
 msgstr "Copier les fichiers"
 
-#: native/windows/ocr.py:206
+#: native/windows/ocr.py:237
 msgid "Get Snipping Tool"
 msgstr "Obtenir l'Outil Capture"
 

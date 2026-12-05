@@ -7,7 +7,8 @@ First public version. Out of the box: English interface, plain hover (the card a
 and pronunciation off; everything can be changed in Settings.
 
 - Screen OCR on demand (Alt+S): window under the mouse, around the mouse, whole screen or a fixed area;
-  horizontal and vertical Japanese, furigana ignored. OneOCR (Snipping Tool) with Windows OCR as a fallback.
+  horizontal and vertical Japanese, furigana ignored. OneOCR (Snipping Tool) with Windows OCR as a fallback;
+  on Windows 10, Windows OCR once the Japanese language is added (the setup check opens the right settings).
 - Hover lookups in the built-in dictionary (offline, the default): import Yomitan dictionary .zip files
   (Jitendex, JMdict, KANJIDIC, frequency lists…), same deinflection as Yomitan. Or through Yomitan in the browser,
   with Ukiyomi's own bridge to the extension, installed in one click from the setup check; the bridge answers

@@ -824,9 +824,11 @@ class App:
             t = time.perf_counter()
             engine, fallback = open_engine(self.s.engine)
             if fallback:   # Windows: no Snipping Tool; Mac: no Live Text (a weaker engine)
-                log.warning("meilleur moteur OCR indisponible (%s) : %s à la place", fallback, engine.name)
+                log.warning("best OCR engine unavailable (%s): %s instead", fallback, engine.name)
                 from .native import ocr_fallback_note
-                self.bridge.warning.emit(ocr_fallback_note())
+                note = ocr_fallback_note()     # empty on Windows 10, which has no better engine
+                if note:
+                    self.bridge.warning.emit(note)
             try:
                 warm_up(engine)
                 mss_monitor_at(0, 0)   # and the screen capture (first call: ~35 ms of loading)

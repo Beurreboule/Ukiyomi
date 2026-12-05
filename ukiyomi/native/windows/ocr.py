@@ -1,13 +1,15 @@
 """Windows: text recognition engines.
 
 - "oneocr"  : engine of Windows 11's Snipping Tool, called directly (recommended)
-- "windows" : Windows' built-in OCR (Windows.Media.Ocr), fallback when the Snipping Tool is missing
+- "windows" : Windows' built-in OCR (Windows.Media.Ocr), fallback when the Snipping Tool is missing, and the
+              engine of Windows 10, whose Snipping Tool cannot read text (it needs the Japanese language)
 """
 from __future__ import annotations
 
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -22,6 +24,13 @@ ONEOCR_FILES = ("oneocr.dll", "oneocr.onemodel", "onnxruntime.dll")
 # full path: never a "powershell.exe" placed in the current folder
 POWERSHELL = str(Path(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0",
                       "powershell.exe"))
+WINDOWS_11_BUILD = 22000
+LANGUAGE_SETTINGS = "ms-settings:regionlanguage"   # Windows settings › Time & Language › Language
+
+
+def snipping_tool_reads_text() -> bool:
+    """The Snipping Tool reads text (OneOCR) on Windows 11 only."""
+    return sys.getwindowsversion().build >= WINDOWS_11_BUILD
 
 
 # ---------------------------------------------------------------- OneOCR
@@ -29,6 +38,8 @@ def ensure_oneocr_files() -> None:
     """Copies the Snipping Tool's OCR files to ~/.config/oneocr if they are missing."""
     if all((ONEOCR_DIR / f).exists() for f in ONEOCR_FILES):
         return
+    if not snipping_tool_reads_text():
+        raise OcrError(tr("The Snipping Tool reads text only on Windows 11."))
     try:
         out = subprocess.run(
             [POWERSHELL, "-NoProfile", "-Command",
@@ -169,18 +180,24 @@ def oneocr_present() -> bool:
 
 
 def ocr_ready() -> bool:
-    """True if OneOCR is ready (files already copied from the Snipping Tool)."""
-    return oneocr_present()
+    """True if the best engine of this Windows is ready: OneOCR (files already copied from the Snipping Tool),
+    or on Windows 10, whose Snipping Tool cannot read text, Windows' own Japanese OCR."""
+    if oneocr_present():
+        return True
+    return not snipping_tool_reads_text() and windows_ocr_available()
 
 
 def ocr_summary() -> str:
-    return (f"OneOCR {'present' if oneocr_present() else 'missing'}, Windows OCR (Japanese) "
+    return (f"OneOCR {'present' if oneocr_present() else 'missing'}"
+            f"{'' if snipping_tool_reads_text() else ' (Windows 10: no Snipping Tool OCR)'}, Windows OCR (Japanese) "
             f"{'available' if windows_ocr_available() else 'missing'}")
 
 
 def ocr_fallback_note() -> str:
     """OneOCR did not start (no Snipping Tool): Windows' OCR reads instead, less accurately
-    (≈ 4 % errors versus 0.2 %)."""
+    (≈ 4 % errors versus 0.2 %). Nothing to say on Windows 10, which has no better engine."""
+    if not snipping_tool_reads_text():
+        return ""
     return tr("Using Windows' text recognition, which is less accurate. For better results, install Snipping Tool "
               "from the Microsoft Store, then restart Ukiyomi.")
 
@@ -193,6 +210,16 @@ def ocr_row():
     from ...setup_check import BAD, OK, WARN, Row, open_link
     if oneocr_present():
         return Row("ocr", OK, tr("Text recognition"), tr("Ready (files of Windows' Snipping Tool)."))
+    if not snipping_tool_reads_text():          # Windows 10: Windows' own OCR is the only one
+        if windows_ocr_available():
+            return Row("ocr", OK, tr("Text recognition"),
+                       tr("Ready (Windows' own text recognition; the Snipping Tool's, more accurate, needs "
+                          "Windows 11)."))
+        return Row("ocr", BAD, tr("Text recognition"),
+                   tr("On Windows 10, Ukiyomi reads the screen with Windows' own text recognition, which needs the "
+                      "Japanese language: in Windows settings › Time & Language › Language, add Japanese with its "
+                      "“Optical character recognition” feature, then click Check again."),
+                   [(tr("Language settings"), lambda: open_link(LANGUAGE_SETTINGS))])
 
     def copy() -> Optional[str]:
         try:
