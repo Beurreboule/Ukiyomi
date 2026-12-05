@@ -22,10 +22,12 @@ and pronunciation off; everything can be changed in Settings.
   mouse is held on the overlay while reading, and a click or the wheel outside the card goes straight to the
   game.
 - Settings in tabs (Reading, Mouse, Dictionary, Card, Shortcuts, Anki, General), setup check window, diagnostic
-  for bug reports, English and French interface, installer and portable version.
-- macOS 13+ (from source): Live Text reads the screen at Retina sharpness, vertical text included, with the
-  Vision framework as a fallback; ⌥S / ⇧ shortcuts, menu bar icon, Yomitan bridge for Firefox, Zen, Chrome,
-  Edge and Brave, opening at login, and `packaging/make_mac_launcher.sh` for an Ukiyomi.app launcher; scrolling
-  the page closes the overlay (optionally, on a highlighted word, the wheel changes its length), and Ukiyomi's
-  messages show briefly under the menu bar; mouse on the overlay for games (Quartz event tap, Accessibility
-  permission, off by default).
+  for bug reports, English and French interface, installer and portable version; the license texts of
+  everything inside the app are in its `licenses` folder.
+- macOS 13+: Ukiyomi.app in a `.dmg` for Apple silicon, nothing else to install (Intel Macs: from source, with
+  `packaging/make_mac_launcher.sh` for an Ukiyomi.app launcher). Live Text reads the screen at Retina
+  sharpness, vertical text included, with the Vision framework as a fallback; ⌥S / ⇧ shortcuts, menu bar icon,
+  Yomitan bridge for Firefox, Zen, Chrome, Edge and Brave, opening at login; scrolling the page closes the
+  overlay (optionally, on a highlighted word, the wheel changes its length), and Ukiyomi's messages show
+  briefly under the menu bar; mouse on the overlay for games (Quartz event tap, off by default). Both options
+  need the Accessibility permission, which Ukiyomi asks for when one of them is turned on.

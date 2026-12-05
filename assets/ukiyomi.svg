@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- Logo Ukiyomi (浮き読み) : une lanterne de papier allumée, posée sur l'eau, la nuit.
-       Kanji : police Kaisei Decol (Google Fonts, licence SIL OFL).
-       Images de l'icône (assets/ukiyomi.ico, assets/ukiyomi_512.png) : python bench/render_icon.py -->
+  <!-- Ukiyomi's logo (浮き読み): a paper lantern glowing on the water, at night.
+       Kanji: Kaisei Decol font (Google Fonts, SIL OFL license).
+       Images of the icon (assets/ukiyomi.ico, assets/ukiyomi_512.png): python tools/render_icon.py -->
   <style>@import url('https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700');</style>
   <defs>
     <clipPath id="la"><rect x="4" y="4" width="92" height="92" rx="20"/></clipPath>

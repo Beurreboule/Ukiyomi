@@ -16,7 +16,7 @@ body:
       placeholder: |
         1. Open the game / book in windowed mode
         2. Press Alt+S
-        3. Hover a word with Shift held
+        3. Hover a word
     validations:
       required: false
   - type: textarea
@@ -24,7 +24,8 @@ body:
     attributes:
       label: Diagnostic
       description: >
-        Right-click Ukiyomi's tray icon › Copy the diagnostic, then paste it here.
+        Right-click Ukiyomi's lantern next to the clock (on a Mac: click it in the menu bar) ›
+        Copy the diagnostic, then paste it here.
         It contains no text you read and no user name.
       render: text
     validations:

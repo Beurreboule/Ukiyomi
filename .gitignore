@@ -2,11 +2,9 @@
 .cache/
 __pycache__/
 *.pyc
-samples/
-bench/out/
-setup/diagnostic.txt
 *.egg-info/
 build/
-backups/
 dist/
 .DS_Store
+# screenshots of games or books for local testing: never committed (often copyrighted)
+samples/

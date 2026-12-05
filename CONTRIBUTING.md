@@ -5,9 +5,10 @@ small, focused pull requests are the most welcome.
 
 ## Reporting a bug
 
-Right-click the tray icon › **Copy the diagnostic**, and paste it into the issue with the steps that lead to the
-problem. The diagnostic contains your Windows version, Ukiyomi's settings, the state of OCR / Yomitan / Anki and
-the end of the log, without any text you read or your user name.
+Right-click the lantern next to the clock (on a Mac, click it in the menu bar) › **Copy the diagnostic (for a bug
+report)**, and paste it into the issue with the steps that lead to the problem. The diagnostic contains your Windows
+or macOS version, Ukiyomi's settings, the state of OCR / Yomitan / Anki and the end of the log, without any text you
+read or your user name.
 
 ## Running from source
 
@@ -54,8 +55,7 @@ Other commands, handy while developing (`python -m ukiyomi --help`):
 .venv\Scripts\python -m pytest
 ```
 
-Tests that need OneOCR (Snipping Tool), Windows' Japanese OCR or private screenshots skip themselves when those
-are missing; on a Mac (`.venv/bin/python -m pytest`), `tests/test_macos.py` checks the macOS version, Windows-only
+Tests that need OneOCR (Snipping Tool) or Windows' Japanese OCR skip themselves when those are missing; on a Mac (`.venv/bin/python -m pytest`), `tests/test_macos.py` checks the macOS version, Windows-only
 tests skip themselves. Please add a test with every fix or feature. `tools/make_demo.py` draws a scene with public-domain
 Japanese text (`scene()`): use it for OCR tests instead of screenshots of copyrighted games or books.
 

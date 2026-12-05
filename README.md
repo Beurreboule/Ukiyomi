@@ -1,4 +1,4 @@
-> *"Claude : recode Yomininja from scratch and make it better. Make no mistake."*
+> *"Claude: recode YomiNinja from scratch and make it better. Make no mistake."*
 
 <p align="center">
   <img src="assets/ukiyomi_512.png" alt="Ukiyomi logo: a paper lantern glowing on the water" width="96">
@@ -259,7 +259,7 @@ On a Mac, **Alt** is the **⌥ Option** key (⌥S, ⌥⇧S, ⌥A).
 | Rest the mouse on a word | Look up the word (after 0.2 s; or hold a key instead, such as Shift: **Settings › Reading**) |
 | **Alt** + move | Select text and copy it |
 | **Alt+A** or **＋** | Add the word to Anki (✓: already there; **↗** shows it in Anki) |
-| Mouse wheel, **A / D** | Lengthen / shorten the matched word, while a card is shown (Q / D on AZERTY keyboards) |
+| Mouse wheel up / down, **D / A** | Lengthen / shorten the matched word, while a card is shown (D / Q on AZERTY keyboards) |
 | **Esc**, or a click outside the card | Close |
 | **Alt+Shift+S** | Draw a fixed area to read (for example a game's dialogue box) |
 
@@ -344,7 +344,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): running from source, tests, translations
 
 ## License and credits
 
-Ukiyomi is free software under the **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)).
+Copyright © 2026 JosiolaMenace. Ukiyomi is free software under the **GNU General Public License v3.0 or later**
+([LICENSE](LICENSE)).
 It is a personal project, maintained in spare time.
 
 Ukiyomi would not exist without the people who built the tools it learned from. Thank you to the

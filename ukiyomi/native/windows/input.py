@@ -128,12 +128,6 @@ def window_rect_at(x: int, y: int) -> Optional[Rect]:
     return r.left, r.top, r.right - r.left, r.bottom - r.top
 
 
-def intersect(a: Rect, b: Rect) -> Optional[Rect]:
-    l, t = max(a[0], b[0]), max(a[1], b[1])
-    r, bt = min(a[0] + a[2], b[0] + b[2]), min(a[1] + a[3], b[1] + b[3])
-    return (l, t, r - l, bt - t) if r > l and bt > t else None
-
-
 def single_instance(name: str = "Local\\ukiyomi_instance") -> bool:
     """True if no other copy of the program is running (named lock kept until the end)."""
     if not IS_WINDOWS:

@@ -235,15 +235,6 @@ class Store:
             "JOIN dictionaries d ON d.id = k.dict WHERE d.enabled = 1 AND k.character = ? "
             "ORDER BY d.priority, d.id", (character,)).fetchall()
 
-    def tag_info(self, dict_id: int, names: Iterable[str]) -> dict[str, tuple]:
-        names = list(dict.fromkeys(n for n in names if n))
-        if not names:
-            return {}
-        marks = ",".join("?" * len(names))
-        return {r[0]: r[1:] for r in self.connect().execute(
-            f"SELECT name, category, sort, notes, score FROM tags WHERE dict = ? AND name IN ({marks})",
-            [dict_id, *names])}
-
 
 def _read_index(zf: zipfile.ZipFile) -> dict:
     name = next((n for n in zf.namelist() if n.rsplit("/", 1)[-1] == "index.json"), None)

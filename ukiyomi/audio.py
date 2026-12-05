@@ -68,12 +68,6 @@ def download(term: str, reading: str, timeout: float = 6.0, opener=None) -> tupl
     return FOUND, data
 
 
-def fetch_word_audio(term: str, reading: str, timeout: float = 6.0, opener=None) -> Optional[bytes]:
-    """The word's recording (MP3), or None if there is none or JapanesePod101 does not answer: audio
-    never prevents adding the card."""
-    return download(term, reading, timeout, opener)[1]
-
-
 _cache: "collections.OrderedDict[tuple[str, str], tuple[str, Optional[bytes]]]" = collections.OrderedDict()
 _cache_lock = threading.Lock()
 

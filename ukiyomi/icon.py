@@ -1,7 +1,7 @@
 """Ukiyomi's icon (a paper lantern glowing on the water, at night): notification area and desktop shortcut.
 
 Source drawing: assets/ukiyomi.svg. Its images (assets/ukiyomi.ico, one sharp image per size from 16 to 256 px,
-and assets/ukiyomi_512.png) are made by  python bench/render_icon.py  (rendered by Edge, with the logo's
+and assets/ukiyomi_512.png) are made by  python tools/render_icon.py  (rendered by Edge, with the logo's
 Kaisei Decol font).
 """
 from __future__ import annotations
