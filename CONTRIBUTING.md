@@ -110,7 +110,7 @@ The dictionary card itself stays in English, like the dictionaries it shows.
 ## Building the installer and the Mac app
 
 ```
-.venv\Scripts\python -m pip install -e ".[build]"
+.venv\Scripts\python -m pip install -e ".[build]" -c packaging\constraints.txt
 winget install JRSoftware.InnoSetup
 powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 ```
@@ -120,6 +120,14 @@ This builds `dist\app\Ukiyomi\` (`Ukiyomi.exe`, and `ukiyomi-bridge.exe` started
 `packaging/ukiyomi.iss` (Inno Setup). Keep the version in `pyproject.toml`, `ukiyomi/__init__.py` and
 `packaging/version_info.txt` in sync.
 
+`packaging/constraints.txt` holds the exact library versions of the released builds, so that a build can be made
+again identically; update it on purpose, and try the new build, before tagging a version. The license texts of
+everything bundled are gathered at build time by `packaging/bundle_licenses.py` into the app's `licenses` folder;
+`THIRD_PARTY.md` describes them.
+
+On a version tag (`v1.0.0`…), `.github/workflows/release.yml` runs the tests, builds the installer and the
+portable `.zip` on GitHub's Windows runner and attaches them to a draft release, to check and publish by hand.
+
 To try a build as on a new PC, `powershell -ExecutionPolicy Bypass -File packaging\sandbox.ps1` opens Windows
 Sandbox (Windows Pro, feature to turn on once) with `dist\` on its desktop, read-only. The sandbox has no Snipping
 Tool, so it also tests the Windows OCR fallback.
@@ -127,7 +135,7 @@ Tool, so it also tests the Windows OCR fallback.
 ### The Mac app
 
 ```
-.venv/bin/python -m pip install -e ".[build]"
+.venv/bin/python -m pip install -e ".[build]" -c packaging/constraints.txt
 sh packaging/make_mac_app.sh
 ```
 
