@@ -86,6 +86,23 @@ def test_different_sizes_or_far_lines_are_separate_blocks():
     assert texts == ["見出し", "本文です", "別の段落"]
 
 
+def test_name_box_above_the_dialogue_is_a_block_of_its_own():
+    # a game's name box: smaller name just above the text (or same size, set apart); in columns, to its right
+    dialogue = ["親譲りの無鉄砲で小供の時から損ばかりしている。", "小学校に居る時分学校の二階から飛び降りて"]
+    for name in (hline("坊っちゃん", 100, 100, 32), hline("坊っちゃん", 100, 85, 40)):
+        raws = [name, hline(dialogue[0], 100, 158, 40), hline(dialogue[1], 100, 213, 40)]
+        assert [b.text for b in build_page(raws, 2000, 600).blocks] == ["坊っちゃん", "".join(dialogue)]
+    raws = [vline("坊っちゃん", 500, 100, 32), vline("親譲りの無鉄砲で", 430, 100, 40)]
+    assert [b.text for b in build_page(raws, 800, 800).blocks] == ["坊っちゃん", "親譲りの無鉄砲で"]
+
+
+def test_short_line_of_a_paragraph_stays_in_it():
+    # a line broken by hand, or ending on punctuation, is not taken for a name
+    for first in ("なるほど", "ねえ、"):
+        raws = [hline(first, 100, 100, 40), hline("そういうことだったのか。", 100, 155, 40)]
+        assert [b.text for b in build_page(raws, 2000, 600).blocks] == [first + "そういうことだったのか。"]
+
+
 def test_side_by_side_columns_of_a_table_are_not_merged():
     raws = [hline("暮らす", 100, 100, 30), hline("くらす", 400, 100, 30)]
     assert sorted(b.text for b in build_page(raws, 800, 600).blocks) == ["くらす", "暮らす"]

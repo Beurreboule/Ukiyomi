@@ -16,6 +16,10 @@ FURIGANA_MAX_OVERLAP = 0.6  # ... overlap allowed (in furigana sizes)
 JOIN_MIN_SIZE_RATIO = 0.7   # two lines of the same paragraph have close sizes
 JOIN_MAX_GAP = 1.0          # largest line spacing (in character sizes)
 SENTENCE_MAX_GAP = 2.0      # a sentence still goes from a paragraph to the next line up to this line spacing
+LABEL_MAX_CHARS = 8         # a character's name or a title above the text: short, without punctuation...
+LABEL_MAX_SIZE_RATIO = 0.9  # ... and in another size than the text,
+LABEL_MIN_GAP = 0.6         # ... or set further apart from it than lines of text are
+LABEL_PUNCTUATION = set("、。，．,.！？!?「」『』（）()…")
 OPENERS, CLOSING = "「『（(〔", "」』）)〕"
 
 
@@ -270,7 +274,21 @@ def _joins(a: Line, b: Line, vertical: bool, max_gap: float = JOIN_MAX_GAP) -> b
         gap = lower[1] - upper[3]
         aligned = (_overlap(upper[0], upper[2], lower[0], lower[2])
                    >= 0.3 * min(upper[2] - upper[0], lower[2] - lower[0])) or abs(upper[0] - lower[0]) <= 1.5 * s
-    return -0.3 * s <= gap <= max_gap * s and aligned
+    first, second = (a, b) if (a.box.cx >= b.box.cx if vertical else a.box.cy <= b.box.cy) else (b, a)
+    return -0.3 * s <= gap <= max_gap * s and aligned and not _is_label(first, second, vertical, gap)
+
+
+def _is_label(first: Line, text: Line, vertical: bool, gap: float) -> bool:
+    """True if `first`, just above `text` (to its right in columns), is a character's name or a title rather than
+    the start of the paragraph: a short line without punctuation, at most half as long as the text, and in another
+    size or further apart than lines of text (name box of a game's dialogue window)."""
+    label = first.text.strip()
+    if not label or len(label) > LABEL_MAX_CHARS or any(c in LABEL_PUNCTUATION for c in label):
+        return False
+    if (first.box.h if vertical else first.box.w) > 0.5 * (text.box.h if vertical else text.box.w):
+        return False
+    s = max(first.size, text.size)
+    return min(first.size, text.size) / s < LABEL_MAX_SIZE_RATIO or gap > LABEL_MIN_GAP * s
 
 
 def reading_order(lines: list[Line], vertical: bool) -> list[Line]:

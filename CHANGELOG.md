@@ -16,8 +16,8 @@ and pronunciation off; everything can be changed in Settings.
 - Dictionary card: meanings, reading, estimated JLPT level, frequency, example sentence, optional second-language
   line, other possible words, kanji readings, optional ▶ to hear the word (JapanesePod101, needs the internet);
   adjustable text size, dark or light theme.
-- Anki: one-key cards with the sentence read on screen and kanji tiles, optional pronunciation (off by default),
-  "already known" marks across the whole collection.
+- Anki: one-key cards with the sentence read on screen (without the name box of a game's dialogue window) and kanji
+  tiles, optional pronunciation (off by default), "already known" marks across the whole collection.
 - Made for games: optional automatic re-read when the dialogue changes, text copy by selection; optionally, the
   mouse is held on the overlay while reading, and a click or the wheel outside the card goes straight to the
   game.
