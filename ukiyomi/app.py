@@ -51,6 +51,7 @@ LINK_LABELS = {
 }
 # same menu line in offline mode (built-in dictionary)
 BUILTIN_LINK_LABEL = (N_("✓ Built-in dictionary"), N_("✗ No dictionary imported: see Settings"), "… Dictionary")
+# two file names in French (curseurs_masques, raccourci_menu.json): kept from the first versions, which made them
 CURSOR_MARKER = CONFIG_DIR / "curseurs_masques"   # present while the mouse layer hides the cursors
 ANKI_RETRY_S = 30.0   # Anki unreachable: delay before asking it again "already in Anki?"
 # Automatic re-read (text changed on screen): wait until the text is still (text written letter
@@ -173,7 +174,7 @@ class Pool(ThreadPoolExecutor):
             try:
                 return fn(*args, **kwargs)
             except Exception:
-                log.exception("erreur imprévue (fil %s)", self._thread_name_prefix)
+                log.exception("unexpected error (thread %s)", self._thread_name_prefix)
                 raise
         return super().submit(run)
 
@@ -307,7 +308,7 @@ class App:
         self.layer = None                    # mouse layer: only where the system has one
         if MouseLayer is not None:
             if MouseLayer.recover(CURSOR_MARKER):
-                log.info("curseurs de Windows remis (restés masqués après un arrêt brutal)")
+                log.info("Windows cursors restored (left hidden by a crash)")
             self.layer = MouseLayer(self.bridge.pointer.emit, CURSOR_MARKER)
             self.layer.start()
             self.beat_timer = QTimer(interval=500, timeout=self.layer.beat)  # heartbeat for the mouse layer
@@ -318,7 +319,7 @@ class App:
         self.known_timer = QTimer(interval=10 * 60 * 1000,
                                   timeout=lambda: self.anki_pool.submit(self._refresh_known, True, True))
         self.known_timer.start()
-        self.links_pool = Pool(1, "connexions")   # Yomitan / Anki ouverts ? (≤ 0,15 s chacun)
+        self.links_pool = Pool(1, "links")   # Yomitan / Anki open? (≤ 0.15 s each)
         self._links_busy = False
         self.links_timer = QTimer(interval=5000, timeout=self._check_links)
         self.links_timer.start()
@@ -336,16 +337,16 @@ class App:
             self.notify(tr("Ready. {read}: read ({mode}). {how}: look up. {close}: close.").format(
                 read=key_label(self.s.hotkey), mode=tr(CAPTURE_MODES[self.s.capture_mode]).lower(), how=how,
                 close=self._close_label()))
-        log.info("démarré (raccourcis %s / %s, zone : %s)", self.s.hotkey, self.s.region_hotkey,
+        log.info("started (shortcuts %s / %s, area: %s)", self.s.hotkey, self.s.region_hotkey,
                  self.s.capture_mode)
         trusted = getattr(self.layer, "trusted", None)
         if trusted is not None and (self.s.wheel_adjust or self.s.mouse_layer):   # Mac: for bug reports
-            log.info("autorisation Accessibilité : %s", "accordée" if trusted() else "absente")
+            log.info("Accessibility permission: %s", "granted" if trusted() else "missing")
         from .native import screen_readable
         if not screen_readable():
             # Mac without the "Screen Recording" permission: the capture would contain no text.
             # The setup check says so and offers to grant it (a notification may stay hidden).
-            log.warning("accès à l'écran refusé par macOS : vérification ouverte")
+            log.warning("screen access denied by macOS: setup check opened")
             QTimer.singleShot(1500, self.open_setup)
         elif not self.s.setup_shown:
             QTimer.singleShot(1500, self._first_run_check)
@@ -399,7 +400,7 @@ class App:
                                               anki_message="Ukiyomi", anki_open_shown=True, kanji_links=True,
                                               alt_links=True))
         self.overlay.popup.set_card(None)
-        log.info("fiche préparée (polices chargées) : %.0f ms", (time.perf_counter() - t) * 1000)
+        log.info("card prepared (fonts loaded): %.0f ms", (time.perf_counter() - t) * 1000)
 
     def _make_tray(self) -> QSystemTrayIcon:
         if IS_MAC:   # menu bar: outline of the lantern, in the bar's colors (light / dark)
@@ -520,7 +521,7 @@ class App:
         act.setFont(font)
 
     def _on_tray_activated(self, reason) -> None:
-        if reason == QSystemTrayIcon.ActivationReason.Trigger:   # clic gauche : menu rapide
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:   # left click: quick menu
             self._refresh_menu()
             self._quick.popup(QCursor.pos())
             self._check_links()   # state checked again: the menu updates if it changed
@@ -542,7 +543,7 @@ class App:
         self.lookup_vk = None if key == "none" else VK[key]
         self.s.save()
         self._refresh_menu()
-        log.info("touche pour chercher : %s (raccourcir / rallonger : %s / %s)", key, self.s.shorter_hotkey,
+        log.info("lookup key: %s (shorter / longer word: %s / %s)", key, self.s.shorter_hotkey,
                  self.s.longer_hotkey)
 
     def set_mouse_layer(self, on: bool) -> None:
@@ -616,8 +617,8 @@ class App:
         new = {"yomitan": yomitan, "anki": anki}
         if new != self.links:
             if self.links["yomitan"] is not None:
-                log.info("connexions : Yomitan %s, Anki %s", "ok" if yomitan else "injoignable",
-                         "ok" if anki else "fermé")
+                log.info("connections: Yomitan %s, Anki %s", "ok" if yomitan else "unreachable",
+                         "ok" if anki else "closed")
             self.links = new
             self._refresh_menu()
 
@@ -626,7 +627,7 @@ class App:
         self.s.save()
         self._refresh_menu()
 
-    # ------------------------------------------------------------ zone fixe
+    # ------------------------------------------------------------ fixed area
     def pick_region(self) -> None:
         if self._picker is not None:
             return
@@ -648,7 +649,7 @@ class App:
         self.s.capture_mode = "region"
         self.s.save()
         self._refresh_menu()
-        log.info("zone fixe : %s", rect)
+        log.info("fixed area: %s", rect)
         self.notify(tr("Fixed area saved ({w} × {h}). {key} will now read this area; change the mode from the "
                        "icon (Captured area).").format(w=rect[2], h=rect[3], key=key_label(self.s.hotkey)))
         QTimer.singleShot(200, self.read_screen)
@@ -666,7 +667,7 @@ class App:
         self.s.setup_shown = True
         self.s.save()
         if needs_setup(self.yomitan):
-            log.info("installation incomplète : vérification ouverte")
+            log.info("incomplete installation: setup check opened")
             self.open_setup()
 
     def copy_diagnostic(self) -> None:
@@ -716,7 +717,7 @@ class App:
         if yomitan_up:
             try:
                 formats = [f.get("name", "") for f in self.adder.formats(refresh=True)]
-            except Exception:  # noqa: BLE001 — Yomitan injoignable : liste vide
+            except Exception:  # noqa: BLE001 — Yomitan unreachable: empty list
                 pass
         if self.adder.anki.listening():
             try:
@@ -807,7 +808,7 @@ class App:
                 self._register_hotkeys()
         self.s.save()
         self._refresh_menu()
-        log.info("réglages enregistrés : %s", vars(self.s))
+        log.info("settings saved: %s", vars(self.s))
 
     # ------------------------------------------------------------ reading the screen
     def _start_engine(self) -> None:
@@ -816,7 +817,7 @@ class App:
         try:
             self._ensure_engine()
         except Exception as e:  # noqa: BLE001
-            log.exception("moteur OCR")
+            log.exception("OCR engine")
             self.bridge.warning.emit(tr("Text recognition is not available: {error}").format(error=e))
 
     def _ensure_engine(self):
@@ -824,22 +825,24 @@ class App:
             t = time.perf_counter()
             engine, fallback = open_engine(self.s.engine)
             if fallback:   # Windows: no Snipping Tool; Mac: no Live Text (a weaker engine)
-                log.warning("meilleur moteur OCR indisponible (%s) : %s à la place", fallback, engine.name)
+                log.warning("best OCR engine unavailable (%s): %s instead", fallback, engine.name)
                 from .native import ocr_fallback_note
-                self.bridge.warning.emit(ocr_fallback_note())
+                note = ocr_fallback_note()     # empty on Windows 10, which has no better engine
+                if note:
+                    self.bridge.warning.emit(note)
             try:
                 warm_up(engine)
                 mss_monitor_at(0, 0)   # and the screen capture (first call: ~35 ms of loading)
             except Exception:  # noqa: BLE001 — the warm-up is optional
-                log.exception("échauffement OCR")
+                log.exception("OCR warm-up")
             self.engine = engine
-            log.info("moteur OCR prêt : %s (%.0f ms, échauffement compris)", engine.name,
+            log.info("OCR engine ready: %s (%.0f ms, warm-up included)", engine.name,
                      (time.perf_counter() - t) * 1000)
         return self.engine
 
     def _on_hotkey(self, hid: int) -> None:
-        log.info("raccourci reçu : %s", {HK_READ: "lire", HK_CLOSE: "fermer", HK_REGION: "zone", HK_ANKI: "anki",
-                                          HK_SHORTER: "mot plus court", HK_LONGER: "mot plus long"}.get(hid, hid))
+        log.info("shortcut received: %s", {HK_READ: "read", HK_CLOSE: "close", HK_REGION: "area", HK_ANKI: "anki",
+                                          HK_SHORTER: "shorter word", HK_LONGER: "longer word"}.get(hid, hid))
         self._cancel_selection()  # Alt+A, Alt+S…: Alt was for the shortcut, not for selecting
         if hid == HK_READ:
             self.read_screen()
@@ -900,11 +903,11 @@ class App:
             engine = self._ensure_engine()
             cap = capture_screen(region=rect)
             page = ocr_image(cap.image, engine, (cap.left, cap.top))
-            log.info("OCR (%s, %dx%d) : %d blocs, %d furigana, %.0f ms", self.s.capture_mode, rect[2], rect[3],
+            log.info("OCR (%s, %dx%d): %d blocks, %d furigana, %.0f ms", self.s.capture_mode, rect[2], rect[3],
                      len(page.blocks), len(page.furigana), page.ocr_ms)
             self.bridge.ocr_done.emit(page, cap)
         except Exception as e:  # noqa: BLE001
-            log.exception("échec de l'OCR")
+            log.exception("OCR failed")
             self.bridge.ocr_failed.emit(str(e))
 
     def _on_ocr_failed(self, msg: str) -> None:
@@ -929,7 +932,7 @@ class App:
         auto, self._auto_read = self._auto_read, False
         self._empty_reads = 0 if n else self._empty_reads + 1
         if auto and not n and self._empty_reads >= MAX_EMPTY_REREADS:
-            log.info("relecture automatique : plus de texte, calque retiré")
+            log.info("automatic re-read: no text left, overlay removed")
             self.close_overlay()
             return
         if auto:
@@ -952,7 +955,7 @@ class App:
         if not self._anki_registered:
             self._anki_registered = self.hotkeys.register(HK_ANKI, self.s.anki_hotkey)
             if not self._anki_registered:
-                log.warning("raccourci Anki %s indisponible", self.s.anki_hotkey)
+                log.warning("Anki shortcut %s unavailable", self.s.anki_hotkey)
         self._mouse_was_down = True
         self.sel, self._sel_press = None, "stale"  # Alt still held after Alt+S: not a selection
         self.poll.start()
@@ -989,8 +992,8 @@ class App:
         """The page scrolls (trackpad, wheel): the text read is no longer in place, the overlay closes."""
         if self.overlay.isVisible():
             # with "wheel on the word": was the wheel held, and was the pointer on the word (for bug reports)
-            log.info("défilement : calque retiré (molette sur le mot : %s, zone du mot : %s)",
-                     "tenue" if getattr(self.layer, "wheel_only", False) else "non tenue",
+            log.info("scrolling: overlay removed (wheel on the word: %s, word zone: %s)",
+                     "held" if getattr(self.layer, "wheel_only", False) else "not held",
                      getattr(self.layer, "wheel_zone", None))
             self._scroll_closing = True
             QTimer.singleShot(0, self.close_overlay)   # after the current event (the watch stops inside it)
@@ -1032,7 +1035,7 @@ class App:
         self.seen_dictionaries.clear()
         self._yomitan_down_until = 0.0
         self.links["yomitan"] = None
-        log.info("source du dictionnaire : %s", self.s.dictionary_source)
+        log.info("dictionary source: %s", self.s.dictionary_source)
         self._check_links()
 
     def _dictionaries(self) -> tuple[str, str]:
@@ -1044,7 +1047,7 @@ class App:
         dictionary: the imported ones."""
         try:
             imported = term_dictionary_names(self.yomitan)
-        except Exception:  # noqa: BLE001 — base illisible : liste vide
+        except Exception:  # noqa: BLE001 — unreadable database: empty list
             imported = []
         if imported is not None:
             return imported
@@ -1081,9 +1084,9 @@ class App:
             self.layer.set_bounds(bounds)
         elif self.layer.engage(start, bounds):
             self.beat_timer.start()
-            log.info("souris sur le calque")
+            log.info("mouse on the overlay")
         else:
-            log.warning("souris sur le calque indisponible : le système a refusé le crochet souris")
+            log.warning("mouse on the overlay unavailable: the system refused the mouse hook")
             if getattr(self.layer, "denied", False) and not self._layer_denied_told:   # Mac: no Accessibility
                 self._layer_denied_told = True
                 self.notify(self.layer.permission_text(), error=True)
@@ -1118,7 +1121,7 @@ class App:
         layer.ack()
         if getattr(layer, "take_left", None) is not None and layer.take_left():
             # click outside the card or wheel outside the word: it went to the program underneath, the overlay goes away
-            log.info("souris sortie du calque : clic ou molette transmis")
+            log.info("mouse left the overlay: click or wheel passed on")
             self.close_overlay()
             return
         if layer.active:
@@ -1162,10 +1165,10 @@ class App:
             text = popup.selected_text().strip() if self.active and self.overlay.has_popup else ""
             if text and text != before:   # text selected on the card: copied, as with Alt on screen
                 self._set_clipboard(text)
-                log.info("texte de la fiche copié : %d caractères", len(text))
+                log.info("card text copied: %d characters", len(text))
                 self.overlay.show_banner(tr("Copied: {text}").format(text=preview(text)), 1800)
 
-    # ------------------------------------------------------------ survol
+    # ------------------------------------------------------------ hover
     def _poll(self) -> None:
         if not self.active or self.page is None or self._selftest:
             return
@@ -1267,7 +1270,7 @@ class App:
         if not text:
             return
         self._set_clipboard(text)
-        log.info("texte copié : %d caractères", len(text))
+        log.info("text copied: %d characters", len(text))
         chars = sel.chars()
         self.overlay.flash_copied(chars, sel.vertical)
         self.overlay.show_banner(tr("Copied: {text}").format(text=preview(text)), 1800)
@@ -1330,7 +1333,7 @@ class App:
         if on and not self._adjust_registered:
             for hid, spec in ((HK_SHORTER, self.s.shorter_hotkey), (HK_LONGER, self.s.longer_hotkey)):
                 if spec and not self.hotkeys.register(hid, spec):   # empty: shortcut off (wheel only)
-                    log.warning("raccourci %s indisponible", spec)
+                    log.warning("shortcut %s unavailable", spec)
             self._adjust_registered = True
         elif not on and self._adjust_registered:
             self.hotkeys.unregister(HK_SHORTER)
@@ -1384,13 +1387,13 @@ class App:
                 self.beat_timer.start()   # heartbeat: without it, the wheel is released (WATCHDOG_S)
                 if not self._wheel_ready_logged:
                     self._wheel_ready_logged = True
-                    log.info("molette sur le mot : prête")
+                    log.info("wheel on the word: ready")
             elif not self._wheel_denied_told:
                 # without the Accessibility permission the wheel cannot be held: scrolling on the word reaches
                 # the page, which closes the overlay. Said once, not left for the user to guess.
                 self._wheel_denied_told = True
-                log.warning("molette sur le mot indisponible : %s",
-                            getattr(self.layer, "denied_reason", "") or "crochet de la molette refusé")
+                log.warning("wheel on the word unavailable: %s",
+                            getattr(self.layer, "denied_reason", "") or "wheel hook refused")
                 if getattr(self.layer, "denied", False):
                     # macOS's own dialog: it adds this very app to the Accessibility list (an entry added by
                     # hand with + can be an older Ukiyomi of the same name), then opens the settings
@@ -1506,7 +1509,7 @@ class App:
         the notes added since the last read."""
         n = self.adder.refresh_known(force, partial)
         if n is not None:
-            log.info("mots déjà présents dans Anki : %d écritures (%d notes)", n, self.adder.known.notes)
+            log.info("words already in Anki: %d spellings (%d notes)", n, self.adder.known.notes)
 
     def _dup_message(self, source: str) -> str:
         return (f"already in Anki ({short_model(source)}) — {key_label(self.s.anki_hotkey)} or ＋ again "
@@ -1540,8 +1543,8 @@ class App:
             try:
                 status, data = word_audio(term, reading)
                 path = str(audio_file(term, reading, data)) if data else ""
-            except Exception as e:  # noqa: BLE001 — dossier temporaire inaccessible…
-                log.warning("audio du mot : %s", e)
+            except Exception as e:  # noqa: BLE001 — temporary folder not writable…
+                log.warning("word audio: %s", e)
                 status, path = "error", ""
             self.bridge.audio_ready.emit(shown, status, path)
         self.audio_pool.submit(task)
@@ -1556,7 +1559,7 @@ class App:
             text = tr("JapanesePod101 does not answer: check the Internet connection.")
         else:
             text = tr("The pronunciation could not be played.")
-        log.info("audio du mot %s : %s", shown.word[0], status)
+        log.info("word audio of %s: %s", shown.word[0], status)
         if self.active and self.shown is shown:
             self.overlay.show_banner(text, 3000)
 
@@ -1577,12 +1580,12 @@ class App:
 
     def _on_anki_opened(self, shown: Shown, cards: int, error: str) -> None:
         if error:
-            log.warning("ouverture dans Anki : %s", error)
+            log.warning("opening in Anki: %s", error)
             if self.active:
                 self.overlay.show_banner(error, 5000)
             return
         if not cards:  # note deleted since: read the collection again, then check the word again
-            log.info("note introuvable dans Anki : %s", shown.word[0])
+            log.info("note not found in Anki: %s", shown.word[0])
             self.anki_known.pop(shown.word, None)
             self.anki_pool.submit(self._refresh_known, True)
             if self.active and self.shown is shown:
@@ -1591,7 +1594,7 @@ class App:
                 self._render(shown)
                 self.anki_pool.submit(self._probe_task, shown)
             return
-        log.info("ouvert dans Anki : %s (%d carte(s))", shown.word[0], cards)
+        log.info("opened in Anki: %s (%d card(s))", shown.word[0], cards)
         if self.active:
             self.close_overlay()  # Anki comes to the front: the overlay, always on top, would be in the way
 
@@ -1624,7 +1627,7 @@ class App:
             try:
                 result = self.adder.add(lookup, block, offset, length, shown.entries, force=force)
             except Exception as e:  # noqa: BLE001 — unexpected: the card says so instead of staying on "…"
-                log.exception("ajout à Anki")
+                log.exception("adding to Anki")
                 result = AnkiResult("error", str(e))
             self.bridge.anki_done.emit(shown, result)
         self.anki_pool.submit(task)
@@ -1642,9 +1645,9 @@ class App:
                 "present", source=result.source, message=short_model(result.source) if result.source else "",
                 note_ids=list(result.note_ids))
         if result.status == "added":
-            log.info("carte Anki ajoutée : %s (%s)", shown.word[0], result.deck)
+            log.info("Anki card added: %s (%s)", shown.word[0], result.deck)
         elif result.status == "error":
-            log.warning("Anki : %s", result.message)
+            log.warning("Anki: %s", result.message)
         if result.status == "absent":
             result = None
         if shown.anki is not None and shown.anki.status == "adding" and result is None:
@@ -1673,7 +1676,7 @@ class App:
             except YomitanError as e:
                 res = e
             except Exception as e:  # noqa: BLE001 — unexpected answer: shown, never cached
-                log.exception("recherche Yomitan")
+                log.exception("Yomitan lookup")
                 res = e
             self.bridge.lookup_done.emit(req, (hit, text), res)
 
@@ -1719,10 +1722,10 @@ class App:
         if not (changed and self.active and det is self.detector and not self._selftest):
             return
         if self.s.text_change != "reread":
-            log.info("texte modifié à l'écran : calque retiré")
+            log.info("text changed on the screen: overlay removed")
             self.close_overlay()
             return
-        log.info("texte modifié à l'écran : relecture dès qu'il est immobile")
+        log.info("text changed on the screen: read again once it is still")
         self._drop_page()
         self._watch_busy = True   # no other watch during the wait
         self.ocr_pool.submit(self._settle_task, det, self.cap_rect)
@@ -1749,7 +1752,7 @@ class App:
                     break
                 prev = cur
         except Exception:  # noqa: BLE001 — capture impossible: re-read right away
-            log.exception("attente du texte immobile")
+            log.exception("waiting for the text to be still")
         self.bridge.text_settled.emit(det)
 
     def _on_text_settled(self, det) -> None:
@@ -1778,10 +1781,10 @@ class App:
         self.bridge.ocr_done.connect(self._selftest_ocr)
         self.bridge.lookup_done.connect(self._selftest_lookup)
         QTimer.singleShot(1500, self.read_screen)
-        QTimer.singleShot(25000, lambda: (log.error("AUTOTEST : délai dépassé"), self.qapp.exit(2)))
+        QTimer.singleShot(25000, lambda: (log.error("SELFTEST: timed out"), self.qapp.exit(2)))
 
     def _selftest_ocr(self, page: Page, cap: Capture) -> None:
-        log.info("AUTOTEST ocr : %d blocs, %d caractères, calque visible=%s, exclu des captures=%s",
+        log.info("SELFTEST ocr: %d blocks, %d characters, overlay visible=%s, excluded from captures=%s",
                  len(page.blocks), sum(len(b.chars) for b in page.blocks),
                  self.overlay.isVisible(), self.overlay.excluded)
         from .textutil import has_kanji
@@ -1795,7 +1798,7 @@ class App:
                         if self.overlay.has_popup:  # already cached
                             self._selftest_lookup(self.req, (hit, ""), None)
                         return
-        log.info("AUTOTEST : aucun kanji à l'écran")
+        log.info("SELFTEST: no kanji on the screen")
         self.qapp.exit(0)
 
     def _selftest_lookup(self, req: int, payload, res) -> None:
@@ -1803,7 +1806,7 @@ class App:
             return
         hit = payload[0]
         span = "".join(c.text for c in self.overlay.span)
-        log.info("AUTOTEST recherche : survol « %s » -> mot surligné « %s », fiche affichée=%s",
+        log.info("SELFTEST lookup: hovered “%s” -> highlighted word “%s”, card shown=%s",
                  hit.char.text, span, self.overlay.has_popup)
         QTimer.singleShot(400, self._selftest_capture_check)
 
@@ -1823,10 +1826,10 @@ class App:
             import numpy as np
             without = capture_screen(region=region).image
             diff = float(np.abs(np.asarray(with_overlay, np.float32) - np.asarray(without, np.float32)).mean())
-            log.info("AUTOTEST capture : écart moyen avec/sans calque sur la zone de la fiche = %.2f "
-                     "(≈ 0 si la fiche est bien invisible pour les captures) ; écran %dx%d", diff,
+            log.info("SELFTEST capture: mean difference with / without the overlay over the card = %.2f "
+                     "(≈ 0 if screen captures do not see the card); screen %dx%d", diff,
                      geo.width(), geo.height())
-            log.info("AUTOTEST terminé")
+            log.info("SELFTEST done")
             if getattr(self, "_demo_win", None):
                 self._demo_win.close()
             self.qapp.exit(0)
@@ -1878,11 +1881,11 @@ def run(selftest: bool = False, image: Optional[str] = None, dev: bool = False) 
     setup_logging()
     try:   # before any use of CONFIG_DIR (Start menu shortcut, hidden cursors)
         if migrate_config():
-            log.info("réglages repris de l'ancien dossier .config, désormais dans %s", CONFIG_DIR)
+            log.info("settings moved from the old .config folder, now in %s", CONFIG_DIR)
     except OSError as e:
-        log.warning("anciens réglages non repris : %s", e)
+        log.warning("old settings not moved: %s", e)
     if not selftest and not single_instance():
-        log.info("déjà lancé : arrêt de cette copie")
+        log.info("already running: this copy stops")
         from PySide6.QtWidgets import QMessageBox
         from .icon import app_icon
         qapp = QApplication.instance() or QApplication(sys.argv)
@@ -1895,13 +1898,13 @@ def run(selftest: bool = False, image: Optional[str] = None, dev: bool = False) 
         try:
             refresh_autostart()  # start with Windows: path updated if the folder was renamed
         except OSError as e:
-            log.warning("démarrage avec Windows non mis à jour : %s", e)
+            log.warning("start with Windows not updated: %s", e)
         try:   # Mac: folder moved or cloned again, otherwise the browser would start the bridge of the old folder
             if refresh_bridge is not None and refresh_bridge():
-                log.info("pont Yomitan : lanceur mis à jour pour ce dossier (actif au prochain lancement du "
-                         "navigateur)")
+                log.info("Yomitan bridge: launcher updated for this folder (in use from the browser's next "
+                         "start)")
         except OSError as e:
-            log.warning("pont Yomitan non mis à jour : %s", e)
+            log.warning("Yomitan bridge not updated: %s", e)
     fresh = False
     try:   # Start menu shortcut: name and lantern of the notifications (updated if the folder moved)
         from .icon import ICO_FILE
@@ -1911,11 +1914,11 @@ def run(selftest: bool = False, image: Optional[str] = None, dev: bool = False) 
         fresh = not dev and ensure_identity(app_dir(), target, CONFIG_DIR / "raccourci_menu.json", arguments=arguments,
                                 icon=ICO_FILE)
         if fresh:
-            log.info("raccourci Ukiyomi créé dans le menu Démarrer")
+            log.info("Ukiyomi shortcut created in the Start menu")
     except OSError as e:
-        log.warning("raccourci du menu Démarrer non créé (notifications au nom de Python) : %s", e)
+        log.warning("Start menu shortcut not created (notifications in the name of Python): %s", e)
     settings = Settings.load()
-    log.info("langue de l'interface : %s", set_language(settings.language))
+    log.info("interface language: %s", set_language(settings.language))
     app = App(settings)
     app.dev = dev
     if fresh:

@@ -153,6 +153,6 @@ class Toaster:
             self._notifier.show(toast)
             return True
         except Exception:  # noqa: BLE001 — packages missing, Windows refusing…: icon balloons
-            log.exception("notification Windows impossible : bulles de l'icône à la place")
+            log.exception("Windows notification impossible: icon balloons instead")
             self.broken = True
             return False

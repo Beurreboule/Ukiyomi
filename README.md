@@ -1,4 +1,4 @@
-> *"Claude : recode Yomininja from scratch and make it better. Make no mistake."*
+> *"Claude: recode YomiNinja from scratch and make it better. Make no mistake."*
 
 <p align="center">
   <img src="assets/ukiyomi_512.png" alt="Ukiyomi logo: a paper lantern glowing on the water" width="96">
@@ -49,7 +49,8 @@ select. If you can see it on your screen, you can look it up.
 ## What you need
 
 - **A computer with one of these systems:**
-  - **Windows 10 or 11** (64-bit): ready-made installer, nothing else to install.
+  - **Windows 10 or 11** (64-bit): ready-made installer, nothing else to install (on Windows 10, add the
+    Japanese language to Windows, see *Text recognition* below).
   - **macOS 13 Ventura or later**, on a Mac with an Apple chip (M1 or later): ready-made app, nothing else to
     install. On a Mac with an Intel processor, Ukiyomi is installed from its source code in a few Terminal
     commands (step by step below, no programming knowledge needed).
@@ -64,7 +65,10 @@ select. If you can see it on your screen, you can look it up.
 
 **Text recognition** comes with your system, nothing to download: on Windows 11, the one of the **Snipping Tool**
 (fast and very accurate; without it, Ukiyomi falls back to Windows' own text recognition, which makes more
-mistakes); on a Mac, **Live Text**.
+mistakes); on a Mac, **Live Text**. **On Windows 10**, the Snipping Tool cannot read text: Ukiyomi uses Windows'
+own text recognition, which needs the Japanese language. In Windows **Settings › Time & Language › Language**,
+click **Add a language**, choose **Japanese** and keep its **Optical character recognition** feature (the setup
+check has a button to that page, and tells you when it is missing).
 
 ## Installation on Windows
 
@@ -79,10 +83,15 @@ mistakes); on a Mac, **Live Text**.
 4. Ukiyomi's **lantern icon** appears next to the clock (if you don't see it, click the small **^** arrow next to
    the clock). The first time, the **Setup check** window opens by itself.
 5. In the setup check, look at the **Text recognition** line. If it shows ✗ or !, click **Copy the files** (or
-   **Get Snipping Tool** if it is missing, then **Check again**).
+   **Get Snipping Tool** if it is missing, then **Check again**). On Windows 10, the line asks for the Japanese
+   language instead: click **Language settings**, add Japanese (see [What you need](#what-you-need)), then
+   **Check again**.
 6. Continue with **[First steps](#first-steps)** below.
 
-To uninstall: Windows **Settings › Apps**, find **Ukiyomi** in the list, then **Uninstall**.
+To uninstall: Windows **Settings › Apps**, find **Ukiyomi** in the list, then **Uninstall**. Your settings and
+imported dictionaries are kept for a later reinstall; to remove them too, delete the folders `%APPDATA%\Ukiyomi`
+and `%LOCALAPPDATA%\Ukiyomi` (paste each path into File Explorer's address bar), and `%USERPROFILE%\.config\oneocr`
+(the copy of the Snipping Tool's text recognition).
 
 ## Installation on macOS
 
@@ -253,7 +262,7 @@ On a Mac, **Alt** is the **⌥ Option** key (⌥S, ⌥⇧S, ⌥A).
 | Rest the mouse on a word | Look up the word (after 0.2 s; or hold a key instead, such as Shift: **Settings › Reading**) |
 | **Alt** + move | Select text and copy it |
 | **Alt+A** or **＋** | Add the word to Anki (✓: already there; **↗** shows it in Anki) |
-| Mouse wheel, **A / D** | Lengthen / shorten the matched word, while a card is shown (Q / D on AZERTY keyboards) |
+| Mouse wheel up / down, **D / A** | Lengthen / shorten the matched word, while a card is shown (D / Q on AZERTY keyboards) |
 | **Esc**, or a click outside the card | Close |
 | **Alt+Shift+S** | Draw a fixed area to read (for example a game's dialogue box) |
 
@@ -310,8 +319,8 @@ statistics and never checks anything online by itself. The only thing that can b
 word's writing and reading, to JapanesePod101, to fetch its pronunciation, and only if you turn it on: the ▶
 button (**Settings › Card**) sends the word when you click it, the Anki pronunciation (**Settings › Anki**) when
 you add a card. Both are off by default. Ukiyomi's bridge to Yomitan only answers programs of your own computer,
-never web pages. Settings are in `%APPDATA%\Ukiyomi`, the log in `%LOCALAPPDATA%\Ukiyomi\logs` (on a Mac:
-`~/Library/Application Support/Ukiyomi`).
+never web pages. Settings are in `%APPDATA%\Ukiyomi`, imported dictionaries and the log in
+`%LOCALAPPDATA%\Ukiyomi` (on a Mac, everything is in `~/Library/Application Support/Ukiyomi`).
 
 ## Reporting a problem
 
@@ -338,7 +347,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): running from source, tests, translations
 
 ## License and credits
 
-Ukiyomi is free software under the **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)).
+Copyright © 2026 JosiolaMenace. Ukiyomi is free software under the **GNU General Public License v3.0 or later**
+([LICENSE](LICENSE)).
 It is a personal project, maintained in spare time.
 
 Ukiyomi would not exist without the people who built the tools it learned from. Thank you to the

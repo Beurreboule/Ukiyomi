@@ -5,7 +5,7 @@
 #
 #     sh packaging/make_mac_app.sh
 #
-# Needs the .venv with PyInstaller: .venv/bin/python -m pip install -e ".[build]"
+# Needs the .venv with PyInstaller: .venv/bin/python -m pip install -e ".[build]" -c packaging/constraints.txt
 # The app is signed "ad hoc" (on this Mac only), not by an Apple developer: on another Mac, macOS asks once to
 # confirm the opening (System Settings > Privacy & Security > Open Anyway), and each new version is a new app for
 # the permissions (Screen Recording…).
@@ -15,7 +15,7 @@ cd "$ROOT"
 PY="$ROOT/.venv/bin/python"
 [ -x "$PY" ] || { echo "No $PY: create the .venv first (see CONTRIBUTING.md)." >&2; exit 1; }
 "$PY" -c "import PyInstaller" 2>/dev/null || {
-  echo "PyInstaller missing: $PY -m pip install -e \".[build]\"" >&2; exit 1; }
+  echo "PyInstaller missing: $PY -m pip install -e \".[build]\" -c packaging/constraints.txt" >&2; exit 1; }
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
 case $(uname -m) in
   arm64) KIND=apple-silicon ;;

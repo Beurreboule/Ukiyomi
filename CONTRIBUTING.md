@@ -5,9 +5,10 @@ small, focused pull requests are the most welcome.
 
 ## Reporting a bug
 
-Right-click the tray icon › **Copy the diagnostic**, and paste it into the issue with the steps that lead to the
-problem. The diagnostic contains your Windows version, Ukiyomi's settings, the state of OCR / Yomitan / Anki and
-the end of the log, without any text you read or your user name.
+Right-click the lantern next to the clock (on a Mac, click it in the menu bar) › **Copy the diagnostic (for a bug
+report)**, and paste it into the issue with the steps that lead to the problem. The diagnostic contains your Windows
+or macOS version, Ukiyomi's settings, the state of OCR / Yomitan / Anki and the end of the log, without any text you
+read or your user name.
 
 ## Running from source
 
@@ -54,8 +55,7 @@ Other commands, handy while developing (`python -m ukiyomi --help`):
 .venv\Scripts\python -m pytest
 ```
 
-Tests that need OneOCR (Snipping Tool), Windows' Japanese OCR or private screenshots skip themselves when those
-are missing; on a Mac (`.venv/bin/python -m pytest`), `tests/test_macos.py` checks the macOS version, Windows-only
+Tests that need OneOCR (Snipping Tool) or Windows' Japanese OCR skip themselves when those are missing; on a Mac (`.venv/bin/python -m pytest`), `tests/test_macos.py` checks the macOS version, Windows-only
 tests skip themselves. Please add a test with every fix or feature. `tools/make_demo.py` draws a scene with public-domain
 Japanese text (`scene()`): use it for OCR tests instead of screenshots of copyrighted games or books.
 
@@ -92,7 +92,7 @@ mouse with a Quartz event tap (Accessibility permission, off by default). On a M
 (VisionKit, vertical text included), with the Vision framework as a fallback; `tests/test_macos.py` covers that
 folder.
 
-Code comments are mostly in French (the project started that way); new code and comments in English are welcome.
+Code, comments, log messages and the command line are in English; only the interface is translated (see below).
 
 ## Translations
 
@@ -110,7 +110,7 @@ The dictionary card itself stays in English, like the dictionaries it shows.
 ## Building the installer and the Mac app
 
 ```
-.venv\Scripts\python -m pip install -e ".[build]"
+.venv\Scripts\python -m pip install -e ".[build]" -c packaging\constraints.txt
 winget install JRSoftware.InnoSetup
 powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 ```
@@ -120,6 +120,14 @@ This builds `dist\app\Ukiyomi\` (`Ukiyomi.exe`, and `ukiyomi-bridge.exe` started
 `packaging/ukiyomi.iss` (Inno Setup). Keep the version in `pyproject.toml`, `ukiyomi/__init__.py` and
 `packaging/version_info.txt` in sync.
 
+`packaging/constraints.txt` holds the exact library versions of the released builds, so that a build can be made
+again identically; update it on purpose, and try the new build, before tagging a version. The license texts of
+everything bundled are gathered at build time by `packaging/bundle_licenses.py` into the app's `licenses` folder;
+`THIRD_PARTY.md` describes them.
+
+On a version tag (`v1.0.0`…), `.github/workflows/release.yml` runs the tests, builds the installer and the
+portable `.zip` on GitHub's Windows runner and attaches them to a draft release, to check and publish by hand.
+
 To try a build as on a new PC, `powershell -ExecutionPolicy Bypass -File packaging\sandbox.ps1` opens Windows
 Sandbox (Windows Pro, feature to turn on once) with `dist\` on its desktop, read-only. The sandbox has no Snipping
 Tool, so it also tests the Windows OCR fallback.
@@ -127,7 +135,7 @@ Tool, so it also tests the Windows OCR fallback.
 ### The Mac app
 
 ```
-.venv/bin/python -m pip install -e ".[build]"
+.venv/bin/python -m pip install -e ".[build]" -c packaging/constraints.txt
 sh packaging/make_mac_app.sh
 ```
 

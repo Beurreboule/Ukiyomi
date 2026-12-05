@@ -1,5 +1,7 @@
-# On a version tag (v1.0.0…): build Ukiyomi.exe, the portable zip and the installer, and attach them to a
-# draft GitHub release, to check and publish by hand; then the Mac app (.dmg), added to the same draft.
+# On a version tag (v1.0.0…): test, then build Ukiyomi.exe, the portable zip and the installer, and attach them to a
+# draft GitHub release, to check and publish by hand; then the Mac app (.dmg), added to the same draft. The
+# libraries are installed in the versions of packaging/constraints.txt, so that a build can be made again
+# identically.
 name: Release
 on:
   push:
@@ -10,17 +12,21 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: python -m venv .venv
-      - run: .venv\Scripts\python -m pip install -e ".[dev,build]"
+      - run: .venv\Scripts\python -m pip install -e ".[dev,build]" -c packaging/constraints.txt
+      - run: .venv\Scripts\python -m pytest -q
+        env:
+          QT_QPA_PLATFORM: offscreen
       - run: choco install innosetup -y --no-progress
-      - run: powershell -ExecutionPolicy Bypass -File packaging\build.ps1
-      - uses: softprops/action-gh-release@v2
+      - run: powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -RequireInstaller
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60   # v3.0.5
         with:
           draft: true
+          fail_on_unmatched_files: true
           files: |
             dist/*-setup.exe
             dist/*-portable.zip
@@ -29,12 +35,15 @@ jobs:
     needs: build
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: python -m venv .venv
-      - run: .venv/bin/python -m pip install -e ".[build]"
+      - run: .venv/bin/python -m pip install -e ".[dev,build]" -c packaging/constraints.txt
+      - run: .venv/bin/python -m pytest -q
+        env:
+          QT_QPA_PLATFORM: offscreen
       - run: sh packaging/make_mac_app.sh
       - run: gh release upload "$GITHUB_REF_NAME" dist/*.dmg --clobber
         env:

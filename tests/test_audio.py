@@ -50,17 +50,18 @@ def opener_of(data=None, error=None):
     return opener
 
 
-def test_recording_is_returned_and_missing_or_unreachable_audio_gives_none(monkeypatch):
+def test_recording_is_returned_and_missing_or_unreachable_audio_is_told_apart(monkeypatch):
     mp3 = b"ID3 mot"
     got = opener_of(mp3)
-    assert audio.fetch_word_audio("猫", "ねこ", opener=got) == mp3 and got.asked[0][1] == 6.0
+    assert audio.download("猫", "ねこ", opener=got) == (audio.FOUND, mp3) and got.asked[0][1] == 6.0
     placeholder = b"The audio for this clip is currently not available"
     monkeypatch.setattr(audio, "JPOD_MISSING_MD5", hashlib.md5(placeholder).hexdigest())
-    assert audio.fetch_word_audio("猫", "いぬ", opener=opener_of(placeholder)) is None   # no recording
-    assert audio.fetch_word_audio("猫", "ねこ", opener=opener_of(error=urllib.error.URLError("offline"))) is None
-    assert audio.fetch_word_audio("猫", "ねこ", opener=opener_of(error=TimeoutError())) is None
-    assert audio.fetch_word_audio("猫", "ねこ", opener=opener_of(b"x" * (audio.MAX_BYTES + 1))) is None
-    assert audio.fetch_word_audio("", "", opener=opener_of(mp3)) is None
+    assert audio.download("猫", "いぬ", opener=opener_of(placeholder)) == (audio.MISSING, None)   # no recording
+    offline = (audio.UNREACHABLE, None)
+    assert audio.download("猫", "ねこ", opener=opener_of(error=urllib.error.URLError("offline"))) == offline
+    assert audio.download("猫", "ねこ", opener=opener_of(error=TimeoutError())) == offline
+    assert audio.download("猫", "ねこ", opener=opener_of(b"x" * (audio.MAX_BYTES + 1))) == (audio.MISSING, None)
+    assert audio.download("", "", opener=opener_of(mp3)) == (audio.MISSING, None)
 
 
 # ---------------------------------------------------------------- note type
@@ -173,12 +174,13 @@ def test_duplicate_is_refused_before_downloading_anything(monkeypatch):
 
 
 @pytest.mark.skipif(os.environ.get("UKIYOMI_LIVE_NET") != "1",
-                    reason="interroge JapanesePod101 : UKIYOMI_LIVE_NET=1 pour le lancer")
+                    reason="queries JapanesePod101: set UKIYOMI_LIVE_NET=1 to run it")
 def test_live_japanesepod101_has_common_words_and_reports_missing_ones():
-    mp3 = audio.fetch_word_audio("猫", "ねこ")
+    status, mp3 = audio.download("猫", "ねこ")
+    assert status == audio.FOUND
     assert mp3[:3] == b"ID3" or (mp3[0] == 0xFF and mp3[1] & 0xE0 == 0xE0)    # MP3 header or frame
-    assert audio.fetch_word_audio("コーヒー", "コーヒー")
-    assert audio.fetch_word_audio("猫", "いぬ") is None
+    assert audio.download("コーヒー", "コーヒー")[0] == audio.FOUND
+    assert audio.download("猫", "いぬ") == (audio.MISSING, None)
 
 
 def test_answers_are_remembered_but_not_a_silent_network(monkeypatch):

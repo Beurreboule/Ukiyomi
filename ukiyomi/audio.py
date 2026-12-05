@@ -61,17 +61,11 @@ def download(term: str, reading: str, timeout: float = 6.0, opener=None) -> tupl
         with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
             data = r.read(MAX_BYTES + 1)
     except (urllib.error.URLError, TimeoutError, ConnectionError, OSError, ValueError) as e:
-        log.warning("audio du mot indisponible (%s) : %s", SOURCE_NAME, e)
+        log.warning("word audio unavailable (%s): %s", SOURCE_NAME, e)
         return UNREACHABLE, None
     if not data or len(data) > MAX_BYTES or hashlib.md5(data).hexdigest() == JPOD_MISSING_MD5:
         return MISSING, None
     return FOUND, data
-
-
-def fetch_word_audio(term: str, reading: str, timeout: float = 6.0, opener=None) -> Optional[bytes]:
-    """The word's recording (MP3), or None if there is none or JapanesePod101 does not answer: audio
-    never prevents adding the card."""
-    return download(term, reading, timeout, opener)[1]
 
 
 _cache: "collections.OrderedDict[tuple[str, str], tuple[str, Optional[bytes]]]" = collections.OrderedDict()

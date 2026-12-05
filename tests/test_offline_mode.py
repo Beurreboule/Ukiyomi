@@ -2,6 +2,8 @@
 built-in dictionary, installation check, Dictionary tab of the settings."""
 from __future__ import annotations
 
+import sys
+
 import pytest
 from test_anki_model import FakeAnki, block_of
 from test_dictionary import FREQ, FRENCH, KANJI, TERMS, make_zip
@@ -79,7 +81,7 @@ def test_setup_check_shows_imported_dictionaries(local, tmp_path):
     assert row.state == OK and "4" in row.detail and "Jitendex" in row.detail
     row.actions[0][1]()
     assert imported == [1]
-    empty = LocalDictionary(tmp_path / "vide.sqlite")
+    empty = LocalDictionary(tmp_path / "empty.sqlite")
     row = dictionary_row(empty, lambda: None)
     assert row.state == BAD and len(row.actions) == 2   # import, find dictionaries
 
@@ -91,7 +93,7 @@ def test_setup_rows_and_first_run_in_offline_mode(local, tmp_path, monkeypatch):
     assert keys[1].key == "yomitan" and keys[1].title == "Dictionnaires"
     monkeypatch.setattr(native, "ocr_ready", lambda: True)
     assert not needs_setup(local)
-    assert needs_setup(LocalDictionary(tmp_path / "vide.sqlite"))
+    assert needs_setup(LocalDictionary(tmp_path / "empty.sqlite"))
 
 
 def test_settings_dictionary_tab_manages_the_list(local, monkeypatch):
@@ -107,7 +109,7 @@ def test_settings_dictionary_tab_manages_the_list(local, monkeypatch):
     titles = [dlg.dict_list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(dlg.dict_list.count())]
     assert titles == ["Jitendex.org [2026-01-01]", "JMdict (French)", "BCCWJ", "KANJIDIC"]
     dlg.dict_list.setCurrentRow(1)
-    dlg._move_dictionary(-1)                                      # JMdict (French) monte
+    dlg._move_dictionary(-1)                                      # JMdict (French) moves up
     assert [d.title for d in local.dictionaries()][:2] == ["JMdict (French)", "Jitendex.org [2026-01-01]"]
     assert dlg.dict_list.currentRow() == 0
     dlg.dict_list.item(0).setCheckState(Qt.CheckState.Unchecked)  # disabled
@@ -151,3 +153,29 @@ def test_app_switches_source_and_forgets_results(local, monkeypatch):
     assert not app.cache and not app.kanji_cache and not app.seen_dictionaries
     assert app._yomitan_down_until == 0.0 and app.links["yomitan"] is None
     assert app._known_dictionaries() == ["Jitendex.org", "JMdict (French)"]
+
+
+def test_dictionaries_move_out_of_the_settings_folder_once(tmp_path):
+    from ukiyomi.dictionary.local import moved_database
+    old, new = tmp_path / "Roaming" / "dictionaries.sqlite", tmp_path / "Local" / "dictionaries.sqlite"
+    d = LocalDictionary(old)
+    d.store.import_zip(make_zip(tmp_path / "j.zip", "Jitendex.org [2026-01-01]", TERMS))
+    d.store.close()
+    assert moved_database(old, new) == new and new.is_file()
+    assert not list(old.parent.iterdir())                         # nothing left behind, write-ahead log included
+    moved = LocalDictionary(new)
+    assert [i.title for i in moved.dictionaries()] == ["Jitendex.org [2026-01-01]"]
+    moved.store.close()
+    assert moved_database(old, new) == new                        # done once: nothing more to move
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows refuses to move an open file")
+def test_dictionaries_in_use_stay_where_they_are(tmp_path):
+    from ukiyomi.dictionary.local import moved_database
+    old, new = tmp_path / "Roaming" / "dictionaries.sqlite", tmp_path / "Local" / "dictionaries.sqlite"
+    d = LocalDictionary(old)
+    d.store.import_zip(make_zip(tmp_path / "j.zip", "Jitendex.org [2026-01-01]", TERMS))
+    try:
+        assert moved_database(old, new) == old and old.is_file() and not new.exists()   # moved at a later start
+    finally:
+        d.store.close()

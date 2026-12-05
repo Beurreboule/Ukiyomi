@@ -77,7 +77,7 @@ class Deinflector:
                 else:
                     waiting.append((name, cond))
             if len(waiting) == len(pending):
-                raise ValueError("conditions en boucle dans les règles de désinflexion")
+                raise ValueError("conditions in a loop in the deinflection rules")
             pending = waiting
         for name, cond in data["conditions"].items():
             if cond.get("isDictionaryForm"):
@@ -111,7 +111,7 @@ class Deinflector:
                 for j, rule in enumerate(t.rules):
                     if not conditions_match(conds, rule.conditions_in) or not rule.matches(current):
                         continue
-                    if any(f == (t.id, j, current) for f in trace):   # boucle : Yomitan l'ignore aussi
+                    if any(f == (t.id, j, current) for f in trace):   # loop: Yomitan skips it too
                         continue
                     results.append((rule.apply(current), rule.conditions_out, ((t.id, j, current),) + trace))
         names = {t.id: t.name for t in self.transforms}

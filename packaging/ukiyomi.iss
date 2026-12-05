@@ -4,7 +4,8 @@
 ;
 ; Installs for the current user only (no administrator rights) in %LOCALAPPDATA%\Programs\Ukiyomi;
 ; Start menu shortcut carrying Ukiyomi's notification identity; desktop shortcut and start with Windows
-; optional. Uninstalling removes Ukiyomi's Yomitan bridge but keeps the settings (AppData\Roaming\Ukiyomi).
+; optional. Uninstalling removes Ukiyomi's Yomitan bridge but keeps the settings (AppData\Roaming\Ukiyomi) and
+; the imported dictionaries (AppData\Local\Ukiyomi).
 
 #ifndef AppVersion
   #define AppVersion "1.0.0"
@@ -16,7 +17,11 @@ AppId={{6F1C2B7E-4E0A-4B8E-9C35-2D7A1E9B5C10}
 AppName=Ukiyomi
 AppVersion={#AppVersion}
 AppVerName=Ukiyomi {#AppVersion}
-AppPublisher=Ukiyomi
+AppPublisher=JosiolaMenace
+AppPublisherURL=https://github.com/JosiolaMenace/Ukiyomi
+AppSupportURL=https://github.com/JosiolaMenace/Ukiyomi/issues
+AppUpdatesURL=https://github.com/JosiolaMenace/Ukiyomi/releases
+AppCopyright=Copyright (C) 2026 JosiolaMenace, GPL-3.0-or-later
 DefaultDirName={autopf}\Ukiyomi
 DefaultGroupName=Ukiyomi
 DisableProgramGroupPage=yes

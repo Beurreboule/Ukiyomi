@@ -99,10 +99,10 @@ def test_adder_reports_duplicates_and_probe():
     probe_note = anki.checked[-1]
     assert probe_note["fields"]["Front"] == "ぶつかる" and probe_note["fields"]["Back"] == ""
     assert AnkiAdder(yt, FakeAnki(can=True), format_name="Expression").probe("x", "y").status == "absent"
-    assert AnkiAdder(yt, anki, format_name="inconnu").current_format()["name"] == "Expression"
+    assert AnkiAdder(yt, anki, format_name="unknown").current_format()["name"] == "Expression"
 
 
-# ------------------------------------------------------------------ faux serveur AnkiConnect
+# ------------------------------------------------------------------ fake AnkiConnect server
 class Handler(BaseHTTPRequestHandler):
     requests: list = []
     old_version = False   # old AnkiConnect, without canAddNotesWithErrorDetail
@@ -185,7 +185,7 @@ def test_card_shows_anki_button_and_status():
     from ukiyomi.card import ADD_LINK, card_html
     entry = {"headwords": [{"term": "食べる", "reading": "たべる"}],
              "definitions": [{"dictionary": "Jitendex.org", "entries": ["to eat"]}]}
-    assert ADD_LINK in card_html([entry], anki_button_shown=True)                       # bouton ＋
+    assert ADD_LINK in card_html([entry], anki_button_shown=True)                       # ＋ button
     assert ADD_LINK not in card_html([entry])                                            # no button
     present = card_html([entry], anki_status="present", anki_button_shown=True)
     assert "✓" in present and ADD_LINK not in present
@@ -226,7 +226,7 @@ def test_open_button_only_when_the_word_is_already_in_anki():
     assert OPEN_LINK in card(AnkiResult("present", source="Genki Decks", note_ids=[7]))
     assert OPEN_LINK in card(AnkiResult("added", note_ids=[8]))
     assert OPEN_LINK in card(AnkiResult("duplicate", forceable=True, note_ids=[7]))   # ＋ then ↗ below
-    assert OPEN_LINK not in card(AnkiResult("present"))                               # note introuvable
+    assert OPEN_LINK not in card(AnkiResult("present"))                               # note not found
     assert OPEN_LINK not in card(AnkiResult("adding", note_ids=[7]))
     assert OPEN_LINK not in card(None)
     shown = card(AnkiResult("present", note_ids=[7]))
@@ -287,9 +287,9 @@ def test_open_button_shows_the_notes_in_anki_then_closes_the_overlay():
 
 def test_a_missing_deck_is_an_error_not_a_duplicate(fake_ankiconnect):
     client = AnkiClient(fake_ankiconnect)
-    assert client.can_add(build_note(FORMAT, {"expression": "重複"})) is False          # vrai doublon
+    assert client.can_add(build_note(FORMAT, {"expression": "重複"})) is False          # real duplicate
     with pytest.raises(AnkiError, match="Paquet Anki introuvable : Nulle part"):
         client.can_add(build_note({**FORMAT, "deck": "Nulle part"}, {"expression": "食べる"}))
-    Handler.old_version = True                                                         # ancien AnkiConnect
+    Handler.old_version = True                                                         # older AnkiConnect
     assert client.can_add(build_note(FORMAT, {"expression": "食べる"})) is True
     assert Handler.requests[-1]["action"] == "canAddNotes"

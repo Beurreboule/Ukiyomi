@@ -1,0 +1,41 @@
+# Exact versions of the libraries inside the release builds (.github/workflows/release.yml): those of the
+# v1.0.0 build. Change them on purpose, then build and try the app before tagging a new version:
+#     pip install -e ".[dev,build]" -c packaging/constraints.txt
+# The Tests workflow keeps using the latest versions, so that a coming problem shows there first.
+
+# Qt
+PySide6-Essentials==6.12.1
+shiboken6==6.12.1
+
+# images, screen capture
+pillow==13.0.0
+numpy==2.4.6
+mss==10.2.0
+
+# Windows: Snipping Tool OCR, Windows OCR and notifications
+oneocr==1.0.12
+winrt-runtime==4.2.1
+winrt-Windows.Data.Xml.Dom==4!10.0.28000.2957
+winrt-Windows.Globalization==4!10.0.28000.2957
+winrt-Windows.Graphics.Imaging==4!10.0.28000.2957
+winrt-Windows.Media.Ocr==4!10.0.28000.2957
+winrt-Windows.Storage.Streams==4!10.0.28000.2957
+winrt-Windows.UI.Notifications==4!10.0.28000.2957
+winrt-windows-foundation==4!10.0.28000.2957
+winrt-windows-foundation-collections==4!10.0.28000.2957
+
+# macOS: Live Text and Vision, Quartz, Cocoa
+pyobjc-core==13.1
+pyobjc-framework-Cocoa==13.1
+pyobjc-framework-CoreML==13.1
+pyobjc-framework-Quartz==13.1
+pyobjc-framework-Vision==13.1
+
+# building the app
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.10
+altgraph==0.17.5
+packaging==26.4
+pefile==2024.8.26
+pywin32-ctypes==0.2.3
+macholib==1.16.4

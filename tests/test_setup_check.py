@@ -46,8 +46,9 @@ def no_ocr_files(tmp_path, monkeypatch):
     return tmp_path / "oneocr"
 
 
-@pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement (fichiers de l'Outil Capture)")
+@pytest.mark.skipif(not IS_WINDOWS, reason="Windows only (Snipping Tool files)")
 def test_ocr_files_missing_then_present(no_ocr_files, monkeypatch):
+    monkeypatch.setattr(engines, "snipping_tool_reads_text", lambda: True)      # Windows 11
     monkeypatch.setattr(engines, "windows_ocr_available", lambda: True)
     row = ocr_row()
     assert row.state == WARN and "reconnaissance de texte de Windows" in row.detail   # fallback in use
@@ -63,7 +64,26 @@ def test_ocr_files_missing_then_present(no_ocr_files, monkeypatch):
     assert ocr_row().state == OK
 
 
-@pytest.mark.skipif(not IS_WINDOWS, reason="Windows uniquement")
+@pytest.mark.skipif(not IS_WINDOWS, reason="Windows only")
+def test_windows_10_reads_with_windows_ocr_and_asks_for_the_japanese_language(no_ocr_files, monkeypatch):
+    import ukiyomi.setup_check as setup_check
+    monkeypatch.setattr(engines, "snipping_tool_reads_text", lambda: False)     # Windows 10
+    monkeypatch.setattr(engines, "windows_ocr_available", lambda: True)
+    assert ocr_row().state == OK and engines.ocr_ready()
+    assert engines.ocr_fallback_note() == ""                     # no "install Snipping Tool" message
+    monkeypatch.setattr(engines, "windows_ocr_available", lambda: False)
+    row = ocr_row()
+    assert row.state == BAD and not engines.ocr_ready() and "japonais" in row.detail
+    assert [label for label, _ in row.actions] == ["Paramètres de langue"]
+    opened = []
+    monkeypatch.setattr(setup_check.webbrowser, "open", opened.append)
+    row.actions[0][1]()
+    assert opened == [engines.LANGUAGE_SETTINGS]
+    with pytest.raises(engines.OcrError, match="Windows 11"):
+        engines.ensure_oneocr_files()                            # no Snipping Tool to copy from
+
+
+@pytest.mark.skipif(not IS_WINDOWS, reason="Windows only")
 def test_yomitan_states_and_bridge_installation(tmp_path, monkeypatch):
     import ukiyomi.bridge as bridge
     monkeypatch.setattr(bridge, "host_dir", lambda: tmp_path)
@@ -111,7 +131,7 @@ def test_keys_row_and_first_run_rule(no_ocr_files):
     if not IS_WINDOWS:
         assert not needs_setup(Client(True), PREFIX)          # macOS: nothing to install for the OCR
         return
-    assert needs_setup(Client(True), PREFIX)                                 # fichiers OCR absents
+    assert needs_setup(Client(True), PREFIX)                                 # OCR files missing
     no_ocr_files.mkdir()
     for f in engines.ONEOCR_FILES:
         (no_ocr_files / f).write_bytes(b"x")

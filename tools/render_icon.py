@@ -1,7 +1,7 @@
 """Images of Ukiyomi's icon from the drawing assets/ukiyomi.svg, rendered by Microsoft Edge (with Google Fonts'
 Kaisei Decol font, as on the logo sheet).
 
-    .venv/Scripts/python.exe bench/render_icon.py
+    .venv/Scripts/python.exe tools/render_icon.py
     ->  assets/ukiyomi.ico (one sharp image per size, 16 to 256 px) and assets/ukiyomi_512.png
 
 The transparent background is recovered by rendering the icon twice, on a white then on a black background.
@@ -50,7 +50,7 @@ def shoot(html: Path, out: Path, width: int, height: int) -> np.ndarray:
                         f"--screenshot={out}", html.as_uri()], timeout=120, capture_output=True)
         if out.exists() and out.stat().st_size:
             return np.asarray(Image.open(out).convert("RGB"), dtype=np.float64)
-    raise RuntimeError("Edge n'a pas produit de capture")
+    raise RuntimeError("Edge did not produce a screenshot")
 
 
 def main() -> None:
@@ -58,7 +58,7 @@ def main() -> None:
     width, height = sum(SIZES) + GAP * (len(SIZES) - 1), SIZES[0]
     with tempfile.TemporaryDirectory() as tmp:
         shots = []
-        for name, bg in (("blanc", "#ffffff"), ("noir", "#000000")):
+        for name, bg in (("white", "#ffffff"), ("black", "#000000")):
             html = Path(tmp) / f"{name}.html"
             html.write_text(page(svg, bg), encoding="utf-8")
             shots.append(shoot(html, Path(tmp) / f"{name}.png", width, height))
@@ -77,7 +77,7 @@ def main() -> None:
             img.save(buf, "PNG")
             pngs[s] = buf.getvalue()
     ICO_FILE.write_bytes(ico_bytes(pngs))
-    print(f"{ICO_FILE} ({len(pngs)} tailles) et {BIG}")
+    print(f"{ICO_FILE} ({len(pngs)} sizes) and {BIG}")
 
 
 if __name__ == "__main__":

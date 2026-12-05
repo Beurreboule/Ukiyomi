@@ -17,7 +17,7 @@ def draw_page(image: Image.Image, page: Page) -> Image.Image:
     d = ImageDraw.Draw(layer)
     try:
         font = ImageFont.load_default(size=15)
-    except TypeError:  # Pillow ancien
+    except TypeError:  # older Pillow
         font = ImageFont.load_default()
 
     def poly(box: Box) -> list[tuple[float, float]]:

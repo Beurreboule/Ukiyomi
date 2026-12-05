@@ -36,7 +36,7 @@ def const_list(js: str, name: str) -> list:
     """Value of an array constant of the file (array of texts, or of pairs of texts)."""
     m = re.search(rf"^const {name} = \[(.*?)\];", js, re.S | re.M)
     if not m:
-        raise ValueError(f"constante introuvable : {name}")
+        raise ValueError(f"constant not found: {name}")
     body = m.group(1)
     pairs = re.findall(rf"\[{STR}, {STR}\]", body)
     return [[unquote(a), unquote(b)] for a, b in pairs] if pairs else strings(body)
@@ -83,7 +83,7 @@ def convert(js: str) -> dict:
             cin, cout = strings(m.group(1)), strings(m.group(2))
             transforms[-1]["rules"] += [["wholeWord", f"{v[:-1]}います", v, cin, cout] for v in honorific]
         elif "Inflection" in line:
-            raise ValueError(f"règle non reconnue : {line.strip()}")
+            raise ValueError(f"rule not understood: {line.strip()}")
     return {"source": "Yomitan, ext/js/language/ja/japanese-transforms.js (GPL-3.0-or-later)",
             "rule_format": ["type", "inflected", "deinflected", "conditionsIn", "conditionsOut"],
             "conditions": conditions, "transforms": transforms}
@@ -93,7 +93,7 @@ def main() -> None:
     data = convert(Path(sys.argv[1]).read_text(encoding="utf-8"))
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"{OUT}: {len(data['transforms'])} transformations, "
-          f"{sum(len(t['rules']) for t in data['transforms'])} règles, {len(data['conditions'])} conditions")
+          f"{sum(len(t['rules']) for t in data['transforms'])} rules, {len(data['conditions'])} conditions")
 
 
 if __name__ == "__main__":

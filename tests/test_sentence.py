@@ -50,6 +50,14 @@ def test_name_tag_title_and_far_paragraph_are_not_glued_to_the_sentence():
     assert parts(page, "段落です")[0] == "次の"
 
 
+def test_name_box_of_a_dialogue_window_is_not_glued_to_the_sentence():
+    small = 0.8 * SIZE   # the name, a bit smaller than the text, just above it
+    words = [RawWord(ch, Box(100 + (i + 0.5) * small, 100 + small / 2, small, small)) for i, ch in enumerate("坊っちゃん")]
+    name = RawLine("坊っちゃん", Box(100 + 5 * small / 2, 100 + small / 2, 5 * small, small), words)
+    page = build_page([name, hline("親譲りの無鉄砲で小供の時から損ばかりしている。", 100, 100 + small + 25)], 3000, 1500)
+    assert parts(page, "無鉄砲") == ("親譲りの", "無鉄砲", "で小供の時から損ばかりしている。")
+
+
 def test_vertical_columns_split_by_a_wide_spacing_are_joined_too():
     right, left = vline("今日は教室を出たところで", 300, 100), vline("女の子とぶつかった。", 300 - SIZE - GAP, 100)
     page = build_page([left, right], 3000, 1500)

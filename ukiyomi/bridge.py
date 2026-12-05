@@ -187,14 +187,14 @@ def serve(inp: BinaryIO, out: BinaryIO, port: int = PORT) -> int:
                 ask_previous_to_quit(port)
                 asked = True
             if time.monotonic() > deadline:
-                log.exception("port %d déjà pris", port)
+                log.exception("port %d already taken", port)
                 return 1
             time.sleep(0.25)
 
     def stop() -> None:
         threading.Thread(target=server.shutdown, daemon=True).start()
 
-    log.info("pont Yomitan prêt (port %d, processus %d)", port, os.getpid())
+    log.info("Yomitan bridge ready (port %d, process %d)", port, os.getpid())
     try:
         server.serve_forever()
     finally:
@@ -214,7 +214,7 @@ def main() -> int:
     try:
         return serve(sys.stdin.buffer, sys.stdout.buffer, int(os.environ.get("UKIYOMI_BRIDGE_PORT") or PORT))
     except Exception:  # noqa: BLE001 — nothing may go to standard output
-        log.exception("pont Yomitan arrêté")
+        log.exception("Yomitan bridge stopped")
         return 1
 
 

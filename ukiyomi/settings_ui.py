@@ -141,7 +141,7 @@ class SettingsDialog(QDialog):
         self.source.currentIndexChanged.connect(self._sync_enabled)
         self._sync_enabled()
 
-    # ------------------------------------------------------------ onglets
+    # ------------------------------------------------------------ tabs
     def _reading_tab(self, settings: Settings) -> QWidget:
         self.mode = QComboBox()
         for k, label in CAPTURE_MODES.items():

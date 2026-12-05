@@ -38,7 +38,7 @@ def font_path(bold: bool = False) -> Path:
             return folder / name
     if sys.platform == "darwin" and MAC_FALLBACK[bold].exists():
         return MAC_FALLBACK[bold]
-    raise FileNotFoundError(f"police {name} absente (BIZ UDGothic, fournie avec Windows 10 / 11)")
+    raise FileNotFoundError(f"font {name} missing (BIZ UDGothic, which comes with Windows 10 / 11)")
 
 
 def scene(size: tuple[int, int] = SIZE) -> Image.Image:
@@ -46,7 +46,7 @@ def scene(size: tuple[int, int] = SIZE) -> Image.Image:
     w, h = size
     img = Image.new("RGB", size)
     draw = ImageDraw.Draw(img)
-    for y in range(h):                                       # ciel : bleu nuit vers orange
+    for y in range(h):                                       # sky: night blue to orange
         t = y / h
         draw.line([(0, y), (w, y)], fill=(int(40 + 190 * t), int(52 + 90 * t), int(110 - 40 * t)))
     draw.ellipse((w * 0.68, h * 0.18, w * 0.68 + 90, h * 0.18 + 90), fill=(255, 226, 170))
@@ -166,7 +166,7 @@ def main() -> int:
     save_gif(docs / "demo.gif", shots)
     cards = [im for im, ms in shots if ms == CARD_MS]
     cards[0].save(docs / "screenshot.png", optimize=True)     # the card of the first word
-    print(f"docs/demo.gif ({(docs / 'demo.gif').stat().st_size // 1024} Ko), docs/screenshot.png")
+    print(f"docs/demo.gif ({(docs / 'demo.gif').stat().st_size // 1024} KB), docs/screenshot.png")
     return 0
 
 

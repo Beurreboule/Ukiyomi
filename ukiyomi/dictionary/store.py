@@ -90,7 +90,7 @@ class Store:
         conn = getattr(self._local, "conn", None)
         if conn is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            conn = sqlite3.connect(self.path, timeout=30, isolation_level=None)   # transactions explicites
+            conn = sqlite3.connect(self.path, timeout=30, isolation_level=None)   # explicit transactions
             conn.execute("PRAGMA journal_mode = WAL")   # lookups go on during an import
             conn.executescript(SCHEMA)
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
@@ -196,7 +196,7 @@ class Store:
                              (counts["terms"], counts["meta"], counts["kanji"], did))
         return next(d for d in self.dictionaries() if d.title == title)
 
-    # ------------------------------------------------------------ recherche
+    # ------------------------------------------------------------ lookup
     def find_terms(self, texts: Iterable[str]) -> list[tuple]:
         """Entries whose written form or reading equals one of the texts (enabled dictionaries only):
         (id, dict, expression, reading, definition_tags, rules, score, glossary, sequence, term_tags)."""
@@ -234,15 +234,6 @@ class Store:
             "SELECT k.character, k.onyomi, k.kunyomi, k.tags, k.meanings, k.stats, d.title FROM kanji k "
             "JOIN dictionaries d ON d.id = k.dict WHERE d.enabled = 1 AND k.character = ? "
             "ORDER BY d.priority, d.id", (character,)).fetchall()
-
-    def tag_info(self, dict_id: int, names: Iterable[str]) -> dict[str, tuple]:
-        names = list(dict.fromkeys(n for n in names if n))
-        if not names:
-            return {}
-        marks = ",".join("?" * len(names))
-        return {r[0]: r[1:] for r in self.connect().execute(
-            f"SELECT name, category, sort, notes, score FROM tags WHERE dict = ? AND name IN ({marks})",
-            [dict_id, *names])}
 
 
 def _read_index(zf: zipfile.ZipFile) -> dict:

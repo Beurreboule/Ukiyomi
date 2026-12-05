@@ -7,7 +7,8 @@ First public version. Out of the box: English interface, plain hover (the card a
 and pronunciation off; everything can be changed in Settings.
 
 - Screen OCR on demand (Alt+S): window under the mouse, around the mouse, whole screen or a fixed area;
-  horizontal and vertical Japanese, furigana ignored. OneOCR (Snipping Tool) with Windows OCR as a fallback.
+  horizontal and vertical Japanese, furigana ignored. OneOCR (Snipping Tool) with Windows OCR as a fallback;
+  on Windows 10, Windows OCR once the Japanese language is added (the setup check opens the right settings).
 - Hover lookups in the built-in dictionary (offline, the default): import Yomitan dictionary .zip files
   (Jitendex, JMdict, KANJIDIC, frequency lists…), same deinflection as Yomitan. Or through Yomitan in the browser,
   with Ukiyomi's own bridge to the extension, installed in one click from the setup check; the bridge answers
@@ -15,16 +16,18 @@ and pronunciation off; everything can be changed in Settings.
 - Dictionary card: meanings, reading, estimated JLPT level, frequency, example sentence, optional second-language
   line, other possible words, kanji readings, optional ▶ to hear the word (JapanesePod101, needs the internet);
   adjustable text size, dark or light theme.
-- Anki: one-key cards with the sentence read on screen and kanji tiles, optional pronunciation (off by default),
-  "already known" marks across the whole collection.
+- Anki: one-key cards with the sentence read on screen (without the name box of a game's dialogue window) and kanji
+  tiles, optional pronunciation (off by default), "already known" marks across the whole collection.
 - Made for games: optional automatic re-read when the dialogue changes, text copy by selection; optionally, the
   mouse is held on the overlay while reading, and a click or the wheel outside the card goes straight to the
   game.
 - Settings in tabs (Reading, Mouse, Dictionary, Card, Shortcuts, Anki, General), setup check window, diagnostic
-  for bug reports, English and French interface, installer and portable version.
-- macOS 13+ (from source): Live Text reads the screen at Retina sharpness, vertical text included, with the
-  Vision framework as a fallback; ⌥S / ⇧ shortcuts, menu bar icon, Yomitan bridge for Firefox, Zen, Chrome,
-  Edge and Brave, opening at login, and `packaging/make_mac_launcher.sh` for an Ukiyomi.app launcher; scrolling
-  the page closes the overlay (optionally, on a highlighted word, the wheel changes its length), and Ukiyomi's
-  messages show briefly under the menu bar; mouse on the overlay for games (Quartz event tap, Accessibility
-  permission, off by default).
+  for bug reports, English and French interface, installer and portable version; the license texts of
+  everything inside the app are in its `licenses` folder.
+- macOS 13+: Ukiyomi.app in a `.dmg` for Apple silicon, nothing else to install (Intel Macs: from source, with
+  `packaging/make_mac_launcher.sh` for an Ukiyomi.app launcher). Live Text reads the screen at Retina
+  sharpness, vertical text included, with the Vision framework as a fallback; ⌥S / ⇧ shortcuts, menu bar icon,
+  Yomitan bridge for Firefox, Zen, Chrome, Edge and Brave, opening at login; scrolling the page closes the
+  overlay (optionally, on a highlighted word, the wheel changes its length), and Ukiyomi's messages show
+  briefly under the menu bar; mouse on the overlay for games (Quartz event tap, off by default). Both options
+  need the Accessibility permission, which Ukiyomi asks for when one of them is turned on.

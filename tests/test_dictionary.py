@@ -147,7 +147,7 @@ def test_import_reads_format_1_term_banks(tmp_path):
     assert e["definitions"][0]["entries"] == ["cat", "pussy"]
 
 
-# ------------------------------------------------------------------ recherche
+# ------------------------------------------------------------------ lookup
 @pytest.mark.parametrize("text, expected", [
     ("食べさせられなかったよ", ("食べる", "たべる", "食べさせられなかった")),
     ("読んでいる本", ("読む", "よむ", "読んでいる")),   # Yomitan's "-いる" rule

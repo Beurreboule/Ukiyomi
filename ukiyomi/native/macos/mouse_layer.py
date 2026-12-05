@@ -330,7 +330,7 @@ class MouseLayer(threading.Thread):
         """An event tap for these events, in the tap thread, off (None without the Accessibility permission)."""
         import Quartz
         if not trusted():
-            self.denied, self.denied_reason = True, "pas d'autorisation Accessibilité"
+            self.denied, self.denied_reason = True, "no Accessibility permission"
             return None
         mask = 0
         for kind in types:
@@ -338,7 +338,7 @@ class MouseLayer(threading.Thread):
         tap = Quartz.CGEventTapCreate(Quartz.kCGSessionEventTap, Quartz.kCGHeadInsertEventTap,
                                       Quartz.kCGEventTapOptionDefault, mask, callback, None)
         if tap is None:                                   # trusted, yet refused
-            self.denied, self.denied_reason = True, "crochet refusé malgré l'autorisation"
+            self.denied, self.denied_reason = True, "hook refused despite the permission"
             return None
         Quartz.CGEventTapEnable(tap, False)              # on only while needed
         source = Quartz.CFMachPortCreateRunLoopSource(None, tap, 0)

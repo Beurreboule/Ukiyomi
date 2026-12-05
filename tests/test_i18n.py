@@ -16,10 +16,10 @@ FIELDS = re.compile(r"\{\w*\}")
 def test_every_text_of_the_code_has_a_french_translation_with_the_same_fields():
     texts, fr = update_po.extract(), read_po(LOCALE_DIR / "fr.po")
     missing = [t for t in texts if t not in fr]
-    assert not missing, f"textes sans traduction : lancer python tools/update_po.py puis traduire : {missing}"
+    assert not missing, f"texts without a translation: run python tools/update_po.py, then translate: {missing}"
     wrong = [t for t in texts if sorted(FIELDS.findall(t)) != sorted(FIELDS.findall(fr[t]))]
-    assert not wrong, f"champs {{…}} différents entre l'anglais et le français : {wrong}"
-    assert not [t for t in fr if t not in texts], "traductions inutilisées : lancer python tools/update_po.py"
+    assert not wrong, f"{{…}} fields differ between English and French: {wrong}"
+    assert not [t for t in fr if t not in texts], "unused translations: run python tools/update_po.py"
 
 
 def test_language_follows_the_setting_then_windows_and_falls_back_to_english():

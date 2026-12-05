@@ -11,6 +11,7 @@ from typing import Optional
 # Usual places on a Mac. The logs stay next to the settings: bridge.host_dir() puts the Yomitan bridge
 # beside LOG_DIR, which must therefore be a folder of Ukiyomi's own.
 CONFIG_DIR = Path.home() / "Library" / "Application Support" / "Ukiyomi"
+DATA_DIR = CONFIG_DIR      # imported dictionaries: a Mac has no roaming folder to keep them out of
 LOG_DIR = CONFIG_DIR / "logs"
 
 

@@ -4,11 +4,19 @@
 #
 # A folder rather than a single file: fast startup, and Qt's files (LGPL) stay replaceable.
 # OneOCR's files are not included: each user copies them from their own Snipping Tool.
+# The license texts of everything inside go to _internal\licenses (packaging/bundle_licenses.py).
+import re
+import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_submodules
+from PySide6.QtCore import qVersion
+
+sys.path.insert(0, SPECPATH)
+from bundle_licenses import collect as collect_licenses  # noqa: E402
 
 ROOT = Path(SPECPATH).parent
+VERSION = re.search(r'^version = "(.+)"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.M).group(1)
 ICON = str(ROOT / "assets" / "ukiyomi.ico")
 
 datas = [
@@ -26,10 +34,11 @@ excludes = ["tkinter", "owocr", "torch", "matplotlib", "pytest", "PyInstaller",
 
 def useless(dest: str) -> bool:
     """Files Ukiyomi never uses (about 35 MB): software OpenGL (the interface does not use
-    OpenGL), Pillow's AVIF decoder, Qt's network and TLS, Qt translations other than the buttons' ones."""
+    OpenGL), Pillow's AVIF decoder, Qt's network and TLS, Qt translations other than the buttons' ones.
+    Python's own OpenSSL (libssl, libcrypto) stays: the pronunciation is downloaded over HTTPS."""
     d = dest.replace("\\", "/").lower()
     name = d.rsplit("/", 1)[-1]
-    if name in ("opengl32sw.dll", "qt6network.dll") or name.startswith(("_avif.", "libcrypto-1_1", "libssl-1_1")):
+    if name in ("opengl32sw.dll", "qt6network.dll") or name.startswith("_avif."):
         return True
     if "/plugins/tls/" in d or "/plugins/networkinformation/" in d:
         return True
@@ -43,6 +52,7 @@ app.datas = [entry for entry in app.datas if not useless(entry[0])]
 bridge = Analysis([str(ROOT / "packaging" / "bridge_main.py")], pathex=[str(ROOT)], excludes=excludes + ["PySide6"],
                   hiddenimports=["ukiyomi.native.windows.browsers",    # --uninstall
                                   "ukiyomi.native.windows.system"])     # folders (bridge log)
+app.datas += collect_licenses((app, bridge), ROOT / "build" / "licenses-windows", VERSION, qVersion())
 MERGE((app, "app_main", "Ukiyomi"), (bridge, "bridge_main", "ukiyomi-bridge"))
 
 app_exe = EXE(PYZ(app.pure), app.scripts, [], exclude_binaries=True, name="Ukiyomi", icon=ICON, console=False,

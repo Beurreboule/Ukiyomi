@@ -12,9 +12,11 @@ def _windows_dir(variable: str, fallback: str) -> Path:
     return Path(os.environ.get(variable) or Path.home() / fallback)
 
 
-# Usual Windows folders: settings in AppData\Roaming, log in AppData\Local
+# Usual Windows folders: settings in AppData\Roaming (small: they may follow the user to another PC), the rest
+# in AppData\Local: imported dictionaries (hundreds of MB, never roamed) and the log
 CONFIG_DIR = _windows_dir("APPDATA", "AppData/Roaming") / "Ukiyomi"
-LOG_DIR = _windows_dir("LOCALAPPDATA", "AppData/Local") / "Ukiyomi" / "logs"
+DATA_DIR = _windows_dir("LOCALAPPDATA", "AppData/Local") / "Ukiyomi"
+LOG_DIR = DATA_DIR / "logs"
 
 
 def system_language() -> str:

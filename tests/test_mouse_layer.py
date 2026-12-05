@@ -26,7 +26,7 @@ def test_moves_are_held_back_and_drive_the_virtual_pointer():
     for _ in range(50):
         s.handle(WM_MOUSEMOVE, (600, 400), real=real)
     assert s.pos == (1919, 405)                         # not beyond the screen being read
-    assert s.handle(WM_MOUSEWHEEL, (500, 400), data=120 << 16) is True      # molette retenue aussi…
+    assert s.handle(WM_MOUSEWHEEL, (500, 400), data=120 << 16) is True      # wheel held back too…
     assert s.handle(WM_MOUSEWHEEL, (500, 400), data=(0x10000 - 240) << 16) is True
     assert list(s.events) == [("wheel", 120, 1919, 405), ("wheel", -240, 1919, 405)]   # … and reported
 
@@ -230,7 +230,7 @@ def test_pointer_position_replaces_the_real_mouse_while_on_the_layer(app, monkey
 
 # ---------------------------------------------------------------- real Windows hook (on request)
 @pytest.mark.skipif(os.environ.get("UKIYOMI_LIVE_MOUSE") != "1",
-                    reason="bloque la vraie souris une seconde : UKIYOMI_LIVE_MOUSE=1 pour le lancer")
+                    reason="blocks the real mouse for a second: set UKIYOMI_LIVE_MOUSE=1 to run it")
 def test_live_hook_freezes_the_real_cursor(tmp_path):
     import ctypes
     from ctypes import wintypes as W
@@ -266,9 +266,9 @@ def test_live_hook_freezes_the_real_cursor(tmp_path):
     try:
         assert layer.engage(start, mon)
         assert marker.exists()                                   # cursors hidden
-        send(0x1, 30, -20)                                       # mouvement relatif
+        send(0x1, 30, -20)                                       # relative movement
         send(0x1, 5, 5)
-        send(0x2), send(0x4)                                     # clic gauche
+        send(0x2), send(0x4)                                     # left click
         send(0x0800, data=120)                                   # one wheel notch upwards
         time.sleep(0.1)
         assert cursor() == start                                 # the real cursor did not move
@@ -281,7 +281,7 @@ def test_live_hook_freezes_the_real_cursor(tmp_path):
     finally:
         layer.release(warp=layer.pos)                            # "where the pointer is" setting
         time.sleep(0.1)
-    assert not marker.exists()                                   # curseurs rendus
+    assert not marker.exists()                                   # cursors given back
     assert cursor() == pointer                                   # the cursor reappears on the pointer
     send(0x1, 3, 0)
     moved = cursor()
@@ -291,7 +291,7 @@ def test_live_hook_freezes_the_real_cursor(tmp_path):
 
 
 @pytest.mark.skipif(os.environ.get("UKIYOMI_LIVE_MOUSE") != "1",
-                    reason="touche à la vraie souris : UKIYOMI_LIVE_MOUSE=1 pour le lancer")
+                    reason="uses the real mouse: set UKIYOMI_LIVE_MOUSE=1 to run it")
 def test_live_wheel_only_capture_leaves_the_mouse_free():
     import ctypes
     from ctypes import wintypes as W
@@ -370,7 +370,7 @@ def test_engaging_the_layer_follows_the_click_and_wheel_options(app):
 
 
 @pytest.mark.skipif(os.environ.get("UKIYOMI_LIVE_MOUSE") != "1",
-                    reason="couvre l'écran et touche à la vraie souris : UKIYOMI_LIVE_MOUSE=1 pour le lancer")
+                    reason="covers the screen and uses the real mouse: set UKIYOMI_LIVE_MOUSE=1 to run it")
 def test_live_click_outside_the_card_lands_under_ukiyomis_pointer():
     import ctypes
     from ctypes import wintypes as W

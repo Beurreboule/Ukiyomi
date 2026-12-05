@@ -23,7 +23,7 @@ def run_imports(local, paths: list[str], on_progress: Callable[[str, int, int], 
             info = local.store.import_zip(Path(path), progress=lambda i, n, name=name: on_progress(name, i, n))
         except Exception as e:  # noqa: BLE001 — damaged or unexpected file: reported, and the next ones are imported
             if not isinstance(e, (DictionaryImportError, OSError)):
-                log.warning("import de %s : %r", name, e)
+                log.warning("import of %s: %r", name, e)
             lines.append(tr("{file}: not imported ({error})").format(file=name, error=e))
             continue
         lines.append(tr("{title}: imported").format(title=info.title))

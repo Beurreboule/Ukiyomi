@@ -23,6 +23,16 @@ def is_kana(ch: str) -> bool:
     return is_hiragana(ch) or is_katakana(ch)
 
 
+def to_hiragana(text: str) -> str:
+    """Katakana -> hiragana (ー and the other characters unchanged)."""
+    return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in text)
+
+
+def to_katakana(text: str) -> str:
+    """Hiragana -> katakana."""
+    return "".join(chr(ord(c) + 0x60) if "ぁ" <= c <= "ゖ" else c for c in text)
+
+
 def is_japanese(ch: str) -> bool:
     return is_kanji(ch) or is_kana(ch)
 

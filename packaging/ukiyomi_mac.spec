@@ -6,11 +6,17 @@
 #
 # One program, Contents/MacOS/Ukiyomi: the application, and the Yomitan bridge when the browser starts it with
 # "bridge" (packaging/app_main.py passes the arguments on, like python -m ukiyomi).
+# The license texts of everything inside go to Contents/Resources/licenses (packaging/bundle_licenses.py).
 import os
 import re
+import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_submodules
+from PySide6.QtCore import qVersion
+
+sys.path.insert(0, SPECPATH)
+from bundle_licenses import collect as collect_licenses  # noqa: E402
 
 ROOT = Path(SPECPATH).parent
 VERSION = re.search(r'^version = "(.+)"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.M).group(1)
@@ -42,6 +48,7 @@ app = Analysis([str(ROOT / "packaging" / "app_main.py")], pathex=[str(ROOT)], da
                excludes=excludes)
 app.binaries = [entry for entry in app.binaries if not useless(entry[0])]
 app.datas = [entry for entry in app.datas if not useless(entry[0])]
+app.datas += collect_licenses((app,), ROOT / "build" / "licenses-mac", VERSION, qVersion())
 
 exe = EXE(PYZ(app.pure), app.scripts, [], exclude_binaries=True, name="Ukiyomi", console=False,
           argv_emulation=False)
@@ -56,5 +63,5 @@ BUNDLE(files, name="Ukiyomi.app", icon=ICON, bundle_identifier="io.github.josiol
            "LSMinimumSystemVersion": "13.0",
            "LSUIElement": True,              # no Dock icon: Ukiyomi lives in the menu bar
            "NSHighResolutionCapable": True,
-           "NSHumanReadableCopyright": "Ukiyomi, GPL-3.0-or-later",
+           "NSHumanReadableCopyright": "Copyright (C) 2026 JosiolaMenace, GPL-3.0-or-later",
        })

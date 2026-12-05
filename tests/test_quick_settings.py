@@ -20,7 +20,7 @@ def glosses(senses):
 
 def test_dictionaries_chosen_in_settings_feed_the_card():
     assert dictionary_names([ENTRY]) == ["Jitendex.org", "JMdict", "JMdict (French)", "Wiktionnaire FR"]
-    main, backup = split_dictionaries(ENTRY)                                  # automatique
+    main, backup = split_dictionaries(ENTRY)                                  # automatic
     assert glosses(main) == ["cat"] and glosses(backup) == ["chat"]
     main, backup = split_dictionaries(ENTRY, "JMdict", "Wiktionnaire FR")
     assert glosses(main) == ["cat (animal)"] and glosses(backup) == ["félin domestique"]
@@ -34,7 +34,7 @@ def test_adjust_shortcuts_follow_the_lookup_key():
     assert follow_lookup_key("shift+q", "shift", "ctrl") == "ctrl+q"
     assert follow_lookup_key("shift+d", "shift", "alt") == "alt+d"
     assert follow_lookup_key("ctrl+alt+q", "shift", "ctrl") == "ctrl+alt+q"   # chosen by hand: kept
-    assert follow_lookup_key("shift+q", "shift", "none") == "q"               # simple survol : Q tout seul
+    assert follow_lookup_key("shift+q", "shift", "none") == "q"               # plain hover: Q alone
     assert follow_lookup_key("q", "none", "ctrl") == "ctrl+q"                 # back to a simple hover
     assert follow_lookup_key("shift+q", "none", "ctrl") == "ctrl+q"
     assert follow_lookup_key("ctrl+alt+q", "shift", "none") == "ctrl+alt+q"
@@ -48,7 +48,7 @@ def test_settings_tabs_roundtrip_and_lookup_change_moves_the_adjust_keys():
     from ukiyomi.settings_ui import SettingsDialog
     QApplication.instance() or QApplication([])
     dlg = SettingsDialog(Settings(), autostart=False, dictionaries=["Jitendex.org", "JMdict (French)"])
-    dlg.lookup.setCurrentIndex(dlg.lookup.findData("ctrl"))                   # Maj -> Ctrl
+    dlg.lookup.setCurrentIndex(dlg.lookup.findData("ctrl"))                   # Shift -> Ctrl
     dlg.main_dict.setCurrentIndex(dlg.main_dict.findData("Jitendex.org"))
     dlg.backup_dict.setCurrentIndex(dlg.backup_dict.findData("none"))
     dlg.cursor_return.setCurrentIndex(dlg.cursor_return.findData("pointer"))
@@ -106,12 +106,12 @@ def test_simple_hover_settings_get_plain_q_and_d(tmp_path):
     assert (s.shorter_hotkey, s.longer_hotkey) == (SHORTER_KEY, "ctrl+alt+d")   # the one chosen by hand stays
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows uniquement (codes de position du clavier)")
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only (keyboard position codes)")
 def test_default_adjust_keys_follow_the_place_on_the_keyboard():
     from ukiyomi.config import LONGER_KEY, SHORTER_KEY
     from ukiyomi.native.windows.system import key_at, physical_key
     assert physical_key("a") == key_at(0x1E, "a") and physical_key("d") == key_at(0x20, "d")
-    assert key_at(0x1E, "a") in ("a", "q") and key_at(0x20, "d") == "d"     # QWERTY : A / D ; AZERTY : Q / D
+    assert key_at(0x1E, "a") in ("a", "q") and key_at(0x20, "d") == "d"     # QWERTY: A / D; AZERTY: Q / D
     assert key_at(0x7FF, "x") == "x"                                       # unknown key: fallback letter
     s = Settings()                                                         # simple hover: the key alone
     assert (s.shorter_hotkey, s.longer_hotkey) == (SHORTER_KEY, LONGER_KEY)
@@ -139,7 +139,7 @@ def test_wheel_on_the_layer_lengthens_or_shortens_the_word():
     app.adjust_match = steps.append
     app._on_layer_button("wheel", 120, 300, 200)                             # one notch up
     app._on_layer_button("wheel", -240, 300, 200)                            # two notches down
-    app._on_layer_button("wheel", 60, 300, 200)                              # molette fine : demi-cran…
+    app._on_layer_button("wheel", 60, 300, 200)                              # fine wheel: half a notch…
     assert steps == [1, -1, -1]
     app._on_layer_button("wheel", 60, 300, 200)                              # … then the other half
     assert steps == [1, -1, -1, 1]
@@ -291,7 +291,7 @@ def test_quick_menu_and_tray_menu_share_the_same_settings(app):
                       "Souris sur le calque", "Retour de la souris", "À sa place d'avant la lecture",
                       "Là où est le pointeur d'Ukiyomi", "Zone lue", "Fenêtre sous la souris",
                       "Autour de la souris", "Écran entier", "Zone fixe"]
-    app._return_actions["pointer"][0].trigger()                               # menu rapide
+    app._return_actions["pointer"][0].trigger()                               # quick menu
     app._mode_actions["screen"][1].trigger()
     app._layer_actions[1].trigger()                                           # mouse layer off
     assert (app.s.cursor_return, app.s.capture_mode, app.s.mouse_layer) == ("pointer", "screen", False)
@@ -302,12 +302,12 @@ def test_quick_menu_and_tray_menu_share_the_same_settings(app):
 def test_lookup_key_from_the_quick_menu_moves_the_adjust_shortcuts(app):
     from ukiyomi.native import VK
     menu, quick = menus(app)
-    assert app._lookup_actions["none"].isChecked() and not app._lookup_actions["alt"].isEnabled()   # Alt : copie
+    assert app._lookup_actions["none"].isChecked() and not app._lookup_actions["alt"].isEnabled()   # Alt: copy
     app._lookup_actions["ctrl"].trigger()
     assert (app.s.lookup_key, app.lookup_vk) == ("ctrl", VK["ctrl"])
     q, d = app.s.shorter_hotkey.split("+")[-1], app.s.longer_hotkey.split("+")[-1]   # Q / D in AZERTY
     assert (app.s.shorter_hotkey, app.s.longer_hotkey) == (f"ctrl+{q}", f"ctrl+{d}")
-    app._lookup_actions["none"].trigger()                                     # simple survol
+    app._lookup_actions["none"].trigger()                                     # plain hover
     assert (app.s.lookup_key, app.lookup_vk, app.s.shorter_hotkey, app.s.longer_hotkey) == ("none", None, q, d)
     app.set_lookup_key("alt")                                                 # used to copy: refused
     assert app.s.lookup_key == "none" and app._lookup_actions["none"].isChecked()

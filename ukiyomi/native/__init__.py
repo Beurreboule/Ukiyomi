@@ -19,9 +19,11 @@ macos/__init__.py), so that Retina screens are read at full sharpness.
 The interface texts that differ on a Mac (key names ⌥S, "Open Ukiyomi at login", the menu bar…) are chosen in
 platform_ui.py and where they are shown (IS_MAC); a system without a mouse layer hides its settings.
 
-Outside this folder, a few things still assume Windows and will need a second look on another system:
-- runtime.py: the names of the installed programs (Ukiyomi.exe, ukiyomi-bridge.exe), a Mac app is a bundle;
-- packaging/: PyInstaller recipe and Inno Setup installer, Windows only;
+Outside this folder, a few things know about Windows and macOS and will need a second look on a third system:
+- runtime.py: the names of the installed programs (Ukiyomi.exe and ukiyomi-bridge.exe; one program inside
+  Ukiyomi.app on a Mac);
+- packaging/: one PyInstaller recipe per system (ukiyomi.spec, ukiyomi_mac.spec), the Inno Setup installer for
+  Windows, the .dmg script for macOS;
 - default settings: engine "oneocr" (open_engine() falls back silently to the system's best engine) and the
   "alt+s" style shortcuts.
 """
@@ -58,6 +60,7 @@ API = {
     "ensure_identity": "notify",      # start menu entry and app identity; True if just created
     # system.py: folders, language, keyboard layout, start with the system, screen scaling
     "CONFIG_DIR": "system",           # settings folder
+    "DATA_DIR": "system",             # big local data: imported dictionaries (on Windows, not roamed)
     "LOG_DIR": "system",              # log folder
     "system_language": "system",      # interface language of the system: "fr", "en"…
     "physical_key": "system",         # letter at the place of this QWERTY letter on the user's keyboard

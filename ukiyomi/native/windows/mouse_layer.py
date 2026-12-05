@@ -161,7 +161,7 @@ class MouseLayer(threading.Thread):
     WATCHDOG_S = 3.0   # with no sign of life from the interface during this time, the mouse is given back
 
     def __init__(self, notify: Callable[[], None], marker: Optional[Path] = None) -> None:
-        super().__init__(name="calque-souris", daemon=True)
+        super().__init__(name="mouse-layer", daemon=True)
         self.notify = notify
         self.marker = marker           # file present while the cursors are hidden
         self.state = PointerState()
@@ -295,14 +295,14 @@ class MouseLayer(threading.Thread):
             pass
         return True
 
-    # ------------------------------------------------------------ curseurs
+    # ------------------------------------------------------------ cursors
     def _hide_cursors(self) -> None:
         if self._hidden:
             return
         if self.marker is not None:
             try:
                 self.marker.parent.mkdir(parents=True, exist_ok=True)
-                self.marker.write_text("curseurs masqués par le calque souris d'Ukiyomi\n", encoding="utf-8")
+                self.marker.write_text("cursors hidden by Ukiyomi's mouse layer\n", encoding="utf-8")
             except OSError:
                 pass
         self._hidden = True

@@ -43,15 +43,15 @@ def parse_hotkey(spec: str) -> tuple[int, int]:
     """"alt+s" -> (MOD_ALT, VK_S). Raises ValueError if the combination is invalid."""
     parts = [p.strip().lower() for p in spec.split("+") if p.strip()]
     if not parts:
-        raise ValueError("raccourci vide")
+        raise ValueError("empty shortcut")
     *mods, key = parts
     mask = 0
     for m in mods:
         if m not in MODS:
-            raise ValueError(f"modificateur inconnu : {m}")
+            raise ValueError(f"unknown modifier: {m}")
         mask |= MODS[m]
     if key not in VK:
-        raise ValueError(f"touche inconnue : {key}")
+        raise ValueError(f"unknown key: {key}")
     return mask, VK[key]
 
 
@@ -128,12 +128,6 @@ def window_rect_at(x: int, y: int) -> Optional[Rect]:
     return r.left, r.top, r.right - r.left, r.bottom - r.top
 
 
-def intersect(a: Rect, b: Rect) -> Optional[Rect]:
-    l, t = max(a[0], b[0]), max(a[1], b[1])
-    r, bt = min(a[0] + a[2], b[0] + b[2]), min(a[1] + a[3], b[1] + b[3])
-    return (l, t, r - l, bt - t) if r > l and bt > t else None
-
-
 def single_instance(name: str = "Local\\ukiyomi_instance") -> bool:
     """True if no other copy of the program is running (named lock kept until the end)."""
     if not IS_WINDOWS:
@@ -191,7 +185,7 @@ class HotkeyThread(threading.Thread):
     """
 
     def __init__(self, callback: Callable[[int], None]) -> None:
-        super().__init__(name="raccourcis", daemon=True)
+        super().__init__(name="shortcuts", daemon=True)
         self.callback = callback
         self._tid = 0
         self._ready = threading.Event()

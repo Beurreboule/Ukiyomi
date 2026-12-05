@@ -11,7 +11,7 @@ import html
 from dataclasses import dataclass
 from typing import Optional
 
-from .textutil import is_kanji
+from .textutil import is_kanji, to_hiragana
 
 MAX_ON = 3        # on readings shown per kanji
 MAX_KUN = 3       # kun readings shown per kanji (one per stem)
@@ -22,14 +22,6 @@ NOT_OWN = "々ヵヶ"   # marks and small ヶ: not kanji to explain
 _VOICED = dict(zip("かきくけこさしすせそたちつてとはひふへほ", "がぎぐげござじずぜぞだぢづでどばびぶべぼ"))
 _SEMI = dict(zip("はひふへほ", "ぱぴぷぺぽ"))
 _EXTRA = {"ち": "じ", "つ": "ず"}   # 鼻血 はなぢ / はなじ
-
-
-def to_hiragana(text: str) -> str:
-    return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in text)
-
-
-def is_kana_char(c: str) -> bool:
-    return "ぁ" <= c <= "ゖ" or "ァ" <= c <= "ヺ" or c == "ー"
 
 
 @dataclass

@@ -31,7 +31,7 @@ def test_box_from_quad_and_contains_rotated():
     assert n.contains(0, 45) and not n.contains(45, 0)
 
 
-# ------------------------------------------------------------------ lignes
+# ------------------------------------------------------------------ lines
 def test_multichar_word_is_split_and_spaces_kept():
     raw = RawLine("ab cd", Box(60, 10, 120, 20), [
         RawWord("ab", Box(20, 10, 40, 20)), RawWord("cd", Box(100, 10, 40, 20))])
@@ -86,6 +86,23 @@ def test_different_sizes_or_far_lines_are_separate_blocks():
     assert texts == ["見出し", "本文です", "別の段落"]
 
 
+def test_name_box_above_the_dialogue_is_a_block_of_its_own():
+    # a game's name box: smaller name just above the text (or same size, set apart); in columns, to its right
+    dialogue = ["親譲りの無鉄砲で小供の時から損ばかりしている。", "小学校に居る時分学校の二階から飛び降りて"]
+    for name in (hline("坊っちゃん", 100, 100, 32), hline("坊っちゃん", 100, 85, 40)):
+        raws = [name, hline(dialogue[0], 100, 158, 40), hline(dialogue[1], 100, 213, 40)]
+        assert [b.text for b in build_page(raws, 2000, 600).blocks] == ["坊っちゃん", "".join(dialogue)]
+    raws = [vline("坊っちゃん", 500, 100, 32), vline("親譲りの無鉄砲で", 430, 100, 40)]
+    assert [b.text for b in build_page(raws, 800, 800).blocks] == ["坊っちゃん", "親譲りの無鉄砲で"]
+
+
+def test_short_line_of_a_paragraph_stays_in_it():
+    # a line broken by hand, or ending on punctuation, is not taken for a name
+    for first in ("なるほど", "ねえ、"):
+        raws = [hline(first, 100, 100, 40), hline("そういうことだったのか。", 100, 155, 40)]
+        assert [b.text for b in build_page(raws, 2000, 600).blocks] == [first + "そういうことだったのか。"]
+
+
 def test_side_by_side_columns_of_a_table_are_not_merged():
     raws = [hline("暮らす", 100, 100, 30), hline("くらす", 400, 100, 30)]
     assert sorted(b.text for b in build_page(raws, 800, 600).blocks) == ["くらす", "暮らす"]
@@ -96,12 +113,12 @@ def test_latin_lines_get_a_space_between_them():
     assert page.blocks[0].text == "in addition"
 
 
-# ------------------------------------------------------------------ survol
+# ------------------------------------------------------------------ hover
 def test_hit_returns_offset_in_block_across_lines():
     page = build_page([hline("日本はロボッ", 100, 100, 40), hline("トの国", 100, 150, 40)], 800, 600)
     hit = page.hit(100 + 3.5 * 40, 120)  # on "ロ"
     assert hit.char.text == "ロ" and hit.text(5) == "ロボットの"
-    assert page.hit(100 + 0.2 * 40, 170).char.text == "ト"   # 2e ligne
+    assert page.hit(100 + 0.2 * 40, 170).char.text == "ト"   # 2nd line
     assert page.hit(700, 500) is None
 
 

@@ -56,7 +56,7 @@ class FakeExtension:
 def start_bridge(port, tmp):
     env = dict(os.environ, UKIYOMI_BRIDGE_PORT=str(port), LOCALAPPDATA=str(tmp))   # log outside the real folder
     if sys.platform != "win32":
-        env["HOME"] = str(tmp)                                     # macOS : journal sous ~/Library
+        env["HOME"] = str(tmp)                                     # macOS: log under ~/Library
     proc = subprocess.Popen([sys.executable, "-u", "-m", "ukiyomi", "bridge"], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, env=env, cwd=os.path.dirname(os.path.dirname(__file__)))
     ext = FakeExtension(proc)
@@ -67,7 +67,7 @@ def start_bridge(port, tmp):
         except OSError:
             time.sleep(0.05)
     proc.kill()
-    raise AssertionError("le pont n'a pas démarré")
+    raise AssertionError("the bridge did not start")
 
 
 def post(port, action, body):
@@ -151,7 +151,7 @@ def test_uninstall_removes_only_ukiyomi_keys(tmp_path):
     try:
         install(("firefox", "chrome"), folder=tmp_path / "ours", key_prefix=prefix, python=tmp_path / "python.exe")
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, f"{prefix}{BROWSERS['edge'][0]}\\{HOST_NAME}") as k:
-            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, str(other / "yomitan_api.json"))   # autre yomitan-api
+            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, str(other / "yomitan_api.json"))   # another yomitan-api
         assert sorted(uninstall(tmp_path / "ours", prefix)) == ["chrome", "firefox"]
         found = registered(prefix)
         assert found["firefox"] is None and found["chrome"] is None and found["edge"] == other / "yomitan_api.json"
