@@ -3,11 +3,32 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: fr\n"
 
-msgid "Recommended dictionary"
-msgstr "Dictionnaire recommandé"
+msgid "Recommended dictionaries"
+msgstr "Dictionnaires recommandés"
 
-msgid "Choose the language of your JMdict definitions."
-msgstr "Choisissez la langue des définitions de JMdict."
+msgid "More options"
+msgstr "Autres options"
+
+msgid "KANJIDIC — kanji readings and meanings"
+msgstr "KANJIDIC — lectures et sens des kanji"
+
+msgid "JMnedict — Japanese proper names (English)"
+msgstr "JMnedict — noms propres japonais (anglais)"
+
+msgid "JMdict — vocabulary with examples"
+msgstr "JMdict — vocabulaire avec exemples"
+
+msgid "JMdict — vocabulary"
+msgstr "JMdict — vocabulaire"
+
+msgid "Import a ZIP file…"
+msgstr "Importer un fichier ZIP…"
+
+msgid "Definition language"
+msgstr "Langue des définitions"
+
+msgid "Choose a recommended vocabulary dictionary to start looking up words offline."
+msgstr "Choisissez un dictionnaire de vocabulaire recommandé pour consulter les mots hors ligne."
 
 msgid "Download ZIP in browser"
 msgstr "Télécharger le ZIP dans le navigateur"
@@ -976,14 +997,6 @@ msgstr "Ukiyomi cherche les mots avec l'extension Yomitan du navigateur, par un 
 #: setup_check.py:63
 msgid "Install the bridge"
 msgstr "Installer le pont"
-
-#: setup_check.py:68
-msgid "Import dictionaries…"
-msgstr "Importer des dictionnaires…"
-
-#: setup_check.py:77
-msgid "No dictionary imported yet. Import Yomitan dictionaries (.zip files, such as Jitendex, JMdict, KANJIDIC or a frequency list): Ukiyomi then looks words up without the browser."
-msgstr "Aucun dictionnaire importé pour l'instant. Importez des dictionnaires Yomitan (fichiers .zip, comme Jitendex, JMdict, KANJIDIC ou une liste de fréquence) : Ukiyomi cherche alors les mots sans le navigateur."
 
 #: setup_check.py:81 setup_check.py:76 setup_check.py:72
 msgid "Dictionaries"

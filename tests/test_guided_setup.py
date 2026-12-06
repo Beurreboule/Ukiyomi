@@ -41,3 +41,29 @@ def test_ankiconnect_checks_protocol_even_if_port_is_open(monkeypatch, reply, ex
         return reply
     monkeypatch.setattr(client, "invoke_slow", respond)
     assert client.connected() is expected
+
+
+def test_recommended_dialog_prioritizes_install_and_uses_selected_archive(monkeypatch):
+    from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QPushButton, QToolButton
+    app = QApplication.instance() or QApplication([])
+    opened = []
+    monkeypatch.setattr(ui.webbrowser, "open", opened.append)
+    monkeypatch.setattr(ui, "progress_dialog", lambda local, paths, parent, filename: filename)
+
+    def select(dialog):
+        language, dictionary = dialog.findChildren(QComboBox)
+        assert dictionary.currentData() == "JMdict_french.zip"
+        assert dictionary.findData("KANJIDIC_french.zip") >= 0
+        language.setCurrentText("Deutsch")
+        assert dictionary.findData("KANJIDIC_french.zip") == -1
+        language.setCurrentText("English")
+        dictionary.setCurrentIndex(dictionary.findData("JMdict_english_with_examples.zip"))
+        assert next(b for b in dialog.findChildren(QPushButton) if b.isDefault()).text() == "Télécharger et importer"
+        menu = dialog.findChild(QToolButton).menu()
+        assert not menu.isVisible()
+        menu.actions()[0].trigger()
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(QDialog, "exec", select)
+    assert ui.recommended_dialog(None) == "JMdict_english_with_examples.zip"
+    assert opened == [ui.DICTIONARY_BASE + "JMdict_english_with_examples.zip"]

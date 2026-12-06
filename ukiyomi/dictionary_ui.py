@@ -39,31 +39,59 @@ LANGUAGES = {"English": "english", "Français": "french", "Deutsch": "german",
              "Русский": "russian", "Slovenščina": "slovenian", "Svenska": "swedish"}
 
 
+def recommended_dictionaries(language):
+    choices = [(tr("JMdict — vocabulary"), f"JMdict_{language}.zip")]
+    if language == "english":
+        choices.append((tr("JMdict — vocabulary with examples"), "JMdict_english_with_examples.zip"))
+    if language in {"english", "french", "spanish"}:
+        choices.append((tr("KANJIDIC — kanji readings and meanings"), f"KANJIDIC_{language}.zip"))
+    choices.append((tr("JMnedict — Japanese proper names (English)"), "JMnedict.zip"))
+    return choices
+
+
 def recommended_dialog(local, parent=None):
-    from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QLabel, QPushButton, QVBoxLayout
+    from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
+                                   QMenu, QToolButton, QVBoxLayout)
     from .i18n import current_language
     dialog = QDialog(parent)
-    dialog.setWindowTitle(tr("Recommended dictionary"))
+    dialog.setWindowTitle(tr("Recommended dictionaries"))
     layout = QVBoxLayout(dialog)
-    layout.addWidget(QLabel(tr("Choose the language of your JMdict definitions.")))
+    form = QFormLayout()
+    layout.addLayout(form)
     language = QComboBox()
     language.addItems(list(LANGUAGES))
     language.setCurrentText("Français" if current_language() == "fr" else "English")
-    layout.addWidget(language)
+    dictionary = QComboBox()
+    form.addRow(tr("Definition language"), language)
+    form.addRow(tr("Dictionary"), dictionary)
 
-    def filename():
-        return f"JMdict_{LANGUAGES[language.currentText()]}.zip"
+    def update_choices():
+        dictionary.clear()
+        for title, filename in recommended_dictionaries(LANGUAGES[language.currentText()]):
+            dictionary.addItem(title, filename)
 
-    direct = QPushButton(tr("Download ZIP in browser"))
-    direct.clicked.connect(lambda: webbrowser.open(DICTIONARY_BASE + filename()))
-    layout.addWidget(direct)
+    language.currentTextChanged.connect(update_choices)
+    update_choices()
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
     install = buttons.addButton(tr("Download and import"), QDialogButtonBox.ButtonRole.AcceptRole)
-    install.clicked.connect(dialog.accept)
+    install.setDefault(True)
+    buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
-    layout.addWidget(buttons)
+    tools = QToolButton()
+    tools.setText(tr("More options"))
+    tools.setAutoRaise(True)
+    tools.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+    menu = QMenu(tools)
+    direct = menu.addAction(tr("Download ZIP in browser"))
+    direct.triggered.connect(lambda: webbrowser.open(DICTIONARY_BASE + dictionary.currentData()))
+    tools.setMenu(menu)
+    footer = QHBoxLayout()
+    footer.addWidget(tools)
+    footer.addStretch()
+    footer.addWidget(buttons)
+    layout.addLayout(footer)
     if dialog.exec():
-        return progress_dialog(local, [], parent, filename())
+        return progress_dialog(local, [], parent, dictionary.currentData())
     return None
 
 

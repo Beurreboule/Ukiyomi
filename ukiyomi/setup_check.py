@@ -65,9 +65,10 @@ def yomitan_row(client, key_prefix: str = "") -> Row:
 
 def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[str]]] = None, recommended=None) -> Row:
     """Offline mode: instead of the Yomitan line, the imported dictionaries and an import button."""
-    actions = [(tr("Import dictionaries…"), import_dictionaries)] if import_dictionaries else []
     from .dictionary_ui import recommended_dialog
-    actions.append((tr("Recommended dictionary"), recommended or (lambda: recommended_dialog(client))))
+    actions = [(tr("Recommended dictionaries"), recommended or (lambda: recommended_dialog(client)))]
+    if import_dictionaries:
+        actions.append((tr("Import a ZIP file…"), import_dictionaries))
     try:
         infos = client.dictionaries(enabled_only=True)
     except Exception as e:  # noqa: BLE001 — unreadable database: say so, importing can rebuild it
@@ -76,8 +77,7 @@ def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[s
     words = [d for d in infos if d.terms]
     if not words:
         return Row("yomitan", BAD, tr("Dictionaries"),
-                   tr("No dictionary imported yet. Import Yomitan dictionaries (.zip files, such as Jitendex, "
-                      "JMdict, KANJIDIC or a frequency list): Ukiyomi then looks words up without the browser."),
+                   tr("Choose a recommended vocabulary dictionary to start looking up words offline."),
                    actions)
     names = ", ".join(d.title for d in infos)
     return Row("yomitan", OK, tr("Dictionaries"),
@@ -222,6 +222,9 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None, anki_connected=
                 col.setContentsMargins(0, 0, 0, 0)
                 for label, action in row.actions:
                     b = QPushButton(label)
+                    if label == tr("Import a ZIP file…"):
+                        b.setFlat(True)
+                        b.setAutoDefault(False)
                     b.clicked.connect(lambda _=False, k=row.key, a=action: self._run(k, a))
                     col.addWidget(b)
                 col.addStretch(1)
