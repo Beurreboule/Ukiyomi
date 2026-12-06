@@ -337,12 +337,15 @@ class Overlay(QWidget):
     # ------------------------------------------------------------ placement
     def cover(self, geometry, dpr: float, phys_origin: tuple[int, int]) -> None:
         """Covers the given screen (logical Qt geometry) whose physical origin is phys_origin."""
+        screen = QGuiApplication.screenAt(geometry.center())
+        if screen is not None:
+            for window in (self, self.popup, self.pointer):
+                window.setScreen(screen)
         self.setGeometry(geometry)
         self._dpr, self._origin = dpr or 1.0, phys_origin
         self.popup.icon_ratio = self._dpr   # the card shows on this screen: its buttons at its sharpness
         # top of the screen taken by the system (Mac menu bar, taskbar at the top): the banner
         # goes below it, otherwise it would be hidden
-        screen = QGuiApplication.screenAt(geometry.center())
         self._top_inset = max(0, screen.availableGeometry().top() - geometry.top()) if screen else 0
         # part of the screen the card may take: without the taskbar (or the Mac menu bar),
         # which would hide it. In the overlay's frame.
