@@ -47,40 +47,24 @@ def no_ocr_files(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows only (Snipping Tool files)")
-def test_ocr_files_missing_then_present(no_ocr_files, monkeypatch):
-    monkeypatch.setattr(engines, "snipping_tool_reads_text", lambda: True)      # Windows 11
-    monkeypatch.setattr(engines, "windows_ocr_available", lambda: True)
-    row = ocr_row()
-    assert row.state == WARN and "reconnaissance de texte de Windows" in row.detail   # fallback in use
+def test_ocr_probes_both_engines_and_offers_repair(monkeypatch):
+    monkeypatch.setattr(engines, "snipping_tool_reads_text", lambda: True)
+    failed = {engines.WindowsOcrEngine}
+    monkeypatch.setattr(engines, "probe", lambda engine: "failed" if engine in failed else "")
     monkeypatch.setattr(engines, "windows_ocr_available", lambda: False)
     row = ocr_row()
-    assert row.state == BAD and [label for label, _ in row.actions] == ["Copier les fichiers", "Obtenir l'Outil Capture"]
-    monkeypatch.setattr(engines, "ensure_oneocr_files",
-                        lambda: (_ for _ in ()).throw(engines.OcrError("Outil Capture introuvable")))
-    assert row.actions[0][1]() == "Outil Capture introuvable"          # the explanation shows below the line
-    no_ocr_files.mkdir()
-    for f in engines.ONEOCR_FILES:
-        (no_ocr_files / f).write_bytes(b"x")
-    assert ocr_row().state == OK
+    assert row.state == WARN and engines.install_japanese_ocr in dict(row.actions).values()
+    failed.add(engines.OneOcrEngine)
+    assert ocr_row().state == BAD
+    failed.clear()
+    assert engines.ocr_ready()
 
 
-@pytest.mark.skipif(not IS_WINDOWS, reason="Windows only")
-def test_windows_10_reads_with_windows_ocr_and_asks_for_the_japanese_language(no_ocr_files, monkeypatch):
-    import ukiyomi.setup_check as setup_check
-    monkeypatch.setattr(engines, "snipping_tool_reads_text", lambda: False)     # Windows 10
-    monkeypatch.setattr(engines, "windows_ocr_available", lambda: True)
-    assert ocr_row().state == OK and engines.ocr_ready()
-    assert engines.ocr_fallback_note() == ""                     # no "install Snipping Tool" message
-    monkeypatch.setattr(engines, "windows_ocr_available", lambda: False)
-    row = ocr_row()
-    assert row.state == BAD and not engines.ocr_ready() and "japonais" in row.detail
-    assert [label for label, _ in row.actions] == ["Paramètres de langue"]
-    opened = []
-    monkeypatch.setattr(setup_check.webbrowser, "open", opened.append)
-    row.actions[0][1]()
-    assert opened == [engines.LANGUAGE_SETTINGS]
-    with pytest.raises(engines.OcrError, match="Windows 11"):
-        engines.ensure_oneocr_files()                            # no Snipping Tool to copy from
+def test_probe_rejects_an_engine_that_returns_no_text():
+    class Empty:
+        def recognize(self, image):
+            return []
+    assert engines.probe(Empty)
 
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows only")
@@ -121,7 +105,7 @@ def test_anki_is_optional_and_the_note_type_can_be_created():
     assert anki_row(adder).state == OK
 
 
-def test_keys_row_and_first_run_rule(no_ocr_files):
+def test_keys_row_and_first_run_rule(no_ocr_files, monkeypatch):
     opened = []
     row = keys_row(Settings(lookup_key="none"), lambda: opened.append(1))
     read = "⌥S" if sys.platform == "darwin" else "Alt+S"
@@ -131,6 +115,7 @@ def test_keys_row_and_first_run_rule(no_ocr_files):
     if not IS_WINDOWS:
         assert not needs_setup(Client(True), PREFIX)          # macOS: nothing to install for the OCR
         return
+    monkeypatch.setattr(engines, "probe", lambda engine: "" if engines.oneocr_present() else "missing")
     assert needs_setup(Client(True), PREFIX)                                 # OCR files missing
     no_ocr_files.mkdir()
     for f in engines.ONEOCR_FILES:

@@ -180,11 +180,48 @@ def oneocr_present() -> bool:
 
 
 def ocr_ready() -> bool:
-    """True if the best engine of this Windows is ready: OneOCR (files already copied from the Snipping Tool),
-    or on Windows 10, whose Snipping Tool cannot read text, Windows' own Japanese OCR."""
-    if oneocr_present():
-        return True
-    return not snipping_tool_reads_text() and windows_ocr_available()
+    return ocr_row().state == "ok"
+
+
+def probe(engine_type) -> str:
+    """Exercise the recognition API too: model files alone do not prove readiness."""
+    from PIL import ImageDraw, ImageFont
+    try:
+        sample = Image.new("RGB", (240, 96), "white")
+        ImageDraw.Draw(sample).text((12, 12), "12345", font=ImageFont.load_default(size=48), fill="black")
+        lines = engine_type().recognize(sample)
+        if not any("12345" in line.text.replace(" ", "") for line in lines):
+            return tr("The OCR test text was not recognized.")
+    except Exception as error:
+        return str(error) or type(error).__name__
+    return ""
+
+
+def install_japanese_ocr() -> str:
+    """Windows owns the UAC prompt. Wait for DISM before the setup dialog retests."""
+    from PySide6.QtCore import QEventLoop, QProcess, Qt
+    from PySide6.QtWidgets import QProgressDialog
+
+    process = QProcess()
+    progress = QProgressDialog(tr("Installing Japanese OCR…"), "", 0, 0)
+    progress.setCancelButton(None)
+    progress.setWindowModality(Qt.WindowModality.ApplicationModal)
+    loop = QEventLoop()
+    process.finished.connect(loop.quit)
+    process.errorOccurred.connect(loop.quit)
+    command = ("$ErrorActionPreference='Stop'; "
+               "$p=Start-Process -FilePath ([IO.Path]::Combine([Environment]::SystemDirectory,'dism.exe')) "
+               "-ArgumentList '/Online','/Add-Capability','/CapabilityName:Language.OCR~~~ja-JP~0.0.1.0' "
+               "-WorkingDirectory ([Environment]::SystemDirectory) -Verb RunAs -Wait -PassThru; exit $p.ExitCode")
+    process.start(POWERSHELL, ["-NoProfile", "-NonInteractive", "-Command", command])
+    progress.show()
+    loop.exec()
+    progress.close()
+    if process.exitCode() == 3010:
+        return tr("Restart Windows to finish installing Japanese OCR.")
+    if process.error() == QProcess.ProcessError.FailedToStart or process.exitCode() != 0:
+        return tr("Installation failed or was cancelled (code {code}).").format(code=process.exitCode())
+    return ""
 
 
 def ocr_summary() -> str:
@@ -208,30 +245,18 @@ STORE_SNIPPING_TOOL = "ms-windows-store://pdp/?productid=9MZ95KL8MR0L"
 def ocr_row():
     """"Text recognition" line of the check window."""
     from ...setup_check import BAD, OK, WARN, Row, open_link
-    if oneocr_present():
-        return Row("ocr", OK, tr("Text recognition"), tr("Ready (files of Windows' Snipping Tool)."))
-    if not snipping_tool_reads_text():          # Windows 10: Windows' own OCR is the only one
-        if windows_ocr_available():
-            return Row("ocr", OK, tr("Text recognition"),
-                       tr("Ready (Windows' own text recognition; the Snipping Tool's, more accurate, needs "
-                          "Windows 11)."))
-        return Row("ocr", BAD, tr("Text recognition"),
-                   tr("On Windows 10, Ukiyomi reads the screen with Windows' own text recognition, which needs the "
-                      "Japanese language: in Windows settings › Time & Language › Language, add Japanese with its "
-                      "“Optical character recognition” feature, then click Check again."),
-                   [(tr("Language settings"), lambda: open_link(LANGUAGE_SETTINGS))])
-
-    def copy() -> Optional[str]:
-        try:
-            ensure_oneocr_files()
-        except OcrError as e:
-            return str(e)
-        return None
-
-    detail = tr("Ukiyomi uses the text recognition of Windows' Snipping Tool; its files are not copied yet.")
-    fallback = windows_ocr_available()
-    if fallback:
-        detail += " " + tr("Meanwhile, Windows' own text recognition is used: it works, but makes more mistakes.")
-    return Row("ocr", WARN if fallback else BAD, tr("Text recognition"), detail,
-               [(tr("Copy the files"), copy),
-                (tr("Get Snipping Tool"), lambda: open_link(STORE_SNIPPING_TOOL))])
+    details, actions = [], []
+    one_ok = False
+    if snipping_tool_reads_text():
+        error = probe(OneOcrEngine)
+        one_ok = not error
+        details.append("OneOCR: " + (error or "✓"))
+        if error:
+            actions.append((tr("Get Snipping Tool"), lambda: open_link(STORE_SNIPPING_TOOL)))
+    error = probe(WindowsOcrEngine)
+    details.append(tr("Japanese Windows OCR") + ": " + (error or "✓"))
+    if error and not windows_ocr_available():
+        actions.extend([(tr("Install Japanese OCR"), install_japanese_ocr),
+                        (tr("Language settings"), lambda: open_link(LANGUAGE_SETTINGS))])
+    state = OK if not error and (one_ok or not snipping_tool_reads_text()) else WARN if one_ok or not error else BAD
+    return Row("ocr", state, tr("Text recognition"), " · ".join(details), actions)
