@@ -187,10 +187,10 @@ def probe(engine_type) -> str:
     """Exercise the recognition API too: model files alone do not prove readiness."""
     from PIL import ImageDraw, ImageFont
     try:
-        sample = Image.new("RGB", (240, 96), "white")
+        sample = Image.new("RGB", (400, 100), "white")
         try:
             font = ImageFont.truetype("meiryo.ttc", 48)
-            expected = "日本語"
+            expected = "こんにちは"
         except OSError:  # Japanese display fonts are optional, independently of the OCR capability.
             font = ImageFont.load_default(size=48)
             expected = "12345"
