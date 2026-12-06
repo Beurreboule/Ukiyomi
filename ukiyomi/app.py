@@ -692,7 +692,8 @@ class App:
         from .setup_check import SetupDialog, rows
         self.close_overlay()
         dlg = SetupDialog(lambda: rows(self.yomitan, self.adder, self.s, self.open_settings,
-                                       import_dictionaries=self._import_from_setup))
+                                       import_dictionaries=self._import_from_setup),
+                          anki_connected=self.adder.anki.listening)
         dlg.finished.connect(lambda _result: self._on_setup_closed(dlg))
         self._setup_dlg = dlg
         self._bring_front(dlg)

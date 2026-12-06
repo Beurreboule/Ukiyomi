@@ -21,7 +21,7 @@ from .i18n import tr
 OK, WARN, BAD = "ok", "warn", "bad"
 YOMITAN_SITE = "https://yomitan.wiki/"
 ANKICONNECT_PAGE = "https://ankiweb.net/shared/info/2055492159"
-DICTIONARIES_PAGE = "https://yomitan.wiki/dictionaries/"   # where to find Jitendex, JMdict, KANJIDIC…
+
 
 
 @dataclass
@@ -66,6 +66,8 @@ def yomitan_row(client, key_prefix: str = "") -> Row:
 def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[str]]] = None) -> Row:
     """Offline mode: instead of the Yomitan line, the imported dictionaries and an import button."""
     actions = [(tr("Import dictionaries…"), import_dictionaries)] if import_dictionaries else []
+    from .dictionary_ui import recommended_dialog
+    actions.append((tr("Recommended dictionary"), lambda: recommended_dialog(client)))
     try:
         infos = client.dictionaries(enabled_only=True)
     except Exception as e:  # noqa: BLE001 — unreadable database: say so, importing can rebuild it
@@ -76,7 +78,7 @@ def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[s
         return Row("yomitan", BAD, tr("Dictionaries"),
                    tr("No dictionary imported yet. Import Yomitan dictionaries (.zip files, such as Jitendex, "
                       "JMdict, KANJIDIC or a frequency list): Ukiyomi then looks words up without the browser."),
-                   actions + [(tr("Get dictionaries"), lambda: open_link(DICTIONARIES_PAGE))])
+                   actions)
     names = ", ".join(d.title for d in infos)
     return Row("yomitan", OK, tr("Dictionaries"),
                tr("{count} imported: {names}. Words are looked up without the browser.").format(
@@ -84,12 +86,20 @@ def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[s
 
 
 def anki_row(adder) -> Row:
-    if not adder.anki.listening():
-        return Row("anki", WARN, tr("Anki (optional)"),
-                   tr("Anki is closed, or the AnkiConnect add-on is missing. Only needed to add cards."),
-                   [(tr("Get AnkiConnect"), lambda: open_link(ANKICONNECT_PAGE))])
     from .anki import AnkiError
-    names = adder._find_model()
+    try:
+        names = adder._find_model() if adder.anki.listening() else None
+    except (AnkiError, TypeError, ValueError):
+        names = None
+    if names is None:
+        def copy_code():
+            from PySide6.QtWidgets import QApplication
+            QApplication.clipboard().setText("2055492159")
+            return tr("Code copied. Restart Anki after installation.")
+
+        return Row("anki", WARN, tr("Anki (optional)"),
+                   tr("In Anki, open Tools → Add-ons → Get Add-ons, paste 2055492159 and restart Anki."),
+                   [(tr("Copy add-on code"), copy_code), (tr("Get AnkiConnect"), lambda: open_link(ANKICONNECT_PAGE))])
     if adder.model_name in names:
         return Row("anki", OK, tr("Anki (optional)"),
                    tr("Anki and AnkiConnect answer; the “{model}” note type is ready.").format(model=adder.model_name))
@@ -150,9 +160,9 @@ def open_link(url: str) -> Optional[str]:
 STATE_MARKS = {OK: ("✓", "#2E7D32"), WARN: ("!", "#B26A00"), BAD: ("✗", "#C62828")}
 
 
-def SetupDialog(make_rows: Callable[[], list[Row]], parent=None):
+def SetupDialog(make_rows: Callable[[], list[Row]], parent=None, anki_connected=None):
     """Check window; `make_rows` is called again on each "Check again" and after a repair."""
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import Qt, QTimer
     from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QGridLayout, QLabel, QPushButton, QVBoxLayout,
                                    QWidget)
 
@@ -170,7 +180,7 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None):
             buttons = QDialogButtonBox()
             again = buttons.addButton(tr("Check again"), QDialogButtonBox.ButtonRole.ActionRole)
             again.clicked.connect(self.refresh)
-            buttons.addButton(QDialogButtonBox.StandardButton.Close).clicked.connect(self.accept)
+            buttons.addButton(tr("Finish setup"), QDialogButtonBox.ButtonRole.AcceptRole).clicked.connect(self.accept)
             layout = QVBoxLayout(self)
             layout.addWidget(intro)
             layout.addWidget(self.body)
@@ -178,6 +188,16 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None):
             layout.addWidget(buttons)
             self.message: dict[str, str] = {}
             self.refresh()
+            self.poll = QTimer(self)
+            if anki_connected:
+                self.poll.timeout.connect(self.check_anki)
+                self.poll.start(3000)
+
+        def check_anki(self):
+            if self.isActiveWindow() and any(r.key == "anki" and r.state == WARN and
+                                             any(label == tr("Copy add-on code") for label, _ in r.actions)
+                                             for r in self.rows) and anki_connected():
+                self.refresh()
 
         def refresh(self) -> None:
             while self.grid.count():
