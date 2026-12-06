@@ -188,9 +188,15 @@ def probe(engine_type) -> str:
     from PIL import ImageDraw, ImageFont
     try:
         sample = Image.new("RGB", (240, 96), "white")
-        ImageDraw.Draw(sample).text((12, 12), "12345", font=ImageFont.load_default(size=48), fill="black")
+        try:
+            font = ImageFont.truetype("meiryo.ttc", 48)
+            expected = "日本語"
+        except OSError:  # Japanese display fonts are optional, independently of the OCR capability.
+            font = ImageFont.load_default(size=48)
+            expected = "12345"
+        ImageDraw.Draw(sample).text((12, 12), expected, font=font, fill="black")
         lines = engine_type().recognize(sample)
-        if not any("12345" in line.text.replace(" ", "") for line in lines):
+        if not any(expected in line.text.replace(" ", "") for line in lines):
             return tr("The OCR test text was not recognized.")
     except Exception as error:
         return str(error) or type(error).__name__
@@ -258,5 +264,8 @@ def ocr_row():
     if error and not windows_ocr_available():
         actions.extend([(tr("Install Japanese OCR"), install_japanese_ocr),
                         (tr("Language settings"), lambda: open_link(LANGUAGE_SETTINGS))])
-    state = OK if not error and (one_ok or not snipping_tool_reads_text()) else WARN if one_ok or not error else BAD
+    if not error:
+        state = OK if one_ok or not snipping_tool_reads_text() else WARN
+    else:
+        state = WARN if one_ok else BAD
     return Row("ocr", state, tr("Text recognition"), " · ".join(details), actions)

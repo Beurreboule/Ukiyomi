@@ -60,6 +60,13 @@ def test_ocr_probes_both_engines_and_offers_repair(monkeypatch):
     assert engines.ocr_ready()
 
 
+def test_probe_reports_recognition_failure():
+    class Broken:
+        def recognize(self, image):
+            raise OSError("model error")
+    assert engines.probe(Broken) == "model error"
+
+
 def test_probe_rejects_an_engine_that_returns_no_text():
     class Empty:
         def recognize(self, image):
