@@ -29,3 +29,15 @@ def test_incomplete_download_never_reaches_import(monkeypatch, tmp_path):
     monkeypatch.setattr(ui.urllib.request, "urlopen", lambda *args, **kwargs: response)
     with pytest.raises(OSError):
         ui.download_dictionary("JMdict_french.zip", tmp_path, lambda *args: None)
+
+
+@pytest.mark.parametrize("reply, expected", [(6, True), (5, False), (None, False), ({}, False)])
+def test_ankiconnect_checks_protocol_even_if_port_is_open(monkeypatch, reply, expected):
+    from ukiyomi.anki import AnkiClient
+    client = AnkiClient()
+    monkeypatch.setattr(client, "listening", lambda: True)
+    def respond(action, timeout):
+        assert action == "version"
+        return reply
+    monkeypatch.setattr(client, "invoke_slow", respond)
+    assert client.connected() is expected

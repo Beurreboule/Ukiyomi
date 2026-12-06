@@ -63,11 +63,11 @@ def yomitan_row(client, key_prefix: str = "") -> Row:
                [(tr("Install the bridge"), setup_bridge), get])
 
 
-def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[str]]] = None) -> Row:
+def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[str]]] = None, recommended=None) -> Row:
     """Offline mode: instead of the Yomitan line, the imported dictionaries and an import button."""
     actions = [(tr("Import dictionaries…"), import_dictionaries)] if import_dictionaries else []
     from .dictionary_ui import recommended_dialog
-    actions.append((tr("Recommended dictionary"), lambda: recommended_dialog(client)))
+    actions.append((tr("Recommended dictionary"), recommended or (lambda: recommended_dialog(client))))
     try:
         infos = client.dictionaries(enabled_only=True)
     except Exception as e:  # noqa: BLE001 — unreadable database: say so, importing can rebuild it
@@ -88,7 +88,7 @@ def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[s
 def anki_row(adder) -> Row:
     from .anki import AnkiError
     try:
-        names = adder._find_model() if adder.anki.listening() else None
+        names = adder._find_model() if adder.anki.connected() else None
     except (AnkiError, TypeError, ValueError):
         names = None
     if names is None:
@@ -132,9 +132,9 @@ def keys_row(settings, open_settings: Callable[[], None]) -> Row:
 
 
 def rows(client, adder, settings, open_settings, key_prefix: str = "",
-         import_dictionaries: Optional[Callable[[], Optional[str]]] = None) -> list[Row]:
+         import_dictionaries: Optional[Callable[[], Optional[str]]] = None, recommended=None) -> list[Row]:
     """`client`: the source of words (Yomitan, or the built-in dictionary in offline mode)."""
-    words = dictionary_row(client, import_dictionaries) if getattr(client, "builtin", False) \
+    words = dictionary_row(client, import_dictionaries, recommended) if getattr(client, "builtin", False) \
         else yomitan_row(client, key_prefix)
     return [ocr_row(), words, anki_row(adder), keys_row(settings, open_settings)]
 

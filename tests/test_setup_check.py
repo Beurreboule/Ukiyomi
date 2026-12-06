@@ -27,6 +27,8 @@ class Anki:
     def listening(self):
         return self.up
 
+    connected = listening
+
 
 class Adder:
     def __init__(self, up, models=()):

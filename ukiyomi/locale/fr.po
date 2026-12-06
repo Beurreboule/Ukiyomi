@@ -3,6 +3,36 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: fr\n"
 
+msgid "Recommended dictionary"
+msgstr "Dictionnaire recommandé"
+
+msgid "Choose the language of your JMdict definitions."
+msgstr "Choisissez la langue des définitions de JMdict."
+
+msgid "Download ZIP in browser"
+msgstr "Télécharger le ZIP dans le navigateur"
+
+msgid "Download and import"
+msgstr "Télécharger et importer"
+
+msgid "Incomplete download."
+msgstr "Téléchargement incomplet."
+
+msgid "Downloading {file}…"
+msgstr "Téléchargement de {file}…"
+
+msgid "Code copied. Restart Anki after installation."
+msgstr "Code copié. Relancez Anki après l’installation."
+
+msgid "In Anki, open Tools → Add-ons → Get Add-ons, paste 2055492159 and restart Anki."
+msgstr "Dans Anki, ouvrez Outils → Greffons → Acquérir des greffons, collez 2055492159 puis relancez Anki."
+
+msgid "Copy add-on code"
+msgstr "Copier le code du greffon"
+
+msgid "Finish setup"
+msgstr "Terminer la configuration"
+
 #: anki.py:59
 msgid "Anki does not answer in time: a window open in Anki may be blocking it."
 msgstr "Anki ne répond pas à temps : une fenêtre ouverte dans Anki le bloque peut-être."
@@ -1022,33 +1052,3 @@ msgstr "L'API Yomitan a répondu par une erreur ({error})."
 #: yomitan.py:66
 msgid "Yomitan's API sent an unreadable answer: {error}"
 msgstr "L'API Yomitan a envoyé une réponse illisible : {error}"
-
-msgid "Recommended dictionary"
-msgstr "Dictionnaire recommandé"
-
-msgid "Choose the language of your JMdict definitions."
-msgstr "Choisissez la langue des définitions de JMdict."
-
-msgid "Download ZIP in browser"
-msgstr "Télécharger le ZIP dans le navigateur"
-
-msgid "Download and import"
-msgstr "Télécharger et importer"
-
-msgid "Incomplete download."
-msgstr "Téléchargement incomplet."
-
-msgid "Downloading {file}…"
-msgstr "Téléchargement de {file}…"
-
-msgid "Code copied. Restart Anki after installation."
-msgstr "Code copié. Relancez Anki après l’installation."
-
-msgid "In Anki, open Tools → Add-ons → Get Add-ons, paste 2055492159 and restart Anki."
-msgstr "Dans Anki, ouvrez Outils → Greffons → Acquérir des greffons, collez 2055492159 puis relancez Anki."
-
-msgid "Copy add-on code"
-msgstr "Copier le code du greffon"
-
-msgid "Finish setup"
-msgstr "Terminer la configuration"
