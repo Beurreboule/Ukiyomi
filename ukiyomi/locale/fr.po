@@ -3,6 +3,57 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: fr\n"
 
+msgid "Recommended dictionaries"
+msgstr "Dictionnaires recommandés"
+
+msgid "More options"
+msgstr "Autres options"
+
+msgid "KANJIDIC — kanji readings and meanings"
+msgstr "KANJIDIC — lectures et sens des kanji"
+
+msgid "JMnedict — Japanese proper names (English)"
+msgstr "JMnedict — noms propres japonais (anglais)"
+
+msgid "JMdict — vocabulary with examples"
+msgstr "JMdict — vocabulaire avec exemples"
+
+msgid "JMdict — vocabulary"
+msgstr "JMdict — vocabulaire"
+
+msgid "Import a ZIP file…"
+msgstr "Importer un fichier ZIP…"
+
+msgid "Definition language"
+msgstr "Langue des définitions"
+
+msgid "Choose a recommended vocabulary dictionary to start looking up words offline."
+msgstr "Choisissez un dictionnaire de vocabulaire recommandé pour consulter les mots hors ligne."
+
+msgid "Download ZIP in browser"
+msgstr "Télécharger le ZIP dans le navigateur"
+
+msgid "Download and import"
+msgstr "Télécharger et importer"
+
+msgid "Incomplete download."
+msgstr "Téléchargement incomplet."
+
+msgid "Downloading {file}…"
+msgstr "Téléchargement de {file}…"
+
+msgid "Code copied. Restart Anki after installation."
+msgstr "Code copié. Relancez Anki après l’installation."
+
+msgid "In Anki, open Tools → Add-ons → Get Add-ons, paste 2055492159 and restart Anki."
+msgstr "Dans Anki, ouvrez Outils → Greffons → Acquérir des greffons, collez 2055492159 puis relancez Anki."
+
+msgid "Copy add-on code"
+msgstr "Copier le code du greffon"
+
+msgid "Finish setup"
+msgstr "Terminer la configuration"
+
 #: anki.py:59
 msgid "Anki does not answer in time: a window open in Anki may be blocking it."
 msgstr "Anki ne répond pas à temps : une fenêtre ouverte dans Anki le bloque peut-être."
@@ -923,18 +974,6 @@ msgstr "Ukiyomi cherche les mots avec l'extension Yomitan du navigateur, par un 
 msgid "Install the bridge"
 msgstr "Installer le pont"
 
-#: setup_check.py:68
-msgid "Import dictionaries…"
-msgstr "Importer des dictionnaires…"
-
-#: setup_check.py:77
-msgid "No dictionary imported yet. Import Yomitan dictionaries (.zip files, such as Jitendex, JMdict, KANJIDIC or a frequency list): Ukiyomi then looks words up without the browser."
-msgstr "Aucun dictionnaire importé pour l'instant. Importez des dictionnaires Yomitan (fichiers .zip, comme Jitendex, JMdict, KANJIDIC ou une liste de fréquence) : Ukiyomi cherche alors les mots sans le navigateur."
-
-#: setup_check.py:79
-msgid "Get dictionaries"
-msgstr "Trouver des dictionnaires"
-
 #: setup_check.py:81 setup_check.py:76 setup_check.py:72
 msgid "Dictionaries"
 msgstr "Dictionnaires"
@@ -942,10 +981,6 @@ msgstr "Dictionnaires"
 #: setup_check.py:82
 msgid "{count} imported: {names}. Words are looked up without the browser."
 msgstr "{count} importés : {names}. Les mots sont cherchés sans le navigateur."
-
-#: setup_check.py:89
-msgid "Anki is closed, or the AnkiConnect add-on is missing. Only needed to add cards."
-msgstr "Anki est fermé, ou le module AnkiConnect manque. Seulement utile pour ajouter des cartes."
 
 #: setup_check.py:90
 msgid "Get AnkiConnect"

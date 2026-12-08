@@ -133,7 +133,11 @@ def qt_screen_at_physical(x: int, y: int):
     """Qt screen containing the physical point (x, y)."""
     for s in QGuiApplication.screens():
         g, dpr = s.geometry(), s.devicePixelRatio()
-        if g.x() * dpr <= x < (g.x() + g.width()) * dpr and g.y() * dpr <= y < (g.y() + g.height()) * dpr:
+        # Windows keeps native monitor origins in Qt's virtual desktop. Only offsets
+        # within a screen are scaled. Quartz capture uses scaled origins as well.
+        origin_scale = 1 if sys.platform == "win32" else dpr
+        left, top = round(g.x() * origin_scale), round(g.y() * origin_scale)
+        if left <= x < left + round(g.width() * dpr) and top <= y < top + round(g.height() * dpr):
             return s
     return QGuiApplication.primaryScreen()
 
@@ -692,15 +696,18 @@ class App:
         from .setup_check import SetupDialog, rows
         self.close_overlay()
         dlg = SetupDialog(lambda: rows(self.yomitan, self.adder, self.s, self.open_settings,
-                                       import_dictionaries=self._import_from_setup))
+                                       import_dictionaries=self._import_from_setup,
+                                       recommended=lambda: self._import_from_setup(recommended=True)),
+                          anki_connected=self.adder.anki.connected)
         dlg.finished.connect(lambda _result: self._on_setup_closed(dlg))
         self._setup_dlg = dlg
         self._bring_front(dlg)
 
-    def _import_from_setup(self) -> Optional[str]:
+    def _import_from_setup(self, recommended=False) -> Optional[str]:
         """"Import dictionaries…" button of the setup check (offline mode)."""
-        from .dictionary_ui import import_dialog
-        report = import_dialog(self.yomitan, self._setup_dlg)
+        from .dictionary_ui import import_dialog, recommended_dialog
+        dialog = recommended_dialog if recommended else import_dialog
+        report = dialog(self.yomitan, self._setup_dlg)
         if report is not None:
             self._apply_source()
         return report
