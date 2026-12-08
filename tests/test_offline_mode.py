@@ -79,7 +79,8 @@ def test_setup_check_shows_imported_dictionaries(local, tmp_path):
     imported = []
     row = dictionary_row(local, lambda: imported.append(1))
     assert row.state == OK and "4" in row.detail and "Jitendex" in row.detail
-    row.actions[0][1]()
+    assert row.actions[0][0] == "Dictionnaires recommandés"
+    row.actions[1][1]()
     assert imported == [1]
     empty = LocalDictionary(tmp_path / "empty.sqlite")
     row = dictionary_row(empty, lambda: None)
@@ -88,7 +89,7 @@ def test_setup_check_shows_imported_dictionaries(local, tmp_path):
 
 def test_setup_rows_and_first_run_in_offline_mode(local, tmp_path, monkeypatch):
     import ukiyomi.native as native
-    adder = type("Adder", (), {"anki": type("A", (), {"listening": lambda self: False})()})()
+    adder = type("Adder", (), {"anki": type("A", (), {"connected": lambda self: False})()})()
     keys = rows(local, adder, Settings(), lambda: None, import_dictionaries=lambda: None)
     assert keys[1].key == "yomitan" and keys[1].title == "Dictionnaires"
     monkeypatch.setattr(native, "ocr_ready", lambda: True)

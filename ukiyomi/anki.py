@@ -43,6 +43,15 @@ class AnkiClient:
         """True if AnkiConnect is listening (Anki open), without waiting when Anki is closed."""
         return listening(self.url)
 
+    def connected(self) -> bool:
+        if not self.listening():
+            return False
+        try:
+            version = self.invoke_slow("version", 0.75)
+            return type(version) is int and version >= 6
+        except AnkiError:
+            return False
+
     def invoke(self, action: str, **params):
         return self.invoke_slow(action, self.timeout, **params)
 

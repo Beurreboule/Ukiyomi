@@ -21,7 +21,7 @@ from .i18n import tr
 OK, WARN, BAD = "ok", "warn", "bad"
 YOMITAN_SITE = "https://yomitan.wiki/"
 ANKICONNECT_PAGE = "https://ankiweb.net/shared/info/2055492159"
-DICTIONARIES_PAGE = "https://yomitan.wiki/dictionaries/"   # where to find Jitendex, JMdict, KANJIDIC…
+
 
 
 @dataclass
@@ -63,9 +63,12 @@ def yomitan_row(client, key_prefix: str = "") -> Row:
                [(tr("Install the bridge"), setup_bridge), get])
 
 
-def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[str]]] = None) -> Row:
+def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[str]]] = None, recommended=None) -> Row:
     """Offline mode: instead of the Yomitan line, the imported dictionaries and an import button."""
-    actions = [(tr("Import dictionaries…"), import_dictionaries)] if import_dictionaries else []
+    from .dictionary_ui import recommended_dialog
+    actions = [(tr("Recommended dictionaries"), recommended or (lambda: recommended_dialog(client)))]
+    if import_dictionaries:
+        actions.append((tr("Import a ZIP file…"), import_dictionaries))
     try:
         infos = client.dictionaries(enabled_only=True)
     except Exception as e:  # noqa: BLE001 — unreadable database: say so, importing can rebuild it
@@ -74,9 +77,8 @@ def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[s
     words = [d for d in infos if d.terms]
     if not words:
         return Row("yomitan", BAD, tr("Dictionaries"),
-                   tr("No dictionary imported yet. Import Yomitan dictionaries (.zip files, such as Jitendex, "
-                      "JMdict, KANJIDIC or a frequency list): Ukiyomi then looks words up without the browser."),
-                   actions + [(tr("Get dictionaries"), lambda: open_link(DICTIONARIES_PAGE))])
+                   tr("Choose a recommended vocabulary dictionary to start looking up words offline."),
+                   actions)
     names = ", ".join(d.title for d in infos)
     return Row("yomitan", OK, tr("Dictionaries"),
                tr("{count} imported: {names}. Words are looked up without the browser.").format(
@@ -84,12 +86,20 @@ def dictionary_row(client, import_dictionaries: Optional[Callable[[], Optional[s
 
 
 def anki_row(adder) -> Row:
-    if not adder.anki.listening():
-        return Row("anki", WARN, tr("Anki (optional)"),
-                   tr("Anki is closed, or the AnkiConnect add-on is missing. Only needed to add cards."),
-                   [(tr("Get AnkiConnect"), lambda: open_link(ANKICONNECT_PAGE))])
     from .anki import AnkiError
-    names = adder._find_model()
+    try:
+        names = adder._find_model() if adder.anki.connected() else None
+    except (AnkiError, TypeError, ValueError):
+        names = None
+    if names is None:
+        def copy_code():
+            from PySide6.QtWidgets import QApplication
+            QApplication.clipboard().setText("2055492159")
+            return tr("Code copied. Restart Anki after installation.")
+
+        return Row("anki", WARN, tr("Anki (optional)"),
+                   tr("In Anki, open Tools → Add-ons → Get Add-ons, paste 2055492159 and restart Anki."),
+                   [(tr("Copy add-on code"), copy_code), (tr("Get AnkiConnect"), lambda: open_link(ANKICONNECT_PAGE))])
     if adder.model_name in names:
         return Row("anki", OK, tr("Anki (optional)"),
                    tr("Anki and AnkiConnect answer; the “{model}” note type is ready.").format(model=adder.model_name))
@@ -122,9 +132,9 @@ def keys_row(settings, open_settings: Callable[[], None]) -> Row:
 
 
 def rows(client, adder, settings, open_settings, key_prefix: str = "",
-         import_dictionaries: Optional[Callable[[], Optional[str]]] = None) -> list[Row]:
+         import_dictionaries: Optional[Callable[[], Optional[str]]] = None, recommended=None) -> list[Row]:
     """`client`: the source of words (Yomitan, or the built-in dictionary in offline mode)."""
-    words = dictionary_row(client, import_dictionaries) if getattr(client, "builtin", False) \
+    words = dictionary_row(client, import_dictionaries, recommended) if getattr(client, "builtin", False) \
         else yomitan_row(client, key_prefix)
     return [ocr_row(), words, anki_row(adder), keys_row(settings, open_settings)]
 
@@ -150,9 +160,9 @@ def open_link(url: str) -> Optional[str]:
 STATE_MARKS = {OK: ("✓", "#2E7D32"), WARN: ("!", "#B26A00"), BAD: ("✗", "#C62828")}
 
 
-def SetupDialog(make_rows: Callable[[], list[Row]], parent=None):
+def SetupDialog(make_rows: Callable[[], list[Row]], parent=None, anki_connected=None):
     """Check window; `make_rows` is called again on each "Check again" and after a repair."""
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import Qt, QTimer
     from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QGridLayout, QLabel, QPushButton, QVBoxLayout,
                                    QWidget)
 
@@ -170,7 +180,7 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None):
             buttons = QDialogButtonBox()
             again = buttons.addButton(tr("Check again"), QDialogButtonBox.ButtonRole.ActionRole)
             again.clicked.connect(self.refresh)
-            buttons.addButton(QDialogButtonBox.StandardButton.Close).clicked.connect(self.accept)
+            buttons.addButton(tr("Finish setup"), QDialogButtonBox.ButtonRole.AcceptRole).clicked.connect(self.accept)
             layout = QVBoxLayout(self)
             layout.addWidget(intro)
             layout.addWidget(self.body)
@@ -178,6 +188,16 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None):
             layout.addWidget(buttons)
             self.message: dict[str, str] = {}
             self.refresh()
+            self.poll = QTimer(self)
+            if anki_connected:
+                self.poll.timeout.connect(self.check_anki)
+                self.poll.start(3000)
+
+        def check_anki(self):
+            if self.isActiveWindow() and any(r.key == "anki" and r.state == WARN and
+                                             any(label == tr("Copy add-on code") for label, _ in r.actions)
+                                             for r in self.rows) and anki_connected():
+                self.refresh()
 
         def refresh(self) -> None:
             while self.grid.count():
@@ -202,6 +222,9 @@ def SetupDialog(make_rows: Callable[[], list[Row]], parent=None):
                 col.setContentsMargins(0, 0, 0, 0)
                 for label, action in row.actions:
                     b = QPushButton(label)
+                    if label == tr("Import a ZIP file…"):
+                        b.setFlat(True)
+                        b.setAutoDefault(False)
                     b.clicked.connect(lambda _=False, k=row.key, a=action: self._run(k, a))
                     col.addWidget(b)
                 col.addStretch(1)

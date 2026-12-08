@@ -696,15 +696,18 @@ class App:
         from .setup_check import SetupDialog, rows
         self.close_overlay()
         dlg = SetupDialog(lambda: rows(self.yomitan, self.adder, self.s, self.open_settings,
-                                       import_dictionaries=self._import_from_setup))
+                                       import_dictionaries=self._import_from_setup,
+                                       recommended=lambda: self._import_from_setup(recommended=True)),
+                          anki_connected=self.adder.anki.connected)
         dlg.finished.connect(lambda _result: self._on_setup_closed(dlg))
         self._setup_dlg = dlg
         self._bring_front(dlg)
 
-    def _import_from_setup(self) -> Optional[str]:
+    def _import_from_setup(self, recommended=False) -> Optional[str]:
         """"Import dictionaries…" button of the setup check (offline mode)."""
-        from .dictionary_ui import import_dialog
-        report = import_dialog(self.yomitan, self._setup_dlg)
+        from .dictionary_ui import import_dialog, recommended_dialog
+        dialog = recommended_dialog if recommended else import_dialog
+        report = dialog(self.yomitan, self._setup_dlg)
         if report is not None:
             self._apply_source()
         return report
