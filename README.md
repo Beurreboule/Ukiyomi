@@ -42,7 +42,8 @@ select. If you can see it on your screen, you can look it up.
 - **Copy text**: hold Alt and move over text to select and copy it.
 - **Optional pronunciation**: a ▶ button on the card and an audio field on Anki cards (JapanesePod101, off by
   default).
-- **Private**: everything runs on your PC. Only the pronunciation needs the internet, and only if you turn it on.
+- **Private**: everything runs on your PC. The internet is only used when you download a recommended dictionary,
+  and for the pronunciation if you turn it on.
 - English and French interface (**Settings › General**), more languages welcome (see
   [CONTRIBUTING.md](CONTRIBUTING.md)).
 
@@ -227,10 +228,12 @@ The same on Windows and Mac, once Ukiyomi runs (its lantern is next to the clock
 Mac).
 
 1. **Import a dictionary.** In the **Setup check** window (it opens by itself the first time; later: right-click the
-   lantern, or click it on a Mac › **Setup check…**), click **Get dictionaries**. On the page that opens, download
-   the `.zip` of at least one dictionary: **Jitendex** (Japanese → English) is a good start; **KANJIDIC** (kanji
-   readings) and a frequency list are nice additions. **Do not unzip them.** Back in the setup check, click **Import
-   dictionaries…** and choose the `.zip` files. Importing Jitendex takes about a minute, once.
+   lantern, or click it on a Mac › **Setup check…**), click **Recommended dictionaries**, choose the language of the
+   definitions and a dictionary (**JMdict**, the vocabulary, is the one to start with; **KANJIDIC** adds kanji
+   readings), then **Download and import**. Ukiyomi downloads it from the
+   [jmdict-yomitan](https://github.com/yomidevs/jmdict-yomitan) project and imports it, once. Already have Yomitan
+   dictionaries, such as [Jitendex](https://jitendex.org/) or a frequency list? Click **Import a ZIP file…** and
+   choose the `.zip` files (**do not unzip them**).
 2. **Try it.** Open some Japanese text (a web page, a game, an image), press **Alt+S** (**⌥S** on a Mac), then
    rest the mouse on a word: its card appears after 0.2 s. Press **Esc** or click outside the card to close it.
 3. **Optional: Anki.** Install [Anki](https://apps.ankiweb.net/) and its
