@@ -49,17 +49,54 @@ def no_ocr_files(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(not IS_WINDOWS, reason="Windows only (Snipping Tool files)")
-def test_ocr_probes_both_engines_and_offers_repair(monkeypatch):
+def test_oneocr_success_skips_fallback_and_repair(monkeypatch):
     monkeypatch.setattr(engines, "snipping_tool_reads_text", lambda: True)
-    failed = {engines.WindowsOcrEngine}
-    monkeypatch.setattr(engines, "probe", lambda engine: "failed" if engine in failed else "")
-    monkeypatch.setattr(engines, "windows_ocr_available", lambda: False)
+    def working(engine):
+        assert engine is engines.OneOcrEngine
+        return ""
+    monkeypatch.setattr(engines, "probe", working)
     row = ocr_row()
-    assert row.state == WARN and engines.install_japanese_ocr in dict(row.actions).values()
-    failed.add(engines.OneOcrEngine)
-    assert ocr_row().state == BAD
-    failed.clear()
-    assert engines.ocr_ready()
+    assert row.state == OK and not row.actions
+
+
+@pytest.mark.skipif(not IS_WINDOWS, reason="Windows only")
+@pytest.mark.parametrize("has_snipping_ocr", [False, True])
+def test_setup_offers_repair_when_windows_ocr_is_needed(monkeypatch, has_snipping_ocr):
+    monkeypatch.setattr(engines, "snipping_tool_reads_text", lambda: has_snipping_ocr)
+    installed = False
+    def probe(engine):
+        if engine is engines.OneOcrEngine:
+            assert has_snipping_ocr
+            return "unavailable"
+        return "" if installed else "missing"
+    monkeypatch.setattr(engines, "probe", probe)
+    monkeypatch.setattr(engines, "windows_ocr_available", lambda: installed)
+    row = ocr_row()
+    assert row.state == BAD and engines.install_japanese_ocr in dict(row.actions).values()
+    installed = True
+    row = ocr_row()
+    assert row.state == (WARN if has_snipping_ocr else OK)
+    assert engines.install_japanese_ocr not in dict(row.actions).values()
+
+
+@pytest.mark.skipif(not IS_WINDOWS, reason="Windows only")
+def test_setup_probe_copies_snipping_tool_files(tmp_path, no_ocr_files, monkeypatch):
+    from types import SimpleNamespace
+    import sys
+    source = tmp_path / "SnippingTool"
+    source.mkdir()
+    for name in engines.ONEOCR_FILES:
+        (source / name).write_bytes(name.encode())
+    monkeypatch.setattr(engines, "snipping_tool_reads_text", lambda: True)
+    monkeypatch.setattr(engines.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=str(tmp_path)))
+    monkeypatch.setitem(sys.modules, "oneocr", SimpleNamespace(OcrEngine=object))
+    def probe(engine):
+        engine()
+        return ""
+    monkeypatch.setattr(engines, "probe", probe)
+    assert ocr_row().state == OK
+    for name in engines.ONEOCR_FILES:
+        assert (no_ocr_files / name).read_bytes() == name.encode()
 
 
 def test_probe_reports_recognition_failure():
@@ -124,7 +161,8 @@ def test_keys_row_and_first_run_rule(no_ocr_files, monkeypatch):
     if not IS_WINDOWS:
         assert not needs_setup(Client(True), PREFIX)          # macOS: nothing to install for the OCR
         return
-    monkeypatch.setattr(engines, "probe", lambda engine: "" if engines.oneocr_present() else "missing")
+    monkeypatch.setattr(engines, "snipping_tool_reads_text", lambda: True)
+    monkeypatch.setattr(engines, "probe", lambda _: pytest.fail("unexpected startup probe"))
     assert needs_setup(Client(True), PREFIX)                                 # OCR files missing
     no_ocr_files.mkdir()
     for f in engines.ONEOCR_FILES:

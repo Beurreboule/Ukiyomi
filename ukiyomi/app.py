@@ -925,10 +925,6 @@ class App:
             self.close_overlay()
         if not cancelled:
             self.notify(tr("Could not read the screen: {error}").format(error=msg), error=True)
-            if sys.platform == "win32":
-                from .native.windows.ocr import windows_ocr_available
-                if not windows_ocr_available():
-                    self.open_setup()
 
     def _on_ocr_done(self, page: Page, cap: Capture) -> None:
         self.busy = False

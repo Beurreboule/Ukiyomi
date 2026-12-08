@@ -180,7 +180,10 @@ def oneocr_present() -> bool:
 
 
 def ocr_ready() -> bool:
-    return ocr_row().state == "ok"
+    """Cheap first-run check. Recognition probes belong to the setup dialog."""
+    if snipping_tool_reads_text():
+        return oneocr_present()
+    return windows_ocr_available()
 
 
 def probe(engine_type) -> str:
@@ -252,20 +255,16 @@ def ocr_row():
     """"Text recognition" line of the check window."""
     from ...setup_check import BAD, OK, WARN, Row, open_link
     details, actions = [], []
-    one_ok = False
     if snipping_tool_reads_text():
         error = probe(OneOcrEngine)
-        one_ok = not error
-        details.append("OneOCR: " + (error or "✓"))
-        if error:
-            actions.append((tr("Get Snipping Tool"), lambda: open_link(STORE_SNIPPING_TOOL)))
+        if not error:
+            return Row("ocr", OK, tr("Text recognition"), "OneOCR: ✓")
+        details.append("OneOCR: " + error)
+        actions.append((tr("Get Snipping Tool"), lambda: open_link(STORE_SNIPPING_TOOL)))
     error = probe(WindowsOcrEngine)
     details.append(tr("Japanese Windows OCR") + ": " + (error or "✓"))
     if error and not windows_ocr_available():
         actions.extend([(tr("Install Japanese OCR"), install_japanese_ocr),
                         (tr("Language settings"), lambda: open_link(LANGUAGE_SETTINGS))])
-    if not error:
-        state = OK if one_ok or not snipping_tool_reads_text() else WARN
-    else:
-        state = WARN if one_ok else BAD
+    state = BAD if error else (WARN if actions else OK)
     return Row("ocr", state, tr("Text recognition"), " · ".join(details), actions)
